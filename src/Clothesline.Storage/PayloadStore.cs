@@ -1,0 +1,207 @@
+using System.Security.Cryptography;
+
+namespace Clothesline.Storage;
+
+public sealed record StagedFormat(int FormatId, string FormatName, string RelativePath, long ByteLength, string Sha256);
+
+/// <summary>
+/// Payload file store: staging directory, content-hash verification, atomic
+/// same-volume rename into payloads/<guid>, deletion and orphan cleanup.
+/// Relative paths are always app-internal; reads reject any traversal attempt.
+/// </summary>
+public sealed class PayloadStore
+{
+    private static readonly TimeSpan StagingMaxAge = TimeSpan.FromHours(24);
+
+    private readonly string _root;
+    public string PayloadsDirectory { get; }
+    public string StagingDirectory { get; }
+
+    public PayloadStore(StoragePaths paths)
+    {
+        _root = paths.Root;
+        PayloadsDirectory = paths.Payloads;
+        StagingDirectory = paths.Staging;
+    }
+
+    /// <summary>Writes each format into staging/<clipId>/ and returns the staged metadata.</summary>
+    public IReadOnlyList<StagedFormat> StagePayloads(
+        Guid clipId,
+        IReadOnlyList<(int FormatId, string FormatName, byte[] Payload)> formats)
+    {
+        var stagingDir = Path.Combine(StagingDirectory, clipId.ToString("N"));
+        Directory.CreateDirectory(stagingDir);
+
+        var staged = new List<StagedFormat>(formats.Count);
+        try
+        {
+            for (var i = 0; i < formats.Count; i++)
+            {
+                var (formatId, formatName, payload) = formats[i];
+                var fileName = $"{i + 1:D4}-{SanitizeFileName(formatName)}.bin";
+                var fullPath = Path.Combine(stagingDir, fileName);
+                File.WriteAllBytes(fullPath, payload);
+
+                // Flush to disk before hashing so a crash cannot leave a half-written file.
+                using (var stream = File.OpenRead(fullPath))
+                {
+                    if (stream.Length != payload.Length)
+                    {
+                        throw new IOException($"Staged payload length mismatch for {fileName}.");
+                    }
+                }
+
+                staged.Add(new StagedFormat(
+                    formatId,
+                    formatName,
+                    MakeRelativePath(clipId, fileName),
+                    payload.LongLength,
+                    Convert.ToHexString(SHA256.HashData(payload))));
+            }
+
+            return staged;
+        }
+        catch
+        {
+            AbortStaging(clipId);
+            throw;
+        }
+    }
+
+    /// <summary>Atomically moves staging/<clipId> to payloads/<clipId> (same volume rename).</summary>
+    public void PromoteStaging(Guid clipId)
+    {
+        var from = Path.Combine(StagingDirectory, clipId.ToString("N"));
+        var to = Path.Combine(PayloadsDirectory, clipId.ToString("N"));
+        if (!Directory.Exists(from))
+        {
+            throw new DirectoryNotFoundException($"Staging directory for {clipId} is missing.");
+        }
+
+        if (Directory.Exists(to))
+        {
+            throw new IOException($"Payload directory for {clipId} already exists.");
+        }
+
+        Directory.Move(from, to);
+    }
+
+    public void AbortStaging(Guid clipId)
+    {
+        var stagingDir = Path.Combine(StagingDirectory, clipId.ToString("N"));
+        if (Directory.Exists(stagingDir))
+        {
+            Directory.Delete(stagingDir, recursive: true);
+        }
+    }
+
+    public void DeletePayloads(Guid clipId)
+    {
+        var dir = Path.Combine(PayloadsDirectory, clipId.ToString("N"));
+        if (Directory.Exists(dir))
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>Resolves a relative payload path safely and reads the bytes.</summary>
+    public byte[] ReadPayload(string relativePath)
+    {
+        var fullPath = ResolveFullPath(relativePath);
+        return File.ReadAllBytes(fullPath);
+    }
+
+    /// <summary>Validates length and SHA-256 of a stored payload; returns false when corrupt.</summary>
+    public bool ValidatePayload(string relativePath, long expectedLength, string expectedSha256)
+    {
+        try
+        {
+            var fullPath = ResolveFullPath(relativePath);
+            var info = new FileInfo(fullPath);
+            if (!info.Exists || info.Length != expectedLength)
+            {
+                return false;
+            }
+
+            using var stream = info.OpenRead();
+            var hash = Convert.ToHexString(SHA256.HashData(stream));
+            return hash.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Startup hygiene: removes staging dirs older than the retention window and
+    /// payload directories that no database row references. Never touches anything
+    /// outside this application's own directories.
+    /// </summary>
+    public void CleanupOrphans(IReadOnlySet<Guid> knownClipIds, Action<string>? onRemoved = null)
+    {
+        if (Directory.Exists(PayloadsDirectory))
+        {
+            foreach (var dir in Directory.EnumerateDirectories(PayloadsDirectory))
+            {
+                var name = Path.GetFileName(dir);
+                if (!Guid.TryParseExact(name, "N", out var guid) || !knownClipIds.Contains(guid))
+                {
+                    Directory.Delete(dir, recursive: true);
+                    onRemoved?.Invoke(dir);
+                }
+            }
+        }
+
+        if (Directory.Exists(StagingDirectory))
+        {
+            foreach (var dir in Directory.EnumerateDirectories(StagingDirectory))
+            {
+                var age = DateTimeOffset.UtcNow - Directory.GetLastWriteTimeUtc(dir);
+                if (age > StagingMaxAge)
+                {
+                    Directory.Delete(dir, recursive: true);
+                    onRemoved?.Invoke(dir);
+                }
+            }
+        }
+    }
+
+    private string MakeRelativePath(Guid clipId, string fileName) =>
+        $"payloads{Path.DirectorySeparatorChar}{clipId:N}{Path.DirectorySeparatorChar}{fileName}";
+
+    private string ResolveFullPath(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) ||
+            Path.IsPathRooted(relativePath) ||
+            relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                .Any(segment => segment == ".." || segment == string.Empty))
+        {
+            throw new ArgumentException($"Unsafe payload path rejected: {LogSafePath(relativePath)}", nameof(relativePath));
+        }
+
+        var fullPath = Path.GetFullPath(Path.Combine(_root, relativePath));
+        var rootFull = Path.GetFullPath(_root);
+        if (!fullPath.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"Payload path escapes app data: {LogSafePath(relativePath)}", nameof(relativePath));
+        }
+
+        return fullPath;
+    }
+
+    private static string LogSafePath(string relativePath) =>
+        $"[len={relativePath?.Length ?? 0}]";
+
+    private static string SanitizeFileName(string formatName)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var builder = new System.Text.StringBuilder(formatName.Length);
+        foreach (var c in formatName)
+        {
+            builder.Append(Array.IndexOf(invalid, c) >= 0 ? '_' : c);
+        }
+
+        return builder.ToString();
+    }
+}

@@ -1,0 +1,414 @@
+using Clothesline.Core;
+using Microsoft.Data.Sqlite;
+
+namespace Clothesline.Storage;
+
+/// <summary>
+/// SQLite-backed clip metadata repository. All writes are transactional;
+/// format rows cascade with their clip. Connections are opened per operation
+/// (pooled) — a single connection is never shared across threads.
+/// </summary>
+public sealed class ClipRepository
+{
+    private readonly SqliteDatabase _database;
+
+    public ClipRepository(SqliteDatabase database)
+    {
+        _database = database;
+    }
+
+    /// <summary>Inserts a new clip with its formats inside one transaction.</summary>
+    public void InsertWithFormats(ClipEntry entry)
+    {
+        using var connection = _database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        try
+        {
+            InsertClipCore(connection, transaction, entry);
+            InsertFormatsCore(connection, transaction, entry.Id, entry.Formats);
+            transaction.Commit();
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Content dedup: when the fingerprint already exists, refreshes last_copied_at
+    /// and source metadata, keeps pin state and original payload, and returns the
+    /// existing id. Otherwise inserts and returns the new id.
+    /// </summary>
+    public Guid UpsertByFingerprint(ClipEntry entry)
+    {
+        using var connection = _database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        try
+        {
+            var existingId = QueryOptionalGuid(connection, transaction,
+                "SELECT id FROM clips WHERE fingerprint = $fp;",
+                ("$fp", entry.Fingerprint));
+
+            if (existingId is { } id)
+            {
+                Execute(connection, transaction, """
+                    UPDATE clips
+                    SET last_copied_at_utc = $last,
+                        source_name = $src,
+                        source_executable = $srcexe
+                    WHERE id = $id;
+                    """,
+                    ("$last", entry.LastCopiedAtUtcMs),
+                    ("$src", entry.SourceName),
+                    ("$srcexe", entry.SourceExecutable),
+                    ("$id", id.ToString()));
+                transaction.Commit();
+                return id;
+            }
+
+            InsertClipCore(connection, transaction, entry);
+            InsertFormatsCore(connection, transaction, entry.Id, entry.Formats);
+            transaction.Commit();
+            return entry.Id;
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    public IReadOnlyList<ClipEntry> GetRecent(int limit)
+    {
+        using var connection = _database.OpenConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, fingerprint, kind, preview_text, display_title, source_name,
+                   source_executable, copied_at_utc, last_copied_at_utc, pinned,
+                   payload_bytes, thumbnail_relative_path, file_list_json
+            FROM clips
+            ORDER BY pinned DESC, last_copied_at_utc DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", limit);
+        return ReadEntries(cmd);
+    }
+
+    public IReadOnlyList<ClipEntry> GetAll()
+    {
+        using var connection = _database.OpenConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, fingerprint, kind, preview_text, display_title, source_name,
+                   source_executable, copied_at_utc, last_copied_at_utc, pinned,
+                   payload_bytes, thumbnail_relative_path, file_list_json
+            FROM clips
+            ORDER BY pinned DESC, last_copied_at_utc DESC;
+            """;
+        return ReadEntries(cmd);
+    }
+
+    public ClipEntry? GetById(Guid id)
+    {
+        using var connection = _database.OpenConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, fingerprint, kind, preview_text, display_title, source_name,
+                   source_executable, copied_at_utc, last_copied_at_utc, pinned,
+                   payload_bytes, thumbnail_relative_path, file_list_json
+            FROM clips WHERE id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$id", id.ToString());
+        var entries = ReadEntries(cmd);
+        return entries.Count > 0 ? entries[0] : null;
+    }
+
+    public ClipEntry? FindByFingerprint(string fingerprint)
+    {
+        using var connection = _database.OpenConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, fingerprint, kind, preview_text, display_title, source_name,
+                   source_executable, copied_at_utc, last_copied_at_utc, pinned,
+                   payload_bytes, thumbnail_relative_path, file_list_json
+            FROM clips WHERE fingerprint = $fp;
+            """;
+        cmd.Parameters.AddWithValue("$fp", fingerprint);
+        var entries = ReadEntries(cmd);
+        return entries.Count > 0 ? entries[0] : null;
+    }
+
+    public void SetPinned(Guid id, bool pinned)
+    {
+        using var connection = _database.OpenConnection();
+        Execute(connection, null, "UPDATE clips SET pinned = $pinned WHERE id = $id;",
+            ("$pinned", pinned ? 1L : 0L),
+            ("$id", id.ToString()));
+    }
+
+    /// <summary>Deletes one clip and returns its format relative paths for payload cleanup.</summary>
+    public IReadOnlyList<string> Delete(Guid id)
+    {
+        using var connection = _database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        var paths = QueryFormatPaths(connection, transaction, id);
+        Execute(connection, transaction, "DELETE FROM clips WHERE id = $id;", ("$id", id.ToString()));
+        transaction.Commit();
+        return paths;
+    }
+
+    /// <summary>Clears all unpinned entries; returns (count, payload relative paths).</summary>
+    public (int Count, IReadOnlyList<string> PayloadPaths) ClearUnpinned()
+    {
+        using var connection = _database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+
+        var paths = new List<string>();
+        using (var select = connection.CreateCommand())
+        {
+            select.Transaction = transaction;
+            select.CommandText = """
+                SELECT f.relative_path FROM clip_formats f
+                JOIN clips c ON c.id = f.clip_id
+                WHERE c.pinned = 0;
+                """;
+            using var reader = select.ExecuteReader();
+            while (reader.Read())
+            {
+                paths.Add(reader.GetString(0));
+            }
+        }
+
+        Execute(connection, transaction, "DELETE FROM clips WHERE pinned = 0;");
+        transaction.Commit();
+        return (paths.Count, paths);
+    }
+
+    /// <summary>Applies retention; returns evicted (id, format paths) for background payload cleanup.</summary>
+    public IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths)> ApplyRetention(RetentionOptions options)
+    {
+        var all = GetAll();
+        var evictIds = RetentionPolicy.ComputeEvictions(all, options);
+        var evicted = new List<(Guid, IReadOnlyList<string>)>(evictIds.Count);
+
+        using var connection = _database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        foreach (var id in evictIds)
+        {
+            var paths = QueryFormatPaths(connection, transaction, id);
+            Execute(connection, transaction, "DELETE FROM clips WHERE id = $id;", ("$id", id.ToString()));
+            evicted.Add((id, paths));
+        }
+
+        transaction.Commit();
+        return evicted;
+    }
+
+    public IReadOnlySet<Guid> GetAllIds()
+    {
+        using var connection = _database.OpenConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT id FROM clips;";
+        var set = new HashSet<Guid>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            set.Add(reader.GetGuid(0));
+        }
+
+        return set;
+    }
+
+    public long GetTotalPayloadBytes()
+    {
+        using var connection = _database.OpenConnection();
+        return QueryLong(connection, null, "SELECT COALESCE(SUM(payload_bytes), 0) FROM clips;");
+    }
+
+    private static void InsertClipCore(SqliteConnection connection, SqliteTransaction transaction, ClipEntry entry)
+    {
+        Execute(connection, transaction, """
+            INSERT INTO clips (id, fingerprint, kind, preview_text, display_title, source_name,
+                               source_executable, copied_at_utc, last_copied_at_utc, pinned,
+                               payload_bytes, thumbnail_relative_path, file_list_json)
+            VALUES ($id, $fp, $kind, $preview, $title, $src, $srcexe, $copied, $last, $pinned,
+                    $bytes, $thumb, $files);
+            """,
+            ("$id", entry.Id.ToString()),
+            ("$fp", entry.Fingerprint),
+            ("$kind", entry.Kind.ToString().ToLowerInvariant()),
+            ("$preview", entry.PreviewText),
+            ("$title", entry.DisplayTitle),
+            ("$src", entry.SourceName),
+            ("$srcexe", entry.SourceExecutable),
+            ("$copied", entry.CopiedAtUtcMs),
+            ("$last", entry.LastCopiedAtUtcMs),
+            ("$pinned", entry.Pinned ? 1L : 0L),
+            ("$bytes", entry.PayloadBytes),
+            ("$thumb", entry.ThumbnailRelativePath),
+            ("$files", entry.FileListJson));
+    }
+
+    private static void InsertFormatsCore(SqliteConnection connection, SqliteTransaction transaction, Guid clipId, IReadOnlyList<ClipFormatRecord> formats)
+    {
+        foreach (var format in formats)
+        {
+            Execute(connection, transaction, """
+                INSERT INTO clip_formats (clip_id, format_id, format_name, relative_path, byte_length, sha256)
+                VALUES ($clip, $fid, $fname, $rpath, $len, $sha);
+                """,
+                ("$clip", clipId.ToString()),
+                ("$fid", format.FormatId),
+                ("$fname", format.FormatName),
+                ("$rpath", format.RelativePath),
+                ("$len", format.ByteLength),
+                ("$sha", format.Sha256));
+        }
+    }
+
+    private static IReadOnlyList<string> QueryFormatPaths(SqliteConnection connection, SqliteTransaction? transaction, Guid clipId)
+    {
+        var paths = new List<string>();
+        using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+        {
+            cmd.Transaction = transaction;
+        }
+
+        cmd.CommandText = "SELECT relative_path FROM clip_formats WHERE clip_id = $id;";
+        cmd.Parameters.AddWithValue("$id", clipId.ToString());
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            paths.Add(reader.GetString(0));
+        }
+
+        return paths;
+    }
+
+    private static IReadOnlyList<ClipEntry> ReadEntries(SqliteCommand cmd)
+    {
+        var entries = new List<ClipEntry>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new ClipEntry
+            {
+                Id = reader.GetGuid(0),
+                Fingerprint = reader.GetString(1),
+                Kind = ParseKind(reader.GetString(2)),
+                PreviewText = reader.IsDBNull(3) ? null : reader.GetString(3),
+                DisplayTitle = reader.IsDBNull(4) ? null : reader.GetString(4),
+                SourceName = reader.GetString(5),
+                SourceExecutable = reader.IsDBNull(6) ? null : reader.GetString(6),
+                CopiedAtUtcMs = reader.GetInt64(7),
+                LastCopiedAtUtcMs = reader.GetInt64(8),
+                Pinned = reader.GetInt64(9) != 0,
+                PayloadBytes = reader.GetInt64(10),
+                ThumbnailRelativePath = reader.IsDBNull(11) ? null : reader.GetString(11),
+                FileListJson = reader.IsDBNull(12) ? null : reader.GetString(12),
+            });
+        }
+
+        if (entries.Count > 0)
+        {
+            LoadFormats(cmd.Connection!, entries);
+        }
+
+        return entries;
+    }
+
+    /// <summary>Hydrates the format list for the given entries.</summary>
+    private static void LoadFormats(SqliteConnection connection, IReadOnlyList<ClipEntry> entries)
+    {
+        var byId = entries.ToDictionary(e => e.Id, e => new List<ClipFormatRecord>());
+
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT clip_id, format_id, format_name, relative_path, byte_length, sha256
+            FROM clip_formats
+            WHERE clip_id IN (SELECT id FROM clips);
+            """;
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            if (byId.TryGetValue(reader.GetGuid(0), out var list))
+            {
+                list.Add(new ClipFormatRecord(
+                    reader.GetInt32(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetInt64(4),
+                    reader.GetString(5)));
+            }
+        }
+
+        foreach (var entry in entries)
+        {
+            entry.Formats = byId[entry.Id];
+        }
+    }
+
+    private static ClipKind ParseKind(string value) => value switch
+    {
+        "text" => ClipKind.Text,
+        "link" => ClipKind.Link,
+        "image" => ClipKind.Image,
+        "files" => ClipKind.Files,
+        _ => ClipKind.Text,
+    };
+
+    private static void Execute(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
+    {
+        using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+        {
+            cmd.Transaction = transaction;
+        }
+
+        cmd.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            cmd.Parameters.AddWithValue(name, value ?? System.DBNull.Value);
+        }
+
+        cmd.ExecuteNonQuery();
+    }
+
+    private static Guid? QueryOptionalGuid(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
+    {
+        using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+        {
+            cmd.Transaction = transaction;
+        }
+
+        cmd.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            cmd.Parameters.AddWithValue(name, value ?? System.DBNull.Value);
+        }
+
+        var result = cmd.ExecuteScalar();
+        return result is string text && Guid.TryParse(text, out var guid) ? guid : null;
+    }
+
+    private static long QueryLong(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
+    {
+        using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+        {
+            cmd.Transaction = transaction;
+        }
+
+        cmd.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            cmd.Parameters.AddWithValue(name, value ?? System.DBNull.Value);
+        }
+
+        var result = cmd.ExecuteScalar();
+        return result is long longValue ? longValue : Convert.ToInt64(result ?? 0L);
+    }
+}

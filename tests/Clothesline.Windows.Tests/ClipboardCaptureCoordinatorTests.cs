@@ -1,0 +1,197 @@
+using Clothesline.Core;
+using Clothesline.Windows;
+using Xunit;
+
+namespace Clothesline.Windows.Tests;
+
+/// <summary>
+/// Coordinator logic tests use a fake reader and fake sink; the real system
+/// clipboard is never touched.
+/// </summary>
+public class ClipboardCaptureCoordinatorTests
+{
+    private sealed class FakeReader : IClipboardReader
+    {
+        public required ClipboardReadResult Result { get; set; }
+
+        public ClipboardReadResult ReadCurrent(uint expectedSequence, CancellationToken cancellationToken) => Result;
+    }
+
+    private sealed class FakeSink : IClipHistorySink
+    {
+        public List<CapturedGeneration> Captured { get; } = new();
+
+        public Task<ClipEntry?> CaptureAsync(CapturedGeneration generation, CancellationToken cancellationToken)
+        {
+            Captured.Add(generation);
+            return Task.FromResult<ClipEntry?>(null);
+        }
+    }
+
+    private sealed class FakeListener : IClipboardListener
+    {
+        public event EventHandler<ClipboardChangedEventArgs>? ClipboardChanged;
+
+        public void Emit(uint sequence) => ClipboardChanged?.Invoke(this, new ClipboardChangedEventArgs(sequence));
+
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private static ClipboardReadResult AcceptedResult(uint sequence, string text = "payload") =>
+        new(
+            ClipboardAdmissionDecision.Accepted,
+            sequence,
+            sequence,
+            "test-source",
+            null,
+            new[] { new ClipboardPayload(ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", System.Text.Encoding.Unicode.GetBytes(text + "\0")) },
+            null);
+
+    [Fact]
+    public async Task Accepted_generation_reaches_sink_once()
+    {
+        var reader = new FakeReader { Result = AcceptedResult(1) };
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+
+        listener.Emit(1);
+        listener.Emit(1); // duplicate notification for the same generation
+
+        await WaitForCondition(() => sink.Captured.Count == 1);
+        await Task.Delay(100);
+        Assert.Single(sink.Captured);
+        Assert.Equal("test-source", sink.Captured[0].SourceName);
+    }
+
+    [Fact]
+    public async Task Race_detected_generation_is_dropped()
+    {
+        var reader = new FakeReader
+        {
+            Result = ClipboardReadResult.Failure(ClipboardAdmissionDecision.RaceDetected, 2, "race"),
+        };
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+
+        listener.Emit(2);
+
+        await Task.Delay(200);
+        Assert.Empty(sink.Captured);
+    }
+
+    [Fact]
+    public async Task Private_marker_generation_never_reaches_sink()
+    {
+        var reader = new FakeReader
+        {
+            Result = ClipboardReadResult.Failure(ClipboardAdmissionDecision.RejectedPrivate, 3, "private-marker"),
+        };
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+
+        listener.Emit(3);
+
+        await Task.Delay(200);
+        Assert.Empty(sink.Captured);
+    }
+
+    [Fact]
+    public async Task Paused_state_rejects_generations()
+    {
+        var reader = new FakeReader { Result = AcceptedResult(4) };
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+        coordinator.Paused = true;
+
+        listener.Emit(4);
+
+        await Task.Delay(200);
+        Assert.Empty(sink.Captured);
+
+        coordinator.Paused = false;
+        listener.Emit(5); // a new generation after resuming capture
+        await WaitForCondition(() => sink.Captured.Count == 1);
+    }
+
+    [Fact]
+    public async Task Rapid_generations_are_handled_without_loss_of_newest()
+    {
+        var reader = new FakeReader { Result = AcceptedResult(1) };
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+
+        for (uint i = 1; i <= 50; i++)
+        {
+            reader.Result = AcceptedResult(i);
+            listener.Emit(i);
+        }
+
+        // Older sequences beyond channel capacity may be dropped by design;
+        // the newest generation must still be processed.
+        await WaitForCondition(
+            () => sink.Captured.Count > 0 && sink.Captured.Max(g => g.Sequence) == 50,
+            TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task Sink_failure_does_not_kill_the_worker()
+    {
+        var reader = new FakeReader { Result = AcceptedResult(9) };
+        var throwingSink = new ThrowingSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, throwingSink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+
+        listener.Emit(9);
+        await Task.Delay(200);
+
+        // Worker must still be alive: a later generation is processed normally.
+        reader.Result = AcceptedResult(10);
+        listener.Emit(10);
+        await WaitForCondition(() => throwingSink.Succeeded == 1);
+    }
+
+    private sealed class ThrowingSink : IClipHistorySink
+    {
+        public int Succeeded { get; private set; }
+
+        public Task<ClipEntry?> CaptureAsync(CapturedGeneration generation, CancellationToken cancellationToken)
+        {
+            if (generation.Sequence == 9)
+            {
+                throw new InvalidOperationException("simulated storage failure");
+            }
+
+            Succeeded++;
+            return Task.FromResult<ClipEntry?>(null);
+        }
+    }
+
+    private static async Task WaitForCondition(Func<bool> condition, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(5));
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.True(condition(), "Condition was not met within the timeout.");
+    }
+}

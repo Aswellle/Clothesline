@@ -1,0 +1,79 @@
+using Clothesline.Core;
+using Xunit;
+
+namespace Clothesline.Core.Tests;
+
+public class SearchQueryTests
+{
+    private static ClipEntry Entry(string? preview, string? title = null, string? files = null, bool pinned = false, long last = 1) => new()
+    {
+        Fingerprint = Guid.NewGuid().ToString("N"),
+        PreviewText = preview,
+        DisplayTitle = title,
+        FileListJson = files,
+        Pinned = pinned,
+        LastCopiedAtUtcMs = last,
+        SourceName = "notepad",
+    };
+
+    [Fact]
+    public void Case_insensitive_match()
+    {
+        var entry = Entry("Hello World");
+
+        Assert.True(SearchQuery.Matches(entry, "hello"));
+        Assert.True(SearchQuery.Matches(entry, "WORLD"));
+        Assert.False(SearchQuery.Matches(entry, "goodbye"));
+    }
+
+    [Fact]
+    public void Nfc_normalization_matches_equivalent_compositions()
+    {
+        // "é" composed (U+00E9) vs decomposed (U+0065 U+0301) — NFC folds both.
+        var entry = Entry("caf\u00E9");
+        var query = "caf\u0065\u0301";
+
+        Assert.True(SearchQuery.Matches(entry, query));
+    }
+
+    [Fact]
+    public void CJK_search_matches()
+    {
+        var entry = Entry("中文剪贴板测试");
+
+        Assert.True(SearchQuery.Matches(entry, "剪贴板"));
+        Assert.False(SearchQuery.Matches(entry, "不存在"));
+    }
+
+    [Fact]
+    public void Searches_title_files_and_source()
+    {
+        Assert.True(SearchQuery.Matches(Entry(null, "example.com"), "example"));
+        Assert.True(SearchQuery.Matches(Entry(null, files: "[\"C:/a/report.docx\"]"), "report"));
+        Assert.True(SearchQuery.Matches(Entry("body"), "NOTEPAD"));
+    }
+
+    [Fact]
+    public void Empty_query_matches_everything()
+    {
+        Assert.True(SearchQuery.Matches(Entry(null), string.Empty));
+        Assert.True(SearchQuery.Matches(Entry(null), "  "));
+    }
+
+    [Fact]
+    public void Default_order_puts_pinned_first_then_recent()
+    {
+        var entries = new[]
+        {
+            Entry("a", pinned: false, last: 3),
+            Entry("b", pinned: true, last: 1),
+            Entry("c", pinned: false, last: 5),
+            Entry("d", pinned: true, last: 2),
+        };
+
+        var ordered = SearchQuery.OrderDefault(entries).ToList();
+
+        // Pinned group ordered by recency (d, b), then unpinned by recency (c, a).
+        Assert.Equal(new[] { "d", "b", "c", "a" }, ordered.Select(e => e.PreviewText));
+    }
+}

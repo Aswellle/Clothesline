@@ -18,3 +18,4 @@ tools/
 # Local test scratch data (never commit clipboard/test payloads)
 tmp/
 out/
+TestResults/

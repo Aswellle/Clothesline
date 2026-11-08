@@ -50,7 +50,7 @@ public sealed class Win32ClipboardListener : IClipboardListener
 
     public bool IsRunning => _hwnd != IntPtr.Zero;
 
-    public Task StartAsync(CancellationToken cancellationToken)
+    public async Task StartAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -72,7 +72,9 @@ public sealed class Win32ClipboardListener : IClipboardListener
             _thread.Start();
         }
 
-        return _startTcs.Task.WaitAsync(cancellationToken);
+        // ConfigureAwait(false): callers may block the WPF UI thread on this task;
+        // the completion must not be marshalled back through the Dispatcher.
+        await _startTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Stops the message loop, unregisters the listener and destroys the HWND.</summary>

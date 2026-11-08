@@ -1,0 +1,152 @@
+using System.Security.Cryptography;
+using Clothesline.Core;
+using Clothesline.Storage;
+using Xunit;
+
+namespace Clothesline.Storage.Tests;
+
+public class PayloadStoreTests
+{
+    private static (TempStorage Storage, PayloadStore Store) Create()
+    {
+        var storage = new TempStorage();
+        return (storage, new PayloadStore(storage.Paths));
+    }
+
+    [Fact]
+    public void Stage_and_promote_creates_payload_files()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var clipId = Guid.NewGuid();
+        var payload = new byte[] { 1, 2, 3, 4 };
+        var staged = store.StagePayloads(clipId, new[] { (ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", payload) });
+
+        Assert.Single(staged);
+        Assert.Equal(payload.Length, staged[0].ByteLength);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(payload)), staged[0].Sha256, ignoreCase: true);
+
+        store.PromoteStaging(clipId);
+
+        var readBack = store.ReadPayload(staged[0].RelativePath);
+        Assert.Equal(payload, readBack);
+        Assert.True(store.ValidatePayload(staged[0].RelativePath, payload.Length, staged[0].Sha256));
+        Assert.False(Directory.Exists(Path.Combine(store.StagingDirectory, clipId.ToString("N"))));
+    }
+
+    [Fact]
+    public void Corrupt_payload_fails_validation()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var clipId = Guid.NewGuid();
+        var staged = store.StagePayloads(clipId, new[] { (13, "CF_UNICODETEXT", new byte[] { 9, 9 }) });
+        store.PromoteStaging(clipId);
+
+        var fullPath = Path.Combine(storage.Root, staged[0].RelativePath);
+        File.WriteAllBytes(fullPath, new byte[] { 8, 8 });
+
+        Assert.False(store.ValidatePayload(staged[0].RelativePath, 2, staged[0].Sha256));
+        Assert.False(store.ValidatePayload(staged[0].RelativePath, 999, staged[0].Sha256)); // wrong length
+    }
+
+    [Fact]
+    public void Path_traversal_is_rejected()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        Assert.Throws<ArgumentException>(() => store.ReadPayload("..\\outside.txt"));
+        Assert.Throws<ArgumentException>(() => store.ReadPayload("payloads\\..\\..\\other\\secret"));
+        Assert.Throws<ArgumentException>(() => store.ReadPayload(@"C:\Windows\system.ini"));
+        Assert.Throws<DirectoryNotFoundException>(() => store.ReadPayload("payloads\\missing\\file.bin"));
+    }
+
+    [Fact]
+    public void Delete_payloads_removes_directory()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var clipId = Guid.NewGuid();
+        store.StagePayloads(clipId, new[] { (13, "CF_UNICODETEXT", new byte[] { 7 }) });
+        store.PromoteStaging(clipId);
+
+        store.DeletePayloads(clipId);
+
+        Assert.False(Directory.Exists(Path.Combine(store.PayloadsDirectory, clipId.ToString("N"))));
+    }
+
+    [Fact]
+    public void Failed_insert_leaves_no_valid_metadata_pattern_abort_cleanup()
+    {
+        // Simulates the compensation flow used by the capture pipeline.
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var clipId = Guid.NewGuid();
+        store.StagePayloads(clipId, new[] { (13, "CF_UNICODETEXT", new byte[] { 7 }) });
+        store.AbortStaging(clipId);
+
+        Assert.False(Directory.Exists(Path.Combine(store.StagingDirectory, clipId.ToString("N"))));
+        Assert.False(Directory.Exists(Path.Combine(store.PayloadsDirectory, clipId.ToString("N"))));
+    }
+
+    [Fact]
+    public void Orphan_cleanup_removes_unknown_payload_directories_only()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var knownId = Guid.NewGuid();
+        var orphanId = Guid.NewGuid();
+        foreach (var id in new[] { knownId, orphanId })
+        {
+            store.StagePayloads(id, new[] { (13, "CF_UNICODETEXT", new byte[] { 1 }) });
+            store.PromoteStaging(id);
+        }
+
+        store.CleanupOrphans(new HashSet<Guid> { knownId });
+
+        Assert.True(Directory.Exists(Path.Combine(store.PayloadsDirectory, knownId.ToString("N"))));
+        Assert.False(Directory.Exists(Path.Combine(store.PayloadsDirectory, orphanId.ToString("N"))));
+    }
+
+    [Fact]
+    public void Orphan_cleanup_never_touches_paths_outside_app_directories()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        // A decoy directory next to (not inside) the payloads directory.
+        var decoy = Path.Combine(storage.Root, "important-user-files");
+        Directory.CreateDirectory(decoy);
+        File.WriteAllText(Path.Combine(decoy, "keep.txt"), "user data");
+
+        store.CleanupOrphans(new HashSet<Guid>());
+
+        Assert.True(Directory.Exists(decoy));
+        Assert.True(File.Exists(Path.Combine(decoy, "keep.txt")));
+    }
+
+    [Fact]
+    public void Bootstrapper_creates_full_layout()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "clothesline-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = StorageBootstrapper.EnsureDirectories(root);
+
+            Assert.True(Directory.Exists(paths.Payloads));
+            Assert.True(Directory.Exists(paths.Staging));
+            Assert.True(Directory.Exists(paths.Thumbnails));
+            Assert.True(Directory.Exists(paths.Logs));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}
