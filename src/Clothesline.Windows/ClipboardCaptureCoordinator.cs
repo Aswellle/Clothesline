@@ -28,6 +28,11 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
     /// <summary>When true, incoming generations are rejected as disabled (user pause).</summary>
     public volatile bool Paused;
 
+    /// <summary>
+    /// Optional diagnostics sink receiving decision codes only (never content).
+    /// </summary>
+    public Action<string>? Diagnostic;
+
     /// <summary>Raised with the stored card after a successful capture, or null when a generation was dropped; used for diagnostics/UI status.</summary>
     public event EventHandler<ClipEntry?>? GenerationProcessed;
 
@@ -105,6 +110,7 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
 
             if (result.Decision != ClipboardAdmissionDecision.Accepted)
             {
+                Diagnostic?.Invoke($"generation seq={result.SequenceBefore} decision={result.Decision} code={result.FailureCode}");
                 GenerationProcessed?.Invoke(this, null);
                 return;
             }
@@ -123,10 +129,11 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
         {
             // Shutdown.
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Capture must never take the worker down; diagnostics carry the
-            // decision code, never clipboard content.
+            // exception type only, never clipboard content.
+            Diagnostic?.Invoke($"generation processing failed: {ex.GetType().Name}");
             GenerationProcessed?.Invoke(this, null);
         }
     }

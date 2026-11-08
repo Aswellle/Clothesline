@@ -34,11 +34,22 @@ public partial class App : Application
     private CardCopyService? _copyService;
     private SettingsStore? _settingsStore;
     private AppSettings _settings = new();
+    private Mutex? _singleInstanceMutex;
+    private SafeLog? _log;
     private bool _paused;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Single instance (FR-001).
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, @"Local\Clothesline.SingleInstance.9f3a", out var createdNew);
+        if (!createdNew)
+        {
+            MessageBox.Show("Clothesline 已在运行。", "Clothesline", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
 
         if (e.Args.Contains("--smoke-exit"))
         {
@@ -71,6 +82,7 @@ public partial class App : Application
     private void StartServices()
     {
         var paths = StorageBootstrapper.EnsureDirectories(AppDataLocations.DefaultRoot);
+        _log = new SafeLog(paths.Logs);
 
         _database = new SqliteDatabase(paths.DatabaseFile);
         _database.Initialize();
@@ -87,6 +99,7 @@ public partial class App : Application
         _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter());
 
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
+        _coordinator.Diagnostic = code => _log?.Info("capture", code);
         _listener = new Win32ClipboardListener();
         _listener.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         _coordinator.Start(_listener);
@@ -391,6 +404,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _log?.Info("app", "exiting");
         _tray?.Dispose();
         _hotkey?.Dispose();
         _coordinator?.Dispose();
