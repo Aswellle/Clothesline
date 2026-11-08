@@ -1,0 +1,258 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+namespace Clothesline.Windows;
+
+public sealed record HotkeyCombination(uint Modifiers, uint VirtualKey)
+{
+    public override string ToString() => $"{Modifiers:X}+VK{VirtualKey}";
+}
+
+/// <summary>
+/// Global hotkey via RegisterHotKey on a dedicated message window thread.
+/// Re-registration follows the documented rule: register the new combination
+/// first; on success release the old one; on failure keep the old combination
+/// and surface the error instead of silently dropping the hotkey.
+/// </summary>
+public sealed class GlobalHotkeyService : IDisposable
+{
+    private const string WindowClassName = "Clothesline_Hotkey_c41d9";
+
+    private static readonly NativeMethods.WndProcDelegate WndProc = WndProcCore;
+
+    private readonly object _stateLock = new();
+    private Thread? _thread;
+    private IntPtr _hwnd;
+    private int _currentHotkeyId = -1;
+    private HotkeyCombination _currentCombination = new(0, 0);
+    private GCHandle _selfHandle;
+    private bool _disposed;
+
+    /// <summary>Raised on the hotkey window thread when the combination is pressed.</summary>
+    public event EventHandler? Activated;
+
+    /// <summary>Raised when registration fails (e.g. conflict) with a diagnostic message.</summary>
+    public event EventHandler<string>? RegistrationFailed;
+
+    public HotkeyCombination? CurrentCombination => _currentHotkeyId >= 0 ? _currentCombination : null;
+
+    public void Start(HotkeyCombination combination)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        lock (_stateLock)
+        {
+            if (_thread is not null && _thread.IsAlive)
+            {
+                throw new InvalidOperationException("Hotkey service is already running.");
+            }
+
+            _currentCombination = combination;
+            _thread = new Thread(ThreadProc)
+            {
+                IsBackground = true,
+                Name = "Clothesline.Hotkey",
+            };
+            _thread.Start();
+        }
+    }
+
+    /// <summary>Attempts to switch to a new combination; keeps the old one on failure.</summary>
+    public bool TryChangeCombination(HotkeyCombination newCombination)
+    {
+        var hwnd = _hwnd;
+        if (hwnd == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        lock (_stateLock)
+        {
+            if (_currentHotkeyId >= 0)
+            {
+                if (!NativeMethods.RegisterHotKey(hwnd, _currentHotkeyId + 100, newCombination.Modifiers, newCombination.VirtualKey))
+                {
+                    var error = Marshal.GetLastWin32Error();
+                    RegistrationFailed?.Invoke(this, $"register failed: win32 {error}");
+                    return false;
+                }
+
+                NativeMethods.UnregisterHotKey(hwnd, _currentHotkeyId);
+                _currentHotkeyId += 100;
+            }
+            else
+            {
+                if (!NativeMethods.RegisterHotKey(hwnd, 1, newCombination.Modifiers, newCombination.VirtualKey))
+                {
+                    var error = Marshal.GetLastWin32Error();
+                    RegistrationFailed?.Invoke(this, $"register failed: win32 {error}");
+                    return false;
+                }
+
+                _currentHotkeyId = 1;
+            }
+
+            _currentCombination = newCombination;
+            return true;
+        }
+    }
+
+    public void Stop()
+    {
+        var thread = _thread;
+        if (thread is null)
+        {
+            return;
+        }
+
+        var threadId = _threadIdSnapshot;
+        if (!ReferenceEquals(thread, Thread.CurrentThread))
+        {
+            NativeMethods.PostThreadMessageW(threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        thread.Join(TimeSpan.FromSeconds(2));
+
+        lock (_stateLock)
+        {
+            _thread = null;
+            _hwnd = IntPtr.Zero;
+            _currentHotkeyId = -1;
+        }
+    }
+
+    private uint _threadIdSnapshot;
+
+    private void ThreadProc()
+    {
+        _threadIdSnapshot = NativeMethods.GetCurrentThreadId();
+
+        try
+        {
+            EnsureWindowClassRegistered();
+
+            _selfHandle = GCHandle.Alloc(this);
+            var hwnd = NativeMethods.CreateWindowExW(
+                0, WindowClassName, null, 0, 0, 0, 0, 0,
+                NativeMethods.HWND_MESSAGE, IntPtr.Zero,
+                NativeMethods.GetModuleHandleW(null), IntPtr.Zero);
+            if (hwnd == IntPtr.Zero)
+            {
+                throw NativeMethods.LastWin32("CreateWindowExW(hotkey)");
+            }
+
+            var selfPtr = GCHandle.ToIntPtr(_selfHandle);
+            NativeMethods.SetWindowLongPtrW(hwnd, NativeMethods.GWLP_USERDATA, selfPtr);
+            if (NativeMethods.GetWindowLongPtrW(hwnd, NativeMethods.GWLP_USERDATA) != selfPtr)
+            {
+                NativeMethods.DestroyWindow(hwnd);
+                throw new InvalidOperationException("Could not attach hotkey state to the window.");
+            }
+
+            if (!NativeMethods.RegisterHotKey(hwnd, 1, _currentCombination.Modifiers, _currentCombination.VirtualKey))
+            {
+                var error = Marshal.GetLastWin32Error();
+                NativeMethods.DestroyWindow(hwnd);
+                RegistrationFailed?.Invoke(this, $"register failed: win32 {error}");
+                return;
+            }
+
+            lock (_stateLock)
+            {
+                _hwnd = hwnd;
+                _currentHotkeyId = 1;
+            }
+
+            while (NativeMethods.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
+            {
+                if (msg.hwnd == IntPtr.Zero && msg.message == NativeMethods.WM_APP_STOP)
+                {
+                    return;
+                }
+
+                NativeMethods.TranslateMessage(ref msg);
+                NativeMethods.DispatchMessageW(ref msg);
+            }
+        }
+        catch (Exception ex)
+        {
+            RegistrationFailed?.Invoke(this, ex.Message);
+        }
+        finally
+        {
+            lock (_stateLock)
+            {
+                if (_hwnd != IntPtr.Zero)
+                {
+                    if (_currentHotkeyId >= 0)
+                    {
+                        NativeMethods.UnregisterHotKey(_hwnd, _currentHotkeyId);
+                    }
+
+                    NativeMethods.DestroyWindow(_hwnd);
+                    _hwnd = IntPtr.Zero;
+                    _currentHotkeyId = -1;
+                }
+
+                if (_selfHandle.IsAllocated)
+                {
+                    _selfHandle.Free();
+                }
+            }
+        }
+    }
+
+    private static void EnsureWindowClassRegistered()
+    {
+        var wndClass = new NativeMethods.WNDCLASSEXW
+        {
+            cbSize = (uint)Marshal.SizeOf<NativeMethods.WNDCLASSEXW>(),
+            lpfnWndProc = WndProc,
+            hInstance = NativeMethods.GetModuleHandleW(null),
+            lpszClassName = WindowClassName,
+        };
+
+        if (NativeMethods.RegisterClassExW(ref wndClass) == 0)
+        {
+            // ERROR_CLASS_ALREADY_EXISTS is fine across Start/Stop cycles.
+            if (Marshal.GetLastWin32Error() != 1410)
+            {
+                throw NativeMethods.LastWin32("RegisterClassExW(hotkey)");
+            }
+        }
+    }
+
+    private static IntPtr WndProcCore(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        var ptr = NativeMethods.GetWindowLongPtrW(hwnd, NativeMethods.GWLP_USERDATA);
+        if (ptr == IntPtr.Zero)
+        {
+            return NativeMethods.DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+
+        var self = (GlobalHotkeyService?)GCHandle.FromIntPtr(ptr).Target;
+        if (self is null)
+        {
+            return NativeMethods.DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+
+        if (msg == NativeMethods.WM_HOTKEY)
+        {
+            self.Activated?.Invoke(self, EventArgs.Empty);
+            return IntPtr.Zero;
+        }
+
+        return NativeMethods.DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        Stop();
+    }
+}

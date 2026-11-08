@@ -1,0 +1,289 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+namespace Clothesline.Windows;
+
+/// <summary>
+/// Notification-area icon on a dedicated message window thread.
+/// The App supplies menu entries; the service raises MenuSelected with the id.
+/// </summary>
+public sealed class TrayIconService : IDisposable
+{
+    private const string WindowClassName = "Clothesline_Tray_e59a2";
+    private const uint CallbackMessage = 0x8000 + 2; // WM_APP+2
+    private const uint WmContextMenu = 0x007B;
+
+    private static readonly NativeMethods.WndProcDelegate WndProc = WndProcCore;
+
+    private readonly object _stateLock = new();
+    private Thread? _thread;
+    private IntPtr _hwnd;
+    private IntPtr _icon;
+    private GCHandle _selfHandle;
+    private bool _iconAdded;
+    private bool _disposed;
+    private uint _threadId;
+
+    private IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> _menuItems =
+        Array.Empty<(int, string, bool, bool)>();
+
+    /// <summary>Left click / double click activation.</summary>
+    public event EventHandler? Activated;
+
+    /// <summary>Raised with the selected menu id (popup menu runs on the tray thread).</summary>
+    public event EventHandler<int>? MenuSelected;
+
+    public void Start(string tooltip, IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> menuItems)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        lock (_stateLock)
+        {
+            if (_thread is not null && _thread.IsAlive)
+            {
+                throw new InvalidOperationException("Tray icon service is already running.");
+            }
+
+            _menuItems = menuItems;
+            _thread = new Thread(() => ThreadProc(tooltip))
+            {
+                IsBackground = true,
+                Name = "Clothesline.Tray",
+            };
+            _thread.Start();
+        }
+    }
+
+    /// <summary>Updates the menu definition (next right-click reflects it).</summary>
+    public void UpdateMenu(IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> menuItems)
+    {
+        lock (_stateLock)
+        {
+            _menuItems = menuItems;
+        }
+    }
+
+    public void Stop()
+    {
+        var thread = _thread;
+        if (thread is null)
+        {
+            return;
+        }
+
+        NativeMethods.PostThreadMessageW(_threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
+        thread.Join(TimeSpan.FromSeconds(2));
+
+        lock (_stateLock)
+        {
+            _thread = null;
+            _hwnd = IntPtr.Zero;
+        }
+    }
+
+    private void ThreadProc(string tooltip)
+    {
+        _threadId = NativeMethods.GetCurrentThreadId();
+
+        try
+        {
+            RegisterClassOnce();
+
+            _selfHandle = GCHandle.Alloc(this);
+            var hwnd = NativeMethods.CreateWindowExW(
+                0, WindowClassName, null, 0, 0, 0, 0, 0,
+                NativeMethods.HWND_MESSAGE, IntPtr.Zero,
+                NativeMethods.GetModuleHandleW(null), IntPtr.Zero);
+            if (hwnd == IntPtr.Zero)
+            {
+                throw NativeMethods.LastWin32("CreateWindowExW(tray)");
+            }
+
+            var selfPtr = GCHandle.ToIntPtr(_selfHandle);
+            NativeMethods.SetWindowLongPtrW(hwnd, NativeMethods.GWLP_USERDATA, selfPtr);
+            if (NativeMethods.GetWindowLongPtrW(hwnd, NativeMethods.GWLP_USERDATA) != selfPtr)
+            {
+                NativeMethods.DestroyWindow(hwnd);
+                throw new InvalidOperationException("Could not attach tray state to the window.");
+            }
+
+            _icon = NativeMethods.LoadIconW(IntPtr.Zero, "#32512"); // IDI_APPLICATION
+            var data = new NativeMethods.NOTIFYICONDATAW
+            {
+                cbSize = Marshal.SizeOf<NativeMethods.NOTIFYICONDATAW>(),
+                hWnd = hwnd,
+                uID = 1,
+                uFlags = NativeMethods.NIF_MESSAGE | NativeMethods.NIF_ICON | NativeMethods.NIF_TIP,
+                uCallbackMessage = CallbackMessage,
+                hIcon = _icon,
+                szTip = tooltip,
+            };
+
+            if (!NativeMethods.Shell_NotifyIconW(NativeMethods.NIM_ADD, ref data))
+            {
+                NativeMethods.DestroyWindow(hwnd);
+                throw NativeMethods.LastWin32("Shell_NotifyIconW(NIM_ADD)");
+            }
+
+            lock (_stateLock)
+            {
+                _hwnd = hwnd;
+                _iconAdded = true;
+            }
+
+            while (NativeMethods.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
+            {
+                if (msg.hwnd == IntPtr.Zero && msg.message == NativeMethods.WM_APP_STOP)
+                {
+                    return;
+                }
+
+                NativeMethods.TranslateMessage(ref msg);
+                NativeMethods.DispatchMessageW(ref msg);
+            }
+        }
+        finally
+        {
+            lock (_stateLock)
+            {
+                if (_iconAdded && _hwnd != IntPtr.Zero)
+                {
+                    var data = new NativeMethods.NOTIFYICONDATAW
+                    {
+                        cbSize = Marshal.SizeOf<NativeMethods.NOTIFYICONDATAW>(),
+                        hWnd = _hwnd,
+                        uID = 1,
+                    };
+                    NativeMethods.Shell_NotifyIconW(NativeMethods.NIM_DELETE, ref data);
+                    _iconAdded = false;
+                }
+
+                if (_hwnd != IntPtr.Zero)
+                {
+                    NativeMethods.DestroyWindow(_hwnd);
+                    _hwnd = IntPtr.Zero;
+                }
+
+                if (_selfHandle.IsAllocated)
+                {
+                    _selfHandle.Free();
+                }
+            }
+        }
+    }
+
+    private static void RegisterClassOnce()
+    {
+        var wndClass = new NativeMethods.WNDCLASSEXW
+        {
+            cbSize = (uint)Marshal.SizeOf<NativeMethods.WNDCLASSEXW>(),
+            lpfnWndProc = WndProc,
+            hInstance = NativeMethods.GetModuleHandleW(null),
+            lpszClassName = WindowClassName,
+        };
+
+        if (NativeMethods.RegisterClassExW(ref wndClass) == 0 && Marshal.GetLastWin32Error() != 1410)
+        {
+            throw NativeMethods.LastWin32("RegisterClassExW(tray)");
+        }
+    }
+
+    private static IntPtr WndProcCore(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        var ptr = NativeMethods.GetWindowLongPtrW(hwnd, NativeMethods.GWLP_USERDATA);
+        if (ptr == IntPtr.Zero)
+        {
+            return NativeMethods.DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+
+        var self = (TrayIconService?)GCHandle.FromIntPtr(ptr).Target;
+        if (self is null)
+        {
+            return NativeMethods.DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+
+        if (msg == CallbackMessage)
+        {
+            var mouse = (uint)lParam.ToInt64();
+            // 0x0202 = WM_LBUTTONUP, 0x0203 = WM_LBUTTONDBLCLK, WM_CONTEXTMENU on some shells
+            if (mouse is 0x0202 or 0x0203)
+            {
+                self.Activated?.Invoke(self, EventArgs.Empty);
+                return IntPtr.Zero;
+            }
+
+            if (mouse is 0x0205 or WmContextMenu) // WM_RBUTTONUP
+            {
+                self.ShowMenu(hwnd);
+                return IntPtr.Zero;
+            }
+        }
+
+        return NativeMethods.DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+    private void ShowMenu(IntPtr hwnd)
+    {
+        // Foreground trick so the menu dismisses when clicking elsewhere.
+        NativeMethods.SetForegroundWindow(hwnd);
+
+        var menu = NativeMethods.CreatePopupMenu();
+        if (menu == IntPtr.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> items;
+            lock (_stateLock)
+            {
+                items = _menuItems;
+            }
+
+            foreach (var (id, label, @checked, enabled) in items)
+            {
+                var flags = NativeMethods.MF_STRING;
+                if (@checked)
+                {
+                    flags |= NativeMethods.MF_CHECKED;
+                }
+
+                if (!enabled)
+                {
+                    flags |= NativeMethods.MF_GRAYED;
+                }
+
+                NativeMethods.AppendMenuW(menu, flags, (nuint)id, label);
+            }
+
+            NativeMethods.GetCursorPos(out var pt);
+            var selected = NativeMethods.TrackPopupMenuEx(
+                menu,
+                NativeMethods.TPM_LEFTALIGN | NativeMethods.TPM_RIGHTBUTTON |
+                NativeMethods.TPM_RETURNCMD | NativeMethods.TPM_NONOTIFY,
+                pt.X, pt.Y, hwnd, IntPtr.Zero);
+
+            NativeMethods.PostMessageW(hwnd, 0x0000, IntPtr.Zero, IntPtr.Zero); // WM_NULL
+            if (selected != 0)
+            {
+                MenuSelected?.Invoke(this, (int)selected);
+            }
+        }
+        finally
+        {
+            NativeMethods.DestroyMenu(menu);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        Stop();
+    }
+}
