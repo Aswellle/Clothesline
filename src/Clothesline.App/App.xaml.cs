@@ -57,26 +57,37 @@ public partial class App : Application
             return;
         }
 
-        if (e.Args.Contains("--smoke-start"))
+        var smokeStart = e.Args.Contains("--smoke-start");
+        if (smokeStart)
         {
-            // Diagnostic startup: full service wiring, brief soak, clean shutdown.
             SmokeTrace("startup-begin");
-            try
-            {
-                StartServices();
-                SmokeTrace("services-started");
-                Thread.Sleep(1500);
-            }
-            finally
-            {
-                SmokeTrace("shutdown-begin");
-                Shutdown(0);
-            }
+        }
 
+        try
+        {
+            StartServices();
+        }
+        catch (Exception ex)
+        {
+            // Corrupt database, unwritable data directory, native registration
+            // failure: report and exit cleanly instead of crashing unhandled.
+            _log?.Error("startup", $"{ex.GetType().Name}: data layer unavailable");
+            MessageBox.Show(
+                $"Clothesline 启动失败：本地数据层不可用。\n\n{ex.GetType().Name}\n\n" +
+                "请检查 %LOCALAPPDATA%\\ClotheslineDev 目录权限，或将其重命名后重试（历史数据保留）。",
+                "Clothesline", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
             return;
         }
 
-        StartServices();
+        if (smokeStart)
+        {
+            SmokeTrace("services-started");
+            Thread.Sleep(1500);
+            SmokeTrace("shutdown-begin");
+            Shutdown(0);
+            return;
+        }
     }
 
     private void StartServices()
@@ -158,6 +169,7 @@ public partial class App : Application
         }
 
         _tray?.UpdateMenu(BuildTrayMenu());
+        EnsureShelfWindow().SetPaused(_paused);
         ShowStatus(_paused ? "已暂停采集" : "已恢复采集");
     }
 

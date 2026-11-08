@@ -102,6 +102,29 @@ public partial class ClotheslineWindow : Window
         _lastForeground = ForegroundTargetTracker.Capture();
         PositionOnTargetMonitor(_lastForeground.Window);
         Visibility = Visibility.Visible;
+
+        // Card drop-in animation, skipped when the system asks for reduced motion.
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            CardsHost.Opacity = 0;
+            var animation = new System.Windows.Media.Animation.DoubleAnimation
+            {
+                From = 0,
+                To = 1,
+                Duration = new Duration(TimeSpan.FromMilliseconds(220)),
+            };
+            CardsHost.BeginAnimation(OpacityProperty, animation);
+        }
+        else
+        {
+            CardsHost.Opacity = 1;
+        }
+    }
+
+    /// <summary>Shows or hides the capture-paused banner.</summary>
+    public void SetPaused(bool paused)
+    {
+        PausedBanner.Visibility = paused ? Visibility.Visible : Visibility.Hidden;
     }
 
     public void HideShelf() => Visibility = Visibility.Hidden;
