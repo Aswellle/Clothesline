@@ -4,12 +4,12 @@
 
 ## 当前状态
 
-- Current milestone: Roadmap A、B、C complete; Roadmap D (hotkey + non-activating shelf + write-back) next
-- Latest commit: clipboard capture + storage vertical slice
+- Current milestone: Roadmap A–D complete; Roadmap E (four content types) next
+- Latest commit: shelf window + hotkey + tray + write-back
 - Git status: clean
 - Build: `dotnet build -c Debug` exit 0（0 warning，TreatWarningsAsErrors 开启）
-- Unit tests: `dotnet test -c Debug` exit 0（Core 67 / Storage 20 / Windows 11 / Acceptance 1，共 99）
-- Windows desktop acceptance: 真实剪贴板相关项待用户实机验收（见下表）
+- Unit tests: `dotnet test -c Debug` exit 0（Core 67 / Storage 20 / Windows 14 / Acceptance 1，共 102）
+- Windows desktop acceptance: 真实剪贴板/焦点/热键项待用户实机验收（见下表）
 
 ## 已完成
 
@@ -21,6 +21,13 @@
   - Storage：SqliteDatabase（PRAGMA 全套、user_version 迁移、未来版本拒绝写入）、ClipRepository（事务、fingerprint 去重 upsert、pin、删除级联、清空保留 pin、容量淘汰）、PayloadStore（staging→原子 rename→hash 校验、路径穿越防护、孤儿清理）、StorageBootstrapper
   - App：CapturePipeline（验证→分类→指纹→staging→SQLite→retention 串行化）、App.xaml.cs 服务装配（%LOCALAPPDATA%\ClotheslineDev）、--smoke-start 诊断启动
 - [x] 修复：Win32ClipboardListener 死锁（StartAsync 需要 ConfigureAwait(false)，WPF UI 线程阻塞调用场景）；SetWindowLongPtrW 返回值语义（LONG_PTR 非 BOOL，改为回读校验）
+- [x] Roadmap D：
+  - NativeClipboardWriter（分配先于 EmptyClipboard、成功后句柄归系统、失败释放、写入 Clothesline.Internal.v1 marker、有限重试 OpenClipboard）
+  - GlobalHotkeyService（专用消息窗口线程、RegisterHotKey/UnregisterHotKey、冲突上报、换键先注册新再注销旧、失败保留旧键）
+  - TrayIconService（Shell_NotifyIconW、右键弹出菜单 TPM_RETURNCMD、双击/单击激活事件、NIM_DELETE 清理）
+  - ForegroundTargetTracker + MonitorAreaInfo（前台 HWND/PID 记录、目标显示器工作区物理像素 + Per-Monitor DPI）
+  - App：ClotheslineWindow（WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW、WM_MOUSEACTIVATE=MA_NOACTIVATE、Show 不改变前台、按前台显示器工作区定位、卡片模板/衣夹/绳线/空状态/状态 toast、点击空白收起）、CardCopyService（payload hash 校验后回写）、托盘菜单（显示/暂停/退出）、热键 Ctrl+Alt+V 切换、ClipStored 实时上卡
+- [x] --smoke-start 完整装配验证：services 392ms 启动、干净退出、无残留进程
 
 ## 进行中
 
@@ -28,7 +35,6 @@
 
 ## 待完成
 
-- [ ] Roadmap D：全局热键 Ctrl+Alt+V、ClotheslineWindow 非激活 overlay、托盘、卡片点击回写 CF_UNICODETEXT
 - [ ] Roadmap E：URL(已部分支持分类) / CF_HDROP 文件 / PNG / DIB/DIBV5 采集与回写
 - [ ] Roadmap F：SearchWindow、pin/unpin UI、删除/清空 UI、容量淘汰接线
 - [ ] Roadmap G：动效、明暗主题、设置窗口、右键菜单、多显示器/混合 DPI
@@ -45,8 +51,12 @@
 | 2026-11-09 | `dotnet test -c Debug` | exit 0，99 通过 | 同上 | Core 67 / Storage 20 / Windows 11 / Acceptance 1 |
 | 2026-11-09 | `--smoke-exit` | exit 0 | 同上 | WPF 启动退出 |
 | 2026-11-09 | `--smoke-start`（完整服务装配） | exit 0，~130ms 启动 | 同上 | SQLite/WAL 创建于 %LOCALAPPDATA%\ClotheslineDev；listener 注册成功；干净退出 |
-| 2026-11-09 | Windows.Tests 监听器+协调器 11 项 | 通过 | 同上 | 模拟 WM_CLIPBOARDUPDATE，未修改真实剪贴板 |
-| 2026-11-09 | 真实复制→WM_CLIPBOARDUPDATE→卡片（DA-006/007 相关） | **待用户实机验收** | - | 注册路径已验证；真实通知投递需桌面复制操作 |
+| 2026-11-09 | Windows.Tests 监听器+协调器+热键 14 项 | 通过 | 同上 | 热键注册/冲突/换键保留旧键已验证；未发送按键、未修改剪贴板 |
+| 2026-11-09 | `--smoke-start`（含托盘+热键+窗口装配） | exit 0，services 392ms | 同上 | 托盘图标短暂出现并清理 |
+| 2026-11-09 | DA-006/007 真实复制→卡片 | **待用户实机验收** | - | 注册路径已验证；需真实桌面复制操作 |
+| 2026-11-09 | DA-008 热键呼出不改变前台 | **待用户实机验收** | - | WS_EX_NOACTIVATE/MA_NOACTIVATE 已实现，需 GetForegroundWindow 对比实测 |
+| 2026-11-09 | DA-009 卡片点击回写+Ctrl+V 粘贴 | **待用户实机验收** | - | Writer 代码符合契约（先分配后 EmptyClipboard），需真实粘贴验证 |
+| 2026-11-09 | DA-010 暂停采集 / DA-013 热键冲突（托盘路径） | **待用户实机验收** | - | 服务层冲突测试已过；托盘交互需人工 |
 
 ## Blockers / Risks
 
@@ -55,4 +65,4 @@
 
 ## Next smallest task
 
-- Roadmap D：Windows 项目 GlobalHotkeyService（RegisterHotKey/WM_HOTKEY/冲突报错）；App 项目 ClotheslineWindow（WS_EX_NOACTIVATE+WM_MOUSEACTIVATE=MA_NOACTIVATE、Show 不改变前台、显示器顶部定位）；NativeClipboardWriter（EmptyClipboard 前完成分配、internal marker、失败释放）；托盘菜单。
+- Roadmap E：CF_HDROP 文件列表（DROPFILES 解析、路径上限、Files 卡）；PNG / DIB / DIBV5（限制解码、缩略图 420px、Image 卡）；回写各格式；每类型单独提交。

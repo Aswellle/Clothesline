@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
+using Clothesline.App.ViewModels;
 using Clothesline.Core;
 using Clothesline.Storage;
 using Clothesline.Windows;
@@ -24,10 +26,14 @@ public partial class App : Application
     private CapturePipeline? _pipeline;
     private Win32ClipboardListener? _listener;
     private ClipboardCaptureCoordinator? _coordinator;
+    private GlobalHotkeyService? _hotkey;
+    private TrayIconService? _tray;
+    private ClotheslineWindow? _shelfWindow;
+    private CardCopyService? _copyService;
+    private bool _paused;
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        SmokeTrace($"on-startup args=[{string.Join(' ', e.Args)}]");
         base.OnStartup(e);
 
         if (e.Args.Contains("--smoke-exit"))
@@ -69,12 +75,116 @@ public partial class App : Application
         _payloads.CleanupOrphans(_repository.GetAllIds());
 
         _pipeline = new CapturePipeline(_repository, _payloads);
+        _pipeline.ClipStored += OnClipStored;
+
+        _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter());
 
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
         _listener = new Win32ClipboardListener();
         _listener.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         _coordinator.Start(_listener);
+
+        _hotkey = new GlobalHotkeyService();
+        _hotkey.Activated += OnHotkeyActivated;
+        _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}"));
+        _hotkey.Start(new HotkeyCombination(Win32.ModControl | Win32.ModAlt, 0x56));
+
+        _tray = new TrayIconService();
+        _tray.Activated += OnHotkeyActivated;
+        _tray.MenuSelected += OnTrayMenuSelected;
+        _tray.Start("Clothesline 剪贴板晾衣绳", BuildTrayMenu());
     }
+
+    private IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> BuildTrayMenu() => new[]
+    {
+        (1, "显示晾衣绳", false, true),
+        (2, _paused ? "继续采集" : "暂停采集", _paused, true),
+        (3, "设置", false, false),
+        (4, "退出", false, true),
+    };
+
+    private void OnTrayMenuSelected(object? sender, int id)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            switch (id)
+            {
+                case 1:
+                    EnsureShelfWindow().ShowShelf();
+                    break;
+                case 2:
+                    TogglePaused();
+                    break;
+                case 4:
+                    Shutdown(0);
+                    break;
+            }
+        });
+    }
+
+    private void TogglePaused()
+    {
+        _paused = !_paused;
+        if (_coordinator is not null)
+        {
+            _coordinator.Paused = _paused;
+        }
+
+        _tray?.UpdateMenu(BuildTrayMenu());
+        ShowStatus(_paused ? "已暂停采集" : "已恢复采集");
+    }
+
+    private void OnHotkeyActivated(object? sender, EventArgs e)
+    {
+        Dispatcher.Invoke(() => EnsureShelfWindow().ToggleShelf());
+    }
+
+    private ClotheslineWindow EnsureShelfWindow()
+    {
+        if (_shelfWindow is null)
+        {
+            // The copy handler reads _shelfWindow at invocation time (click),
+            // after the field has been assigned.
+            _shelfWindow = new ClotheslineWindow(async card =>
+            {
+                var copyService = _copyService;
+                var shelf = _shelfWindow;
+                if (copyService is null || shelf is null)
+                {
+                    return;
+                }
+
+                var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
+                shelf.ShowStatus(status);
+            });
+            RefreshCards();
+        }
+
+        return _shelfWindow;
+    }
+
+    private void RefreshCards()
+    {
+        if (_repository is null)
+        {
+            return;
+        }
+
+        var entries = _repository.GetRecent(300);
+        EnsureShelfWindow().ViewModel.Reset(entries);
+    }
+
+    private void OnClipStored(object? sender, ClipEntry entry)
+    {
+        if (entry is null)
+        {
+            return;
+        }
+
+        Dispatcher.Invoke(() => EnsureShelfWindow().ViewModel.ApplyCaptured(entry));
+    }
+
+    private void ShowStatus(string message) => EnsureShelfWindow().ShowStatus(message);
 
     private static void SmokeTrace(string message)
     {
@@ -91,6 +201,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _tray?.Dispose();
+        _hotkey?.Dispose();
         _coordinator?.Dispose();
         if (_listener is not null)
         {
