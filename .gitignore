@@ -1,0 +1,20 @@
+# Build outputs
+bin/
+obj/
+artifacts/
+publish/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Local tool state
+tools/
+*.log
+
+# Local test scratch data (never commit clipboard/test payloads)
+tmp/
+out/
