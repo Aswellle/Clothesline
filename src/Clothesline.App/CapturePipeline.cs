@@ -16,17 +16,22 @@ public sealed class CapturePipeline : IClipHistorySink
     private readonly ClipRepository _repository;
     private readonly PayloadStore _payloads;
     private readonly string _thumbnailsDirectory;
+    private readonly Func<AppSettings> _settingsProvider;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly RetentionOptions _retentionOptions = new();
 
     /// <summary>Raised after a card was created or refreshed (capture worker thread).</summary>
     public event EventHandler<ClipEntry>? ClipStored;
 
-    public CapturePipeline(ClipRepository repository, PayloadStore payloads, string thumbnailsDirectory)
+    public CapturePipeline(
+        ClipRepository repository,
+        PayloadStore payloads,
+        string thumbnailsDirectory,
+        Func<AppSettings> settingsProvider)
     {
         _repository = repository;
         _payloads = payloads;
         _thumbnailsDirectory = thumbnailsDirectory;
+        _settingsProvider = settingsProvider;
     }
 
     public async Task<ClipEntry?> CaptureAsync(CapturedGeneration generation, CancellationToken cancellationToken)
@@ -44,6 +49,15 @@ public sealed class CapturePipeline : IClipHistorySink
 
     private ClipEntry? CaptureCore(CapturedGeneration generation, CancellationToken cancellationToken)
     {
+        var settings = _settingsProvider();
+
+        // User exclusion list and per-type switches gate before anything persists.
+        if (settings.ExcludedProcesses.Any(name =>
+                name.Equals(generation.SourceName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
         // 1. Validate the payloads that determine the kind (priority: Files > Image > Link > Text).
         var hdrop = generation.Payloads.FirstOrDefault(p => p.FormatId == ClipboardFormats.CfHDrop);
         var png = generation.Payloads.FirstOrDefault(p => p.FormatName.Equals(ClipboardFormats.PngFormatName, StringComparison.OrdinalIgnoreCase));
@@ -53,6 +67,7 @@ public sealed class CapturePipeline : IClipHistorySink
 
         string[]? paths = null;
         if (hdrop is not null &&
+            settings.CaptureFiles &&
             FileDropParser.TryParse(hdrop.Data, out paths, out _))
         {
             return CaptureFiles(generation, hdrop.Data, paths!, cancellationToken);
@@ -68,10 +83,13 @@ public sealed class CapturePipeline : IClipHistorySink
 
         if (imagePayload is not null)
         {
-            return CaptureImage(generation, imagePayload, cancellationToken);
+            return settings.CaptureImage
+                ? CaptureImage(generation, imagePayload, cancellationToken)
+                : null;
         }
 
         if (textPayload is not null &&
+            settings.CaptureText &&
             PayloadValidators.TryValidateUnicodeText(textPayload.Data, out var text, out _) &&
             !string.IsNullOrEmpty(text) &&
             !ClipClassifier.IsWhitespaceOnly(text))
@@ -237,7 +255,7 @@ public sealed class CapturePipeline : IClipHistorySink
             throw;
         }
 
-        foreach (var (id, paths) in _repository.ApplyRetention(_retentionOptions))
+        foreach (var (id, paths) in _repository.ApplyRetention(_settingsProvider().ToRetentionOptions()))
         {
             _payloads.DeletePayloads(id);
             _ = paths;

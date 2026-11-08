@@ -31,6 +31,24 @@ public partial class ClotheslineWindow : Window
 
     public ClotheslineViewModel ViewModel => _viewModel;
 
+    /// <summary>Applies the light/dark palette to the shelf resources.</summary>
+    public void ApplyTheme(string theme)
+    {
+        var dark = theme == "dark";
+        Resources["SurfaceBrush"] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#2B2B30" : "#F5F5F8"));
+        Resources["SurfaceBorderBrush"] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#3D3D44" : "#D8D8E0"));
+        Resources["TextBrush"] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#F0F0F3" : "#1B1B1F"));
+        Resources["SubtleTextBrush"] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#A5A5B0" : "#6B6B76"));
+        Resources["AccentBrush"] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#7DA7D8" : "#3A6EA5"));
+        Resources["WarnBrush"] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#E0B05C" : "#8A5A00"));
+    }
+
     /// <summary>Raised when the search entry is clicked.</summary>
     public event EventHandler? SearchRequested;
 

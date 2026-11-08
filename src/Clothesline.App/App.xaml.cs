@@ -30,7 +30,10 @@ public partial class App : Application
     private TrayIconService? _tray;
     private ClotheslineWindow? _shelfWindow;
     private SearchWindow? _searchWindow;
+    private SettingsWindow? _settingsWindow;
     private CardCopyService? _copyService;
+    private SettingsStore? _settingsStore;
+    private AppSettings _settings = new();
     private bool _paused;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -75,7 +78,10 @@ public partial class App : Application
         _payloads = new PayloadStore(paths);
         _payloads.CleanupOrphans(_repository.GetAllIds());
 
-        _pipeline = new CapturePipeline(_repository, _payloads, paths.Thumbnails);
+        _settingsStore = new SettingsStore(_database);
+        _settings = _settingsStore.LoadApp();
+
+        _pipeline = new CapturePipeline(_repository, _payloads, paths.Thumbnails, () => _settings);
         _pipeline.ClipStored += OnClipStored;
 
         _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter());
@@ -88,7 +94,7 @@ public partial class App : Application
         _hotkey = new GlobalHotkeyService();
         _hotkey.Activated += OnHotkeyActivated;
         _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}"));
-        _hotkey.Start(Win32.DefaultHotkey);
+        _hotkey.Start(new HotkeyCombination(_settings.HotkeyModifiers, _settings.HotkeyVirtualKey));
 
         _tray = new TrayIconService();
         _tray.Activated += OnHotkeyActivated;
@@ -100,8 +106,9 @@ public partial class App : Application
     {
         (1, "显示晾衣绳", false, true),
         (2, _paused ? "继续采集" : "暂停采集", _paused, true),
-        (3, "设置", false, false),
-        (4, "退出", false, true),
+        (3, "搜索历史", false, true),
+        (4, "设置", false, true),
+        (5, "退出", false, true),
     };
 
     private void OnTrayMenuSelected(object? sender, int id)
@@ -116,7 +123,13 @@ public partial class App : Application
                 case 2:
                     TogglePaused();
                     break;
+                case 3:
+                    OpenSearchWindow();
+                    break;
                 case 4:
+                    OpenSettingsWindow();
+                    break;
+                case 5:
                     Shutdown(0);
                     break;
             }
@@ -319,7 +332,46 @@ public partial class App : Application
             return;
         }
 
-        Dispatcher.Invoke(() => EnsureShelfWindow().ViewModel.ApplyCaptured(entry));
+        Dispatcher.Invoke(() =>
+        {
+            var shelf = EnsureShelfWindow();
+            shelf.ViewModel.ApplyCaptured(entry);
+            if (_settings.AutoShowOnCopy)
+            {
+                shelf.ShowShelf();
+            }
+        });
+    }
+
+    private void OpenSettingsWindow()
+    {
+        if (_settingsWindow is null || !_settingsWindow.IsLoaded)
+        {
+            _settingsWindow = new SettingsWindow(
+                () => _settings,
+                async settings =>
+                {
+                    var hotkeyChanged = settings.HotkeyModifiers != _settings.HotkeyModifiers ||
+                                        settings.HotkeyVirtualKey != _settings.HotkeyVirtualKey;
+
+                    if (hotkeyChanged && _hotkey is not null &&
+                        !_hotkey.TryChangeCombination(new HotkeyCombination(settings.HotkeyModifiers, settings.HotkeyVirtualKey)))
+                    {
+                        return false; // keep old settings
+                    }
+
+                    _settings = settings;
+                    _settingsStore?.SaveApp(settings);
+                    AutoStartHelper.SetEnabled(settings.AutoStart);
+                    _tray?.UpdateMenu(BuildTrayMenu());
+                    EnsureShelfWindow().ApplyTheme(ThemeHelper.Resolve(settings.Theme));
+                    await Task.CompletedTask;
+                    return true;
+                });
+        }
+
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
 
     private void ShowStatus(string message) => EnsureShelfWindow().ShowStatus(message);

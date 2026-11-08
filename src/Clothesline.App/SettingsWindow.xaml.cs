@@ -1,0 +1,122 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Clothesline.Core;
+using Clothesline.Windows;
+
+namespace Clothesline.App;
+
+/// <summary>
+/// Settings window (explicit activation). Hotkey capture: click the box, press
+/// a combination; registration is attempted on save and old key is kept on
+/// conflict (docs/03 §8).
+/// </summary>
+public partial class SettingsWindow : Window
+{
+    private readonly Func<AppSettings> _load;
+    private readonly Func<AppSettings, Task<bool>> _save; // false = hotkey conflict
+    private uint _modifiers;
+    private uint _virtualKey;
+
+    public SettingsWindow(Func<AppSettings> load, Func<AppSettings, Task<bool>> save)
+    {
+        InitializeComponent();
+        _load = load;
+        _save = save;
+        Loaded += (_, _) => LoadSettings();
+    }
+
+    private void LoadSettings()
+    {
+        var s = _load();
+        _modifiers = s.HotkeyModifiers;
+        _virtualKey = s.HotkeyVirtualKey;
+        HotkeyBox.Text = DescribeHotkey(_modifiers, _virtualKey);
+
+        CaptureTextCheck.IsChecked = s.CaptureText;
+        CaptureImageCheck.IsChecked = s.CaptureImage;
+        CaptureFilesCheck.IsChecked = s.CaptureFiles;
+        AutoShowCheck.IsChecked = s.AutoShowOnCopy;
+        AutoStartCheck.IsChecked = s.AutoStart;
+        ThemeCombo.SelectedValue = s.Theme;
+        MaxEntriesBox.Text = s.MaxEntries.ToString();
+        BudgetBox.Text = (s.TotalBudgetBytes / (1024 * 1024)).ToString();
+        ExclusionsBox.Text = string.Join("\n", s.ExcludedProcesses);
+    }
+
+    private static string DescribeHotkey(uint modifiers, uint vk)
+    {
+        var parts = new List<string>();
+        if ((modifiers & Win32.ModControl) != 0) parts.Add("Ctrl");
+        if ((modifiers & Win32.ModAlt) != 0) parts.Add("Alt");
+        if ((modifiers & Win32.ModShift) != 0) parts.Add("Shift");
+        if ((modifiers & Win32.ModWin) != 0) parts.Add("Win");
+        parts.Add(((char)vk).ToString());
+        return string.Join("+", parts);
+    }
+
+    private void HotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        e.Handled = true;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            HotkeyBox.Text = "请按下组合键…";
+            return;
+        }
+
+        var modifiers = 0u;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) modifiers |= Win32.ModControl;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) modifiers |= Win32.ModAlt;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) modifiers |= Win32.ModShift;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Windows)) modifiers |= Win32.ModWin;
+
+        if (modifiers == 0 || (int)key < 32)
+        {
+            LoadSettings(); // restore
+            return;
+        }
+
+        _modifiers = modifiers;
+        _virtualKey = (uint)KeyInterop.VirtualKeyFromKey(key);
+        HotkeyBox.Text = DescribeHotkey(_modifiers, _virtualKey);
+    }
+
+    private async void SaveButton_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _load() with
+        {
+            HotkeyModifiers = _modifiers,
+            HotkeyVirtualKey = _virtualKey,
+            CaptureText = CaptureTextCheck.IsChecked == true,
+            CaptureImage = CaptureImageCheck.IsChecked == true,
+            CaptureFiles = CaptureFilesCheck.IsChecked == true,
+            AutoShowOnCopy = AutoShowCheck.IsChecked == true,
+            AutoStart = AutoStartCheck.IsChecked == true,
+            Theme = (ThemeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "system",
+            MaxEntries = ParseInt(MaxEntriesBox.Text, 300),
+            TotalBudgetBytes = Math.Max(16, ParseInt(BudgetBox.Text, 256)) * 1024L * 1024L,
+            ExcludedProcesses = ExclusionsBox.Text
+                .Split('\n', '\r')
+                .Select(line => line.Trim())
+                .Where(line => line.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+        };
+
+        var ok = await _save(s);
+        if (!ok)
+        {
+            MessageBox.Show(this, "快捷键已被其他程序占用，已保留原快捷键。", "Clothesline",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        Close();
+    }
+
+    private static int ParseInt(string text, int fallback) =>
+        int.TryParse(text.Trim(), out var value) && value > 0 ? value : fallback;
+}
