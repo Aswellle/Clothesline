@@ -4,23 +4,24 @@
 
 ## 当前状态
 
-- Current milestone: Roadmap A — environment and solution bootstrap
-- Latest commit: (docs baseline)
-- Git status: clean after baseline commit
-- Build: Not run
-- Unit tests: Not run
-- Windows desktop acceptance: Not run
+- Current milestone: Roadmap A complete; Roadmap B (clipboard listener) next
+- Latest commit: solution skeleton
+- Git status: clean
+- Build: dotnet build -c Debug 全部项目通过（0 warning / 0 error）
+- Unit tests: 4 个测试项目全部通过
+- Windows desktop acceptance: 尚未开始（仅 --smoke-exit 启动退出验证通过）
 
 ## 已完成
 
 - [x] 文档包复制入仓库（README、START_HERE、docs/00-13、prompts/）
 - [x] git 仓库初始化（main 分支）
-- [x] .gitignore / .editorconfig / Directory.Build.props
+- [x] .gitignore / .editorconfig / Directory.Build.props / nuget.config（仓库级 nuget.org 源；用户全局 NuGet.Config 为空源，未改动）
 - [x] docs/IMPLEMENTATION_STATUS.md、docs/DECISIONS.md 建立
-
-## 进行中
-
-- .NET 10 SDK 安装到用户目录（系统无 SDK，仅有 .NET 10 运行时）
+- [x] .NET 10 SDK 10.0.403 安装到 D:\AI\Prod\PasteLine\tools\dotnet-sdk（用户目录，无需管理员）
+- [x] Clothesline.sln + src 四项目（Core/Windows/Storage/App）+ tests 四项目（Core/Storage/Windows.Tests/Windows.Acceptance）
+- [x] Nullable / ImplicitUsings / TreatWarningsAsErrors 固定于 Directory.Build.props
+- [x] app.manifest 声明 PerMonitorV2 DPI
+- [x] App.xaml 骨架（OnExplicitShutdown + --smoke-exit 启动冒烟参数）
 
 ## 待完成
 
@@ -41,6 +42,10 @@
 |---|---|---|---|---|
 | 2026-11-09 | `dotnet --list-sdks` | 无 SDK | Windows 11 23H2 (22631, CoreCountrySpecific) | 仅 .NET 10.0.11 运行时；SDK 安装到 D:\AI\Prod\PasteLine\tools\dotnet-sdk |
 | 2026-11-09 | `git init` | 成功 | 同上 | 空仓库，main 分支 |
+| 2026-11-09 | `dotnet restore` | 全部 8 项目成功 | 同上（SDK 10.0.403） | 需仓库级 nuget.config 提供源 |
+| 2026-11-09 | `dotnet build -c Debug` | 0 警告 / 0 错误 | 同上 | |
+| 2026-11-09 | `dotnet test -c Debug` | 通过（4/4 项目） | 同上 | Core/Storage/Windows.Tests/Acceptance 占位测试 |
+| 2026-11-09 | App 启动冒烟（--smoke-exit） | exit 0 | 同上 | WPF 应用可启动并正常退出 |
 
 ## Blockers / Risks
 
@@ -48,4 +53,4 @@
 
 ## Next smallest task
 
-- 安装 .NET 10 SDK；创建 Clothesline.sln 与 App/Core/Windows/Storage + 测试项目骨架，restore/build/test 全过。
+- Roadmap B：Windows 项目实现隐藏 message-only HWND + AddClipboardFormatListener / WM_CLIPBOARDUPDATE，记录 sequence number，正确注销与销毁。

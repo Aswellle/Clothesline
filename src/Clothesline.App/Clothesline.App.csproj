@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>Clothesline.App</RootNamespace>
+    <AssemblyName>Clothesline.App</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Clothesline.Core\Clothesline.Core.csproj" />
+    <ProjectReference Include="..\Clothesline.Storage\Clothesline.Storage.csproj" />
+    <ProjectReference Include="..\Clothesline.Windows\Clothesline.Windows.csproj" />
+  </ItemGroup>
+
+</Project>
