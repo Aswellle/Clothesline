@@ -24,6 +24,9 @@ Format based on Keep a Changelog; versioning follows SemVer.
   confirmation, retention limits (300 entries / 256 MiB / 100 pins default).
 - Tray icon menu, settings window, light/dark theme, optional auto-start,
   single-instance guard and privacy-safe structured logging.
+- Card hover/drop-in animations honoring the system reduced-motion preference,
+  paused-capture banner, and a graceful startup failure path for an
+  unavailable data layer.
 
 ### Security
 

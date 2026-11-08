@@ -12,7 +12,10 @@
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（64.7 MB）
-  - SHA-256：`5411DCB526225660413A6C2A0E873BD38F130A4EF2B12AD6EDA352D3C29C08EB`
+  - SHA-256：`5FC3DAFBDC98EB7B761F653CC4120E580EAC8A3EC0CA09EC52B4F127D0E32E57`
+
+- [x] Roadmap G 补齐：hover 抬升（IsMouseOver trigger）、卡片落绳淡入动画（尊重减少动态效果）、暂停横幅
+- [x] Roadmap H 补齐：数据层启动失败兜底（损坏库/无权限 → 明确报错而非崩溃）
 
 ## 已实现功能（对照 FR 清单）
 
@@ -32,7 +35,7 @@
 | FR-012 | 隐私策略 | 实现 | ClipboardPolicy + coordinator.Diagnostic + SafeLog |
 | FR-013 | 非激活窗口 | 实现 | ClotheslineWindow（WS_EX_NOACTIVATE/MA_NOACTIVATE） |
 | FR-014 | 设置 | 实现 | SettingsWindow + AppSettings + SettingsStore |
-| FR-015 | 可访问性 | 部分实现 | AutomationProperties、键盘搜索导航；shelf 键盘导航待补 |
+| FR-015 | 可访问性 | 基本实现 | AutomationProperties、SearchWindow 键盘导航（Tab/上下/Enter/Esc）、减少动态效果生效（ClientAreaAnimation）、hover/落绳动效；shelf 本体不获取键盘焦点（非激活设计，键盘操作走 SearchWindow） |
 
 ## 发布前检查清单（docs/09 §6）
 
