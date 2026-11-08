@@ -16,13 +16,14 @@ namespace Clothesline.App;
 /// </summary>
 public partial class ClotheslineWindow : Window
 {
-    private readonly ClotheslineViewModel _viewModel = new();
+    private readonly ClotheslineViewModel _viewModel;
     private readonly Func<ClipCardViewModel, Task> _copyHandler;
     private ForegroundTarget _lastForeground = new(IntPtr.Zero, 0);
 
-    public ClotheslineWindow(Func<ClipCardViewModel, Task> copyHandler)
+    public ClotheslineWindow(Func<ClipEntry, bool> availabilityChecker, Func<ClipCardViewModel, Task> copyHandler)
     {
         InitializeComponent();
+        _viewModel = new ClotheslineViewModel(availabilityChecker);
         _copyHandler = copyHandler;
         DataContext = _viewModel;
     }

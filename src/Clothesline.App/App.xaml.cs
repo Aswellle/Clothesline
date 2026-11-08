@@ -74,7 +74,7 @@ public partial class App : Application
         _payloads = new PayloadStore(paths);
         _payloads.CleanupOrphans(_repository.GetAllIds());
 
-        _pipeline = new CapturePipeline(_repository, _payloads);
+        _pipeline = new CapturePipeline(_repository, _payloads, paths.Thumbnails);
         _pipeline.ClipStored += OnClipStored;
 
         _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter());
@@ -87,7 +87,7 @@ public partial class App : Application
         _hotkey = new GlobalHotkeyService();
         _hotkey.Activated += OnHotkeyActivated;
         _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}"));
-        _hotkey.Start(new HotkeyCombination(Win32.ModControl | Win32.ModAlt, 0x56));
+        _hotkey.Start(Win32.DefaultHotkey);
 
         _tray = new TrayIconService();
         _tray.Activated += OnHotkeyActivated;
@@ -143,20 +143,24 @@ public partial class App : Application
     {
         if (_shelfWindow is null)
         {
+            var payloads = _payloads;
             // The copy handler reads _shelfWindow at invocation time (click),
             // after the field has been assigned.
-            _shelfWindow = new ClotheslineWindow(async card =>
-            {
-                var copyService = _copyService;
-                var shelf = _shelfWindow;
-                if (copyService is null || shelf is null)
+            _shelfWindow = new ClotheslineWindow(
+                entry => entry.Formats.Count > 0 && entry.Formats.All(f =>
+                    payloads!.ValidatePayload(f.RelativePath, f.ByteLength, f.Sha256)),
+                async card =>
                 {
-                    return;
-                }
+                    var copyService = _copyService;
+                    var shelf = _shelfWindow;
+                    if (copyService is null || shelf is null)
+                    {
+                        return;
+                    }
 
-                var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
-                shelf.ShowStatus(status);
-            });
+                    var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
+                    shelf.ShowStatus(status);
+                });
             RefreshCards();
         }
 

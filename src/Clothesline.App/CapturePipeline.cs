@@ -1,27 +1,32 @@
+using System.IO;
+using System.Text.Json;
 using Clothesline.Core;
 using Clothesline.Storage;
 
 namespace Clothesline.App;
 
 /// <summary>
-/// Composes capture into storage: validate payloads (Core validators), classify,
-/// fingerprint-dedup, stage payload files, atomically promote, insert into SQLite
-/// and apply retention. Serialized by a semaphore — SQLite writes stay single-writer.
+/// Composes capture into storage: validate payloads (Core validators), classify
+/// with Files &gt; Image &gt; Link &gt; Text priority, fingerprint-dedup, stage payload
+/// files, atomically promote, insert into SQLite and apply retention.
+/// Serialized by a semaphore — SQLite writes stay single-writer.
 /// </summary>
 public sealed class CapturePipeline : IClipHistorySink
 {
     private readonly ClipRepository _repository;
     private readonly PayloadStore _payloads;
+    private readonly string _thumbnailsDirectory;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly RetentionOptions _retentionOptions = new();
 
     /// <summary>Raised after a card was created or refreshed (capture worker thread).</summary>
     public event EventHandler<ClipEntry>? ClipStored;
 
-    public CapturePipeline(ClipRepository repository, PayloadStore payloads)
+    public CapturePipeline(ClipRepository repository, PayloadStore payloads, string thumbnailsDirectory)
     {
         _repository = repository;
         _payloads = payloads;
+        _thumbnailsDirectory = thumbnailsDirectory;
     }
 
     public async Task<ClipEntry?> CaptureAsync(CapturedGeneration generation, CancellationToken cancellationToken)
@@ -39,65 +44,129 @@ public sealed class CapturePipeline : IClipHistorySink
 
     private ClipEntry? CaptureCore(CapturedGeneration generation, CancellationToken cancellationToken)
     {
-        var textPayload = generation.Payloads.FirstOrDefault(p =>
-            p.FormatId == ClipboardFormats.CfUnicodeText);
+        // 1. Validate the payloads that determine the kind (priority: Files > Image > Link > Text).
+        var hdrop = generation.Payloads.FirstOrDefault(p => p.FormatId == ClipboardFormats.CfHDrop);
+        var png = generation.Payloads.FirstOrDefault(p => p.FormatName.Equals(ClipboardFormats.PngFormatName, StringComparison.OrdinalIgnoreCase));
+        var dib = generation.Payloads.FirstOrDefault(p => p.FormatId == ClipboardFormats.CfDib);
+        var dibV5 = generation.Payloads.FirstOrDefault(p => p.FormatId == ClipboardFormats.CfDibV5);
+        var textPayload = generation.Payloads.FirstOrDefault(p => p.FormatId == ClipboardFormats.CfUnicodeText);
 
-        if (textPayload is null)
+        string[]? paths = null;
+        if (hdrop is not null &&
+            FileDropParser.TryParse(hdrop.Data, out paths, out _))
         {
-            return null; // Only text is captured in this slice.
+            return CaptureFiles(generation, hdrop.Data, paths!, cancellationToken);
         }
 
-        if (!PayloadValidators.TryValidateUnicodeText(textPayload.Data, out var text, out _))
+        var imagePayload = png is not null && PayloadValidators.TryValidatePng(png.Data, out _)
+            ? png
+            : dib is not null && DibValidator.TryValidate(dib.Data, allowV5Header: false, out _, out _, out _)
+                ? dib
+                : dibV5 is not null && DibValidator.TryValidate(dibV5.Data, allowV5Header: true, out _, out _, out _)
+                    ? dibV5
+                    : null;
+
+        if (imagePayload is not null)
         {
-            return null;
+            return CaptureImage(generation, imagePayload, cancellationToken);
         }
 
-        if (text is null || ClipClassifier.IsWhitespaceOnly(text))
+        if (textPayload is not null &&
+            PayloadValidators.TryValidateUnicodeText(textPayload.Data, out var text, out _) &&
+            !string.IsNullOrEmpty(text) &&
+            !ClipClassifier.IsWhitespaceOnly(text))
         {
-            return null;
+            return CaptureText(generation, textPayload, text!, cancellationToken);
         }
 
+        return null;
+    }
+
+    private ClipEntry? CaptureFiles(CapturedGeneration generation, byte[] hdropPayload, string[] paths, CancellationToken cancellationToken)
+    {
+        var fingerprint = ClipboardPolicy.ComputeFingerprint(ClipKind.Files,
+            generation.Payloads.Select(p => (p.FormatName, p.Data)));
+
+        var existing = _repository.FindByFingerprint(fingerprint);
+        if (existing is not null)
+        {
+            return RefreshExisting(existing, generation);
+        }
+
+        var fileListJson = JsonSerializer.Serialize(paths);
+        var entry = new ClipEntry
+        {
+            Fingerprint = fingerprint,
+            Kind = ClipKind.Files,
+            PreviewText = string.Join("\n", paths.Take(2)),
+            DisplayTitle = ClipClassifier.BuildFilesTitle(paths),
+            SourceName = generation.SourceName,
+            SourceExecutable = generation.SourceExecutable,
+            CopiedAtUtcMs = generation.CopiedAtUtcMs,
+            LastCopiedAtUtcMs = generation.CopiedAtUtcMs,
+            PayloadBytes = generation.Payloads.Sum(p => (long)p.Data.Length),
+            FileListJson = fileListJson,
+        };
+
+        return InsertNew(entry, generation, cancellationToken);
+    }
+
+    private ClipEntry? CaptureImage(CapturedGeneration generation, ClipboardPayload imagePayload, CancellationToken cancellationToken)
+    {
+        var fingerprint = ClipboardPolicy.ComputeFingerprint(ClipKind.Image,
+            generation.Payloads.Select(p => (p.FormatName, p.Data)));
+
+        var existing = _repository.FindByFingerprint(fingerprint);
+        if (existing is not null)
+        {
+            return RefreshExisting(existing, generation);
+        }
+
+        var entry = new ClipEntry
+        {
+            Fingerprint = fingerprint,
+            Kind = ClipKind.Image,
+            SourceName = generation.SourceName,
+            SourceExecutable = generation.SourceExecutable,
+            CopiedAtUtcMs = generation.CopiedAtUtcMs,
+            LastCopiedAtUtcMs = generation.CopiedAtUtcMs,
+            PayloadBytes = generation.Payloads.Sum(p => (long)p.Data.Length),
+        };
+
+        // Thumbnail generation runs on this worker thread with bounded decode.
+        var hash = PayloadValidators.ComputeSha256(imagePayload.Data);
+        var thumbnail = imagePayload.FormatId == ClipboardFormats.CfDib
+            ? ThumbnailGenerator.TryCreateFromDib(imagePayload.Data, _thumbnailsDirectory, hash)
+            : imagePayload.FormatId == ClipboardFormats.CfDibV5
+                ? ThumbnailGenerator.TryCreateFromDib(imagePayload.Data, _thumbnailsDirectory, hash)
+                : ThumbnailGenerator.TryCreateFromPng(imagePayload.Data, _thumbnailsDirectory, hash);
+
+        if (thumbnail is not null)
+        {
+            entry.ThumbnailRelativePath = thumbnail.RelativePath;
+            entry.DisplayTitle = $"{thumbnail.PixelWidth}×{thumbnail.PixelHeight}";
+        }
+        else
+        {
+            entry.PreviewText = "图片过大，无法生成预览";
+        }
+
+        return InsertNew(entry, generation, cancellationToken);
+    }
+
+    private ClipEntry? CaptureText(CapturedGeneration generation, ClipboardPayload textPayload, string text, CancellationToken cancellationToken)
+    {
         var kind = ClipClassifier.ClassifyText(text);
         var preview = ClipClassifier.BuildTextPreview(text);
         var fingerprint = ClipboardPolicy.ComputeFingerprint(kind,
             generation.Payloads.Select(p => (p.FormatName, p.Data)));
 
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Content dedup: same fingerprint refreshes the existing card.
         var existing = _repository.FindByFingerprint(fingerprint);
         if (existing is not null)
         {
-            var refreshed = new ClipEntry
-            {
-                Id = existing.Id,
-                Fingerprint = existing.Fingerprint,
-                Kind = existing.Kind,
-                PreviewText = existing.PreviewText,
-                DisplayTitle = existing.DisplayTitle,
-                SourceName = generation.SourceName,
-                SourceExecutable = generation.SourceExecutable,
-                CopiedAtUtcMs = existing.CopiedAtUtcMs,
-                LastCopiedAtUtcMs = generation.CopiedAtUtcMs,
-                Pinned = existing.Pinned,
-                PayloadBytes = existing.PayloadBytes,
-                ThumbnailRelativePath = existing.ThumbnailRelativePath,
-                FileListJson = existing.FileListJson,
-                Formats = existing.Formats,
-            };
-            _repository.UpsertByFingerprint(new ClipEntry
-            {
-                Id = existing.Id,
-                Fingerprint = existing.Fingerprint,
-                LastCopiedAtUtcMs = generation.CopiedAtUtcMs,
-                SourceName = generation.SourceName,
-                SourceExecutable = generation.SourceExecutable,
-            });
-            ClipStored?.Invoke(this, refreshed);
-            return refreshed;
+            return RefreshExisting(existing, generation);
         }
 
-        // New card: stage files first, promote, then insert inside one flow.
         var entry = new ClipEntry
         {
             Fingerprint = fingerprint,
@@ -112,6 +181,45 @@ public sealed class CapturePipeline : IClipHistorySink
             LastCopiedAtUtcMs = generation.CopiedAtUtcMs,
             PayloadBytes = generation.Payloads.Sum(p => (long)p.Data.Length),
         };
+
+        return InsertNew(entry, generation, cancellationToken);
+    }
+
+    private ClipEntry? RefreshExisting(ClipEntry existing, CapturedGeneration generation)
+    {
+        _repository.UpsertByFingerprint(new ClipEntry
+        {
+            Id = existing.Id,
+            Fingerprint = existing.Fingerprint,
+            LastCopiedAtUtcMs = generation.CopiedAtUtcMs,
+            SourceName = generation.SourceName,
+            SourceExecutable = generation.SourceExecutable,
+        });
+
+        var refreshed = new ClipEntry
+        {
+            Id = existing.Id,
+            Fingerprint = existing.Fingerprint,
+            Kind = existing.Kind,
+            PreviewText = existing.PreviewText,
+            DisplayTitle = existing.DisplayTitle,
+            SourceName = generation.SourceName,
+            SourceExecutable = generation.SourceExecutable,
+            CopiedAtUtcMs = existing.CopiedAtUtcMs,
+            LastCopiedAtUtcMs = generation.CopiedAtUtcMs,
+            Pinned = existing.Pinned,
+            PayloadBytes = existing.PayloadBytes,
+            ThumbnailRelativePath = existing.ThumbnailRelativePath,
+            FileListJson = existing.FileListJson,
+            Formats = existing.Formats,
+        };
+        ClipStored?.Invoke(this, refreshed);
+        return refreshed;
+    }
+
+    private ClipEntry? InsertNew(ClipEntry entry, CapturedGeneration generation, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
 
         var staged = _payloads.StagePayloads(entry.Id,
             generation.Payloads.Select(p => (p.FormatId, p.FormatName, p.Data)).ToList());
@@ -129,17 +237,13 @@ public sealed class CapturePipeline : IClipHistorySink
             throw;
         }
 
-        ApplyRetention();
-        ClipStored?.Invoke(this, entry);
-        return entry;
-    }
-
-    private void ApplyRetention()
-    {
         foreach (var (id, paths) in _repository.ApplyRetention(_retentionOptions))
         {
             _payloads.DeletePayloads(id);
             _ = paths;
         }
+
+        ClipStored?.Invoke(this, entry);
+        return entry;
     }
 }
