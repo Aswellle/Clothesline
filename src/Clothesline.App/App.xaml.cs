@@ -29,6 +29,7 @@ public partial class App : Application
     private GlobalHotkeyService? _hotkey;
     private TrayIconService? _tray;
     private ClotheslineWindow? _shelfWindow;
+    private SearchWindow? _searchWindow;
     private CardCopyService? _copyService;
     private bool _paused;
 
@@ -144,27 +145,160 @@ public partial class App : Application
         if (_shelfWindow is null)
         {
             var payloads = _payloads;
+            var viewModel = new ClotheslineViewModel(entry =>
+                entry.Formats.Count > 0 && entry.Formats.All(f =>
+                    payloads!.ValidatePayload(f.RelativePath, f.ByteLength, f.Sha256)));
+
             // The copy handler reads _shelfWindow at invocation time (click),
             // after the field has been assigned.
-            _shelfWindow = new ClotheslineWindow(
+            _shelfWindow = new ClotheslineWindow(viewModel, async card =>
+            {
+                var copyService = _copyService;
+                var shelf = _shelfWindow;
+                if (copyService is null || shelf is null)
+                {
+                    return;
+                }
+
+                var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
+                shelf.ShowStatus(status);
+            });
+            _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();
+            _shelfWindow.PinRequested += (_, card) => TogglePin(card);
+            _shelfWindow.DeleteRequested += (_, card) => DeleteCard(card);
+            _shelfWindow.ClearRequested += (_, _) => ClearUnpinned();
+            RefreshCards();
+        }
+
+        return _shelfWindow;
+    }
+
+    private void TogglePin(ViewModels.ClipCardViewModel card)
+    {
+        if (_repository is null || _payloads is null)
+        {
+            return;
+        }
+
+        var entry = _repository.GetById(card.Id);
+        if (entry is null)
+        {
+            return;
+        }
+
+        if (!entry.Pinned)
+        {
+            var all = _repository.GetAll();
+            if (!RetentionPolicy.CanPin(all, new RetentionOptions()))
+            {
+                ShowStatus("置顶数量已达上限");
+                return;
+            }
+        }
+
+        _repository.SetPinned(card.Id, !entry.Pinned);
+        RefreshCards();
+    }
+
+    private void DeleteCard(ViewModels.ClipCardViewModel card)
+    {
+        if (_repository is null || _payloads is null)
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            "确定删除这条历史吗？此操作不可撤销。", "Clothesline",
+            MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.OK)
+        {
+            return;
+        }
+
+        var paths = _repository.Delete(card.Id);
+        _payloads.DeletePayloads(card.Id);
+        _shelfWindow?.ViewModel.Remove(card.Id);
+        foreach (var path in paths)
+        {
+            DeleteThumbnailIfOrphaned(path);
+        }
+    }
+
+    private void ClearUnpinned()
+    {
+        if (_repository is null || _payloads is null)
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            "确定清空所有未置顶的历史吗？此操作不可撤销。", "Clothesline",
+            MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.OK)
+        {
+            return;
+        }
+
+        var (_, paths) = _repository.ClearUnpinned();
+        foreach (var path in paths)
+        {
+            TryDeletePayloadFile(path);
+        }
+
+        RefreshCards();
+    }
+
+    private void TryDeletePayloadFile(string relativePath)
+    {
+        try
+        {
+            var fullPath = Path.Combine(AppDataLocations.DefaultRoot, relativePath);
+            if (File.Exists(fullPath))
+            {
+                File.Delete(fullPath);
+                var dir = Path.GetDirectoryName(fullPath);
+                if (dir is not null && Directory.GetFiles(dir).Length == 0 &&
+                    dir.StartsWith(Path.Combine(AppDataLocations.DefaultRoot, "payloads"), StringComparison.OrdinalIgnoreCase))
+                {
+                    Directory.Delete(dir);
+                }
+            }
+        }
+        catch (IOException)
+        {
+            // Payload cleanup is best-effort; startup orphan cleanup will retry.
+        }
+    }
+
+    private void DeleteThumbnailIfOrphaned(string relativePath)
+    {
+        // Thumbnails live in their own directory; this path is a payload file,
+        // so nothing to do here — orphan cleanup at startup handles leftovers.
+        TryDeletePayloadFile(relativePath);
+    }
+
+    private void OpenSearchWindow()
+    {
+        if (_searchWindow is null || !_searchWindow.IsLoaded)
+        {
+            var payloads = _payloads;
+            _searchWindow = new SearchWindow(
+                () => _repository?.GetRecent(300) ?? Array.Empty<ClipEntry>(),
                 entry => entry.Formats.Count > 0 && entry.Formats.All(f =>
                     payloads!.ValidatePayload(f.RelativePath, f.ByteLength, f.Sha256)),
                 async card =>
                 {
                     var copyService = _copyService;
-                    var shelf = _shelfWindow;
-                    if (copyService is null || shelf is null)
-                    {
-                        return;
-                    }
-
-                    var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
-                    shelf.ShowStatus(status);
+                    return copyService is null
+                        ? "复制服务不可用"
+                        : await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
                 });
-            RefreshCards();
         }
 
-        return _shelfWindow;
+        _searchWindow.ViewModel.Reload();
+        _searchWindow.Show();
+        _searchWindow.Activate();
+        _searchWindow.Focus();
     }
 
     private void RefreshCards()

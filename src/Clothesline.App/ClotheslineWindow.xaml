@@ -37,6 +37,7 @@
                     BorderThickness="1"
                     Cursor="Hand"
                     MouseLeftButtonUp="Card_MouseLeftButtonUp"
+                    MouseRightButtonUp="Card_MouseRightButtonUp"
                     Tag="{Binding}">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.18" />
@@ -145,6 +146,20 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+
+            <!-- search entry (opens the explicit SearchWindow) -->
+            <Border Grid.Row="0" HorizontalAlignment="Right" Margin="0,2,0,0"
+                    Background="#E6FFFFFF" BorderBrush="{StaticResource SurfaceBorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,4"
+                    Cursor="Hand" MouseLeftButtonUp="SearchButton_MouseLeftButtonUp"
+                    AutomationProperties.Name="搜索历史">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="\uE721" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text=" 搜索" FontSize="12" Foreground="{StaticResource AccentBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
 
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden"
                           VerticalScrollBarVisibility="Disabled"

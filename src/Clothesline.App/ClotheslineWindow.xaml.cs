@@ -20,15 +20,41 @@ public partial class ClotheslineWindow : Window
     private readonly Func<ClipCardViewModel, Task> _copyHandler;
     private ForegroundTarget _lastForeground = new(IntPtr.Zero, 0);
 
-    public ClotheslineWindow(Func<ClipEntry, bool> availabilityChecker, Func<ClipCardViewModel, Task> copyHandler)
+    public ClotheslineWindow(ClotheslineViewModel viewModel, Func<ClipCardViewModel, Task> copyHandler)
     {
         InitializeComponent();
-        _viewModel = new ClotheslineViewModel(availabilityChecker);
+        _viewModel = viewModel;
         _copyHandler = copyHandler;
         DataContext = _viewModel;
+        _viewModel.VisibleChanged += () => UpdateEmptyState();
     }
 
     public ClotheslineViewModel ViewModel => _viewModel;
+
+    /// <summary>Raised when the search entry is clicked.</summary>
+    public event EventHandler? SearchRequested;
+
+    /// <summary>Raised when a card pin/unpin is requested.</summary>
+    public event EventHandler<ClipCardViewModel>? PinRequested;
+
+    /// <summary>Raised when a card delete is requested.</summary>
+    public event EventHandler<ClipCardViewModel>? DeleteRequested;
+
+    /// <summary>Raised when clear-unpinned is requested.</summary>
+    public event EventHandler? ClearRequested;
+
+    private void UpdateEmptyState()
+    {
+        EmptyState.Visibility = _viewModel.VisibleCards.Count == 0
+            ? Visibility.Visible
+            : Visibility.Hidden;
+    }
+
+    private void SearchButton_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        SearchRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -105,6 +131,35 @@ public partial class ClotheslineWindow : Window
         {
             e.Handled = true;
             _ = HandleCopyAsync(card);
+        }
+    }
+
+    private void Card_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ClipCardViewModel card })
+        {
+            e.Handled = true;
+            var menu = new ContextMenu();
+
+            var pinItem = new MenuItem { Header = card.IsPinned ? "取消置顶" : "置顶" };
+            System.Windows.Automation.AutomationProperties.SetName(pinItem, pinItem.Header as string ?? string.Empty);
+            pinItem.Click += (_, _) => PinRequested?.Invoke(this, card);
+            menu.Items.Add(pinItem);
+
+            var deleteItem = new MenuItem { Header = "删除" };
+            System.Windows.Automation.AutomationProperties.SetName(deleteItem, "删除");
+            deleteItem.Click += (_, _) => DeleteRequested?.Invoke(this, card);
+            menu.Items.Add(deleteItem);
+
+            menu.Items.Add(new Separator());
+            var clearItem = new MenuItem { Header = "清空未置顶历史" };
+            System.Windows.Automation.AutomationProperties.SetName(clearItem, "清空未置顶历史");
+            clearItem.Click += (_, _) => ClearRequested?.Invoke(this, EventArgs.Empty);
+            menu.Items.Add(clearItem);
+
+            menu.PlacementTarget = sender as UIElement;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+            menu.IsOpen = true;
         }
     }
 

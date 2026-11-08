@@ -17,6 +17,9 @@ public sealed class ClotheslineViewModel
 
     public ObservableCollection<ClipCardViewModel> VisibleCards { get; } = new();
 
+    /// <summary>Raised after the visible set changes (UI-thread).</summary>
+    public event Action? VisibleChanged;
+
     public ClotheslineViewModel(Func<ClipEntry, bool> availabilityChecker)
     {
         _availabilityChecker = availabilityChecker;
@@ -73,5 +76,7 @@ public sealed class ClotheslineViewModel
         {
             VisibleCards.Add(card);
         }
+
+        VisibleChanged?.Invoke();
     }
 }
