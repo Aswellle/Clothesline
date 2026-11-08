@@ -4,14 +4,17 @@
 
 ## 当前状态
 
-- Current milestone: Roadmap A complete; Roadmap B (clipboard listener) next
-- Latest commit: solution skeleton
+- Current milestone: Roadmap A、B complete; Roadmap C (privacy admission + text capture + storage) next
+- Latest commit: clipboard listener
 - Git status: clean
 - Build: dotnet build -c Debug 全部项目通过（0 warning / 0 error）
-- Unit tests: 4 个测试项目全部通过
-- Windows desktop acceptance: 尚未开始（仅 --smoke-exit 启动退出验证通过）
+- Unit tests: 全部通过（Core 1 / Storage 1 / Windows 5 / Acceptance 1）
+- Windows desktop acceptance: 未实测项见"真实 Windows 实测"表
 
 ## 已完成
+
+- [x] Roadmap A：solution + 四 src 项目 + 四 test 项目 + 构建/测试全过
+- [x] Roadmap B：Win32ClipboardListener（隐藏 message-only HWND、专用消息循环线程、AddClipboardFormatListener/RemoveClipboardFormatListener、WM_CLIPBOARDUPDATE 只读取 sequence、Start/Stop 可重入无泄漏）
 
 - [x] 文档包复制入仓库（README、START_HERE、docs/00-13、prompts/）
 - [x] git 仓库初始化（main 分支）
@@ -46,6 +49,8 @@
 | 2026-11-09 | `dotnet build -c Debug` | 0 警告 / 0 错误 | 同上 | |
 | 2026-11-09 | `dotnet test -c Debug` | 通过（4/4 项目） | 同上 | Core/Storage/Windows.Tests/Acceptance 占位测试 |
 | 2026-11-09 | App 启动冒烟（--smoke-exit） | exit 0 | 同上 | WPF 应用可启动并正常退出 |
+| 2026-11-09 | Windows.Tests 监听器 5 项 | 通过 | 同上 | 模拟 WM_CLIPBOARDUPDATE 投递，未修改真实剪贴板 |
+| 2026-11-09 | 真实复制触发 WM_CLIPBOARDUPDATE（DA 部分） | **待用户实机验收** | - | AddClipboardFormatListener 注册成功已验证；真实通知投递需真实桌面复制操作 |
 
 ## Blockers / Risks
 
@@ -53,4 +58,4 @@
 
 ## Next smallest task
 
-- Roadmap B：Windows 项目实现隐藏 message-only HWND + AddClipboardFormatListener / WM_CLIPBOARDUPDATE，记录 sequence number，正确注销与销毁。
+- Roadmap C：ClipboardPrivacyInspector 格式名枚举与 marker 策略（Core 纯函数）；NativeClipboardReader 读 CF_UNICODETEXT；sequence 竞态校验；ClipClassifier/ClipFingerprint；SqliteDatabase + ClipRepository + PayloadStore。

@@ -9,4 +9,8 @@
     <ProjectReference Include="..\Clothesline.Core\Clothesline.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Clothesline.Windows.Tests" />
+  </ItemGroup>
+
 </Project>
