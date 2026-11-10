@@ -187,7 +187,8 @@ public sealed class CardDragService
         return entry.PreviewText;
     }
 
-    private static byte[]? ConvertDibToPng(byte[] dib)
+    /// <summary>Converts a CF_DIB/CF_DIBV5 payload to PNG bytes (shared with copy-as-PNG and preview).</summary>
+    public static byte[]? ConvertDibToPng(byte[] dib)
     {
         try
         {

@@ -73,6 +73,12 @@ public partial class ClotheslineWindow : Window
     /// <summary>Raised when clear-unpinned is requested.</summary>
     public event EventHandler? ClearRequested;
 
+    /// <summary>Raised when an image card requests full-size preview.</summary>
+    public event EventHandler<ClipCardViewModel>? ImagePreviewRequested;
+
+    /// <summary>Raised when an image card requests copy-as-PNG.</summary>
+    public event EventHandler<ClipCardViewModel>? CopyPngRequested;
+
     private void UpdateEmptyState()
     {
         EmptyState.Visibility = _viewModel.VisibleCards.Count == 0
@@ -192,6 +198,13 @@ public partial class ClotheslineWindow : Window
                 return;
             }
 
+            // Double-click on an image card opens the full-size preview.
+            if (card.Kind == ClipKind.Image && e.ClickCount >= 2)
+            {
+                ImagePreviewRequested?.Invoke(this, card);
+                return;
+            }
+
             _ = HandleCopyAsync(card);
         }
     }
@@ -258,6 +271,22 @@ public partial class ClotheslineWindow : Window
             menu.Items.Add(deleteItem);
 
             menu.Items.Add(new Separator());
+
+            if (card.Kind == ClipKind.Image)
+            {
+                var previewItem = new MenuItem { Header = "查看原图" };
+                System.Windows.Automation.AutomationProperties.SetName(previewItem, "查看原图");
+                previewItem.Click += (_, _) => ImagePreviewRequested?.Invoke(this, card);
+                menu.Items.Add(previewItem);
+
+                var pngItem = new MenuItem { Header = "复制为 PNG" };
+                System.Windows.Automation.AutomationProperties.SetName(pngItem, "复制为 PNG");
+                pngItem.Click += (_, _) => CopyPngRequested?.Invoke(this, card);
+                menu.Items.Add(pngItem);
+
+                menu.Items.Add(new Separator());
+            }
+
             var clearItem = new MenuItem { Header = "清空未置顶历史" };
             System.Windows.Automation.AutomationProperties.SetName(clearItem, "清空未置顶历史");
             clearItem.Click += (_, _) => ClearRequested?.Invoke(this, EventArgs.Empty);

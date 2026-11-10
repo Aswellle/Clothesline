@@ -36,6 +36,62 @@ public sealed class CardCopyService
         return result.Success ? "已复制到剪贴板" : "复制失败";
     }
 
+    /// <summary>
+    /// Copies an image card as PNG (docs/00 §5.2 P1: 复制为 PNG). PNG payloads
+    /// pass through; DIB/DIBV5 are converted.
+    /// </summary>
+    public async Task<string> CopyAsPngAsync(Guid clipId, CancellationToken cancellationToken)
+    {
+        var png = await GetPreviewPngAsync(clipId, cancellationToken);
+        if (png is null)
+        {
+            return "图片不可用";
+        }
+
+        var result = await _writer.WriteAsync(
+            new StoredClipboardSnapshot(new[] { new ClipboardPayload(0, "PNG", png) }), cancellationToken);
+        return result.Success ? "已复制为 PNG" : "复制失败";
+    }
+
+    /// <summary>Returns the image payload as PNG bytes for preview/copy; null when unavailable.</summary>
+    public Task<byte[]?> GetPreviewPngAsync(Guid clipId, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var entry = _repository.GetById(clipId);
+            if (entry is null)
+            {
+                return null;
+            }
+
+            foreach (var format in entry.Formats)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (!_payloads.ValidatePayload(format.RelativePath, format.ByteLength, format.Sha256))
+                {
+                    continue;
+                }
+
+                var bytes = _payloads.ReadPayload(format.RelativePath);
+                if (format.FormatId is ClipboardFormats.CfDib or ClipboardFormats.CfDibV5)
+                {
+                    var converted = CardDragService.ConvertDibToPng(bytes);
+                    if (converted is not null)
+                    {
+                        return converted;
+                    }
+                }
+                else
+                {
+                    return bytes; // PNG payload passes through
+                }
+            }
+
+            return null;
+        }, cancellationToken);
+
     private (bool Success, string Status, List<ClipboardPayload>? Payloads) PrepareSnapshot(Guid clipId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

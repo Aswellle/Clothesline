@@ -280,6 +280,8 @@ public partial class App : Application
             _shelfWindow.PinRequested += (_, card) => _ = TogglePinAsync(card);
             _shelfWindow.DeleteRequested += (_, card) => _ = DeleteCardAsync(card);
             _shelfWindow.ClearRequested += (_, _) => _ = ClearUnpinnedAsync();
+            _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
+            _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
             _ = RefreshCardsAsync();
         }
 
@@ -480,6 +482,38 @@ public partial class App : Application
         _searchWindow.Activate();
         _searchWindow.Focus();
         _ = _searchWindow.ViewModel.ReloadAsync();
+    }
+
+    private async Task OpenImagePreviewAsync(ViewModels.ClipCardViewModel card)
+    {
+        var copyService = _copyService;
+        if (copyService is null)
+        {
+            return;
+        }
+
+        var png = await copyService.GetPreviewPngAsync(card.Id, CancellationToken.None);
+        if (png is null)
+        {
+            ShowStatus("图片不可用");
+            return;
+        }
+
+        var viewer = new ImagePreviewWindow(png, card.DisplayTitle.Length > 0 ? card.DisplayTitle : "图片");
+        viewer.Show();
+    }
+
+    private async Task CopyAsPngAsync(ViewModels.ClipCardViewModel card)
+    {
+        var copyService = _copyService;
+        var shelf = _shelfWindow;
+        if (copyService is null || shelf is null)
+        {
+            return;
+        }
+
+        var status = await copyService.CopyAsPngAsync(card.Id, CancellationToken.None);
+        shelf.ShowStatus(status);
     }
 
     private async Task RefreshCardsAsync()
