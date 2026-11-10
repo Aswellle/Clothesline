@@ -179,6 +179,41 @@ public class ClipboardCaptureCoordinatorTests
         }
     }
 
+    [Fact]
+    public async Task Dispose_waits_for_the_in_flight_generation_to_finish()
+    {
+        var sink = new SlowSink(delay: TimeSpan.FromMilliseconds(300));
+        var reader = new FakeReader { Result = AcceptedResult(7) };
+        var coordinator = new ClipboardCaptureCoordinator(reader, sink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+
+        listener.Emit(7);
+        await WaitForCondition(() => sink.Started); // generation is being processed
+
+        coordinator.Dispose(); // must block until the in-flight capture completes
+
+        Assert.Equal(1, sink.Completed);
+    }
+
+    private sealed class SlowSink : IClipHistorySink
+    {
+        private readonly TimeSpan _delay;
+
+        public SlowSink(TimeSpan delay) => _delay = delay;
+
+        public bool Started { get; private set; }
+        public int Completed { get; private set; }
+
+        public async Task<ClipEntry?> CaptureAsync(CapturedGeneration generation, CancellationToken cancellationToken)
+        {
+            Started = true;
+            await Task.Delay(_delay, CancellationToken.None);
+            Completed++;
+            return null;
+        }
+    }
+
     private static async Task WaitForCondition(Func<bool> condition, TimeSpan? timeout = null)
     {
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(5));

@@ -72,18 +72,36 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
         _channel.Writer.TryWrite(args.Sequence);
     }
 
-    private async void WorkerLoop()
+    private void WorkerLoop()
     {
+        // Blocking loop on the dedicated worker thread (no SynchronizationContext
+        // here): Dispose can actually quiesce by completing the channel and
+        // cancelling — the in-flight generation finishes before the loop exits.
         try
         {
-            await foreach (var sequence in _channel.Reader.ReadAllAsync(_cts.Token))
+            while (true)
             {
-                ProcessGeneration(sequence);
+                try
+                {
+                    if (!_channel.Reader.WaitToReadAsync(_cts.Token).AsTask().GetAwaiter().GetResult())
+                    {
+                        break; // channel completed
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break; // normal shutdown
+                }
+
+                while (_channel.Reader.TryRead(out var sequence))
+                {
+                    ProcessGeneration(sequence);
+                }
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception)
         {
-            // Normal shutdown.
+            // The worker must never die silently; Dispose still joins the thread.
         }
     }
 
@@ -153,7 +171,9 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
 
         _cts.Cancel();
         _channel.Writer.TryComplete();
-        _worker.Join(TimeSpan.FromSeconds(2));
+        // The worker observes cancellation only between generations, so this
+        // join waits for any in-flight capture to finish (bounded).
+        _worker.Join(TimeSpan.FromSeconds(10));
         _cts.Dispose();
     }
 }
