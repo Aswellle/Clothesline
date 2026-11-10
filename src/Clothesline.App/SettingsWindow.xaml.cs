@@ -52,7 +52,10 @@ public partial class SettingsWindow : Window
         if ((modifiers & Win32.ModAlt) != 0) parts.Add("Alt");
         if ((modifiers & Win32.ModShift) != 0) parts.Add("Shift");
         if ((modifiers & Win32.ModWin) != 0) parts.Add("Win");
-        parts.Add(((char)vk).ToString());
+        // Key names via the framework mapping so digits, F-keys and punctuation
+        // render correctly ((char)vk only works for letters).
+        var key = KeyInterop.KeyFromVirtualKey((int)vk);
+        parts.Add(key.ToString());
         return string.Join("+", parts);
     }
 

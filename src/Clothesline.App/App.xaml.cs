@@ -500,7 +500,7 @@ public partial class App : Application
     {
         try
         {
-            File.AppendAllText(@"C:\Users\welle\AppData\Local\Temp\clothesline-smoke.log",
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "clothesline-smoke.log"),
                 $"{DateTime.Now:HH:mm:ss.fff} {message}\n");
         }
         catch (Exception)
