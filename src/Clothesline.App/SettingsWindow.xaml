@@ -55,6 +55,7 @@
                 </ComboBox>
             </StackPanel>
             <CheckBox x:Name="AutoShowCheck" Content="新复制时自动弹出绳线" Margin="0,8,0,0" />
+            <CheckBox x:Name="AutoPasteCheck" Content="点击卡片后自动粘贴到原前台应用（实验性，默认关闭）" Margin="0,6,0,0" />
             <CheckBox x:Name="AutoStartCheck" Content="开机自动启动（当前用户）" Margin="0,6,0,0" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">

@@ -256,6 +256,13 @@ public partial class App : Application
                 }
 
                 var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
+
+                if (status == "已复制到剪贴板" && _settings.AutoPaste)
+                {
+                    status = await AutoPasteService.TryPasteAfterCopyAsync(
+                        shelf.LastForeground, status);
+                }
+
                 shelf.ShowStatus(status);
             });
             _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();

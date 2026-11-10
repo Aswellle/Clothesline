@@ -31,6 +31,9 @@ public partial class ClotheslineWindow : Window
 
     public ClotheslineViewModel ViewModel => _viewModel;
 
+    /// <summary>Foreground target recorded when the shelf was last shown.</summary>
+    public ForegroundTarget LastForeground => _lastForeground;
+
     /// <summary>Applies the light/dark palette to the shelf resources.</summary>
     public void ApplyTheme(string theme)
     {

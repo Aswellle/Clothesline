@@ -39,6 +39,7 @@ public partial class SettingsWindow : Window
         CaptureFilesCheck.IsChecked = s.CaptureFiles;
         AutoShowCheck.IsChecked = s.AutoShowOnCopy;
         AutoStartCheck.IsChecked = s.AutoStart;
+        AutoPasteCheck.IsChecked = s.AutoPaste;
         ThemeCombo.SelectedValue = s.Theme;
         MaxEntriesBox.Text = s.MaxEntries.ToString();
         BudgetBox.Text = (s.TotalBudgetBytes / (1024 * 1024)).ToString();
@@ -98,6 +99,7 @@ public partial class SettingsWindow : Window
             CaptureFiles = CaptureFilesCheck.IsChecked == true,
             AutoShowOnCopy = AutoShowCheck.IsChecked == true,
             AutoStart = AutoStartCheck.IsChecked == true,
+            AutoPaste = AutoPasteCheck.IsChecked == true,
             Theme = (ThemeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "system",
             MaxEntries = ParseInt(MaxEntriesBox.Text, 300),
             TotalBudgetBytes = Math.Max(16, ParseInt(BudgetBox.Text, 256)) * 1024L * 1024L,

@@ -22,6 +22,37 @@ public static class Win32
             new IntPtr(exStyle | WsExNoActivate | WsExToolWindow));
     }
 
+    /// <summary>True when the window handle is still valid (ADR-009 target check).</summary>
+    public static bool IsWindowAlive(IntPtr hwnd) => NativeMethods.IsWindow(hwnd);
+
+    /// <summary>Current process id that owns the window; 0 when unavailable.</summary>
+    public static uint GetWindowProcessId(IntPtr hwnd)
+    {
+        return NativeMethods.GetWindowThreadProcessId(hwnd, out var pid) ? pid : 0;
+    }
+
+    /// <summary>Best-effort foreground restoration for auto-paste (ADR-009).</summary>
+    public static bool RestoreForeground(IntPtr hwnd) => NativeMethods.SetForegroundWindow(hwnd);
+
+    /// <summary>Injects Ctrl+V via SendInput; true when the call was accepted.</summary>
+    public static bool SendPasteKeys()
+    {
+        var inputs = new NativeMethods.INPUT[4];
+        for (var i = 0; i < inputs.Length; i++)
+        {
+            inputs[i].type = NativeMethods.InputKeyboard;
+        }
+
+        inputs[0].U.ki.wVk = NativeMethods.VkControl;
+        inputs[1].U.ki.wVk = NativeMethods.VkV;
+        inputs[2].U.ki.wVk = NativeMethods.VkV;
+        inputs[2].U.ki.dwFlags = NativeMethods.KeyeventfKeyup;
+        inputs[3].U.ki.wVk = NativeMethods.VkControl;
+        inputs[3].U.ki.dwFlags = NativeMethods.KeyeventfKeyup;
+
+        return NativeMethods.SendInput((uint)inputs.Length, inputs, System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.INPUT>());
+    }
+
     /// <summary>Default shelf hotkey: Ctrl+Alt+V (docs/01 §8).</summary>
     public static HotkeyCombination DefaultHotkey => new(ModControl | ModAlt, 0x56);
 }

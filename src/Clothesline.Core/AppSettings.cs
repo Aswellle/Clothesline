@@ -13,6 +13,7 @@ public sealed record AppSettings
     public bool CaptureFiles { get; init; } = true;
     public bool AutoShowOnCopy { get; init; }
     public bool AutoStart { get; init; }
+    public bool AutoPaste { get; init; }
     public string Theme { get; init; } = "system"; // system | light | dark
 
     public int MaxEntries { get; init; } = ClipboardFormats.DefaultMaxEntries;
