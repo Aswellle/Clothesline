@@ -564,7 +564,8 @@ public partial class App : Application
         {
             var shelf = EnsureShelfWindow();
             shelf.ViewModel.ApplyCaptured(entry);
-            if (_settings.AutoShowOnCopy)
+            // Auto-show yields to games and presentations; hotkey always works.
+            if (_settings.AutoShowOnCopy && !FullscreenDetection.IsForegroundFullscreen())
             {
                 shelf.ShowShelf();
             }
