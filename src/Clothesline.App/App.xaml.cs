@@ -202,43 +202,49 @@ public partial class App : Application
                 shelf.ShowStatus(status);
             });
             _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();
-            _shelfWindow.PinRequested += (_, card) => TogglePin(card);
-            _shelfWindow.DeleteRequested += (_, card) => DeleteCard(card);
-            _shelfWindow.ClearRequested += (_, _) => ClearUnpinned();
-            RefreshCards();
+            _shelfWindow.PinRequested += (_, card) => _ = TogglePinAsync(card);
+            _shelfWindow.DeleteRequested += (_, card) => _ = DeleteCardAsync(card);
+            _shelfWindow.ClearRequested += (_, _) => _ = ClearUnpinnedAsync();
+            _ = RefreshCardsAsync();
         }
 
         return _shelfWindow;
     }
 
-    private void TogglePin(ViewModels.ClipCardViewModel card)
+    private async Task TogglePinAsync(ViewModels.ClipCardViewModel card)
     {
-        if (_repository is null || _payloads is null)
+        if (_repository is null)
         {
             return;
         }
 
-        var entry = _repository.GetById(card.Id);
-        if (entry is null)
+        var (pinAllowed, newPinned) = await Task.Run(() =>
         {
-            return;
-        }
-
-        if (!entry.Pinned)
-        {
-            var all = _repository.GetAll();
-            if (!RetentionPolicy.CanPin(all, new RetentionOptions()))
+            var entry = _repository.GetById(card.Id);
+            if (entry is null)
             {
-                ShowStatus("置顶数量已达上限");
-                return;
+                return (false, false);
             }
+
+            if (!entry.Pinned && !RetentionPolicy.CanPin(_repository.GetAll(), new RetentionOptions()))
+            {
+                return (false, false);
+            }
+
+            _repository.SetPinned(card.Id, !entry.Pinned);
+            return (true, !entry.Pinned);
+        });
+
+        if (!pinAllowed)
+        {
+            ShowStatus("置顶数量已达上限");
+            return;
         }
 
-        _repository.SetPinned(card.Id, !entry.Pinned);
-        RefreshCards();
+        _ = RefreshCardsAsync();
     }
 
-    private void DeleteCard(ViewModels.ClipCardViewModel card)
+    private async Task DeleteCardAsync(ViewModels.ClipCardViewModel card)
     {
         if (_repository is null || _payloads is null)
         {
@@ -253,16 +259,16 @@ public partial class App : Application
             return;
         }
 
-        var paths = _repository.Delete(card.Id);
-        _payloads.DeletePayloads(card.Id);
+        var paths = await Task.Run(() => _repository.Delete(card.Id));
+        await Task.Run(() => _payloads.DeletePayloads(card.Id));
         _shelfWindow?.ViewModel.Remove(card.Id);
         foreach (var path in paths)
         {
-            DeleteThumbnailIfOrphaned(path);
+            TryDeletePayloadFile(path);
         }
     }
 
-    private void ClearUnpinned()
+    private async Task ClearUnpinnedAsync()
     {
         if (_repository is null || _payloads is null)
         {
@@ -277,13 +283,16 @@ public partial class App : Application
             return;
         }
 
-        var (_, paths) = _repository.ClearUnpinned();
-        foreach (var path in paths)
+        var (_, paths) = await Task.Run(() => _repository.ClearUnpinned());
+        await Task.Run(() =>
         {
-            TryDeletePayloadFile(path);
-        }
+            foreach (var path in paths)
+            {
+                TryDeletePayloadFile(path);
+            }
+        });
 
-        RefreshCards();
+        _ = RefreshCardsAsync();
     }
 
     private void TryDeletePayloadFile(string relativePath)
@@ -308,20 +317,13 @@ public partial class App : Application
         }
     }
 
-    private void DeleteThumbnailIfOrphaned(string relativePath)
-    {
-        // Thumbnails live in their own directory; this path is a payload file,
-        // so nothing to do here — orphan cleanup at startup handles leftovers.
-        TryDeletePayloadFile(relativePath);
-    }
-
     private void OpenSearchWindow()
     {
         if (_searchWindow is null || !_searchWindow.IsLoaded)
         {
             var payloads = _payloads;
             _searchWindow = new SearchWindow(
-                () => _repository?.GetRecent(300) ?? Array.Empty<ClipEntry>(),
+                () => Task.Run(() => _repository?.GetRecent(300) ?? (IReadOnlyList<ClipEntry>)Array.Empty<ClipEntry>()),
                 entry => entry.Formats.Count > 0 && entry.Formats.All(f =>
                     payloads!.PayloadFileExists(f.RelativePath, f.ByteLength)),
                 entry => payloads!.ResolveThumbnailFullPath(entry.ThumbnailRelativePath),
@@ -334,20 +336,22 @@ public partial class App : Application
                 });
         }
 
-        _searchWindow.ViewModel.Reload();
         _searchWindow.Show();
         _searchWindow.Activate();
         _searchWindow.Focus();
+        _ = _searchWindow.ViewModel.ReloadAsync();
     }
 
-    private void RefreshCards()
+    private async Task RefreshCardsAsync()
     {
-        if (_repository is null)
+        var repo = _repository;
+        if (repo is null)
         {
             return;
         }
 
-        var entries = _repository.GetRecent(300);
+        // Repository read runs off the UI thread; the VM update lands back on it.
+        var entries = await Task.Run(() => repo.GetRecent(300));
         EnsureShelfWindow().ViewModel.Reset(entries);
     }
 

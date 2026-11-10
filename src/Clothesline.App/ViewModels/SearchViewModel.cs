@@ -9,9 +9,10 @@ namespace Clothesline.App.ViewModels;
 /// </summary>
 public sealed class SearchViewModel
 {
-    private readonly Func<IReadOnlyList<ClipEntry>> _source;
+    private readonly Func<Task<IReadOnlyList<ClipEntry>>> _loadEntries;
     private readonly Func<ClipEntry, bool> _availabilityChecker;
     private readonly Func<ClipEntry, string?> _thumbnailResolver;
+    private IReadOnlyList<ClipEntry> _entries = Array.Empty<ClipEntry>();
 
     public string Query { get; set; } = string.Empty;
 
@@ -20,24 +21,25 @@ public sealed class SearchViewModel
     public int SelectedIndex { get; set; } = -1;
 
     public SearchViewModel(
-        Func<IReadOnlyList<ClipEntry>> source,
+        Func<Task<IReadOnlyList<ClipEntry>>> loadEntries,
         Func<ClipEntry, bool> availabilityChecker,
         Func<ClipEntry, string?> thumbnailResolver)
     {
-        _source = source;
+        _loadEntries = loadEntries;
         _availabilityChecker = availabilityChecker;
         _thumbnailResolver = thumbnailResolver;
     }
 
-    public void Reload()
+    /// <summary>Loads history off the UI thread, then filters with the current query.</summary>
+    public async Task ReloadAsync()
     {
+        _entries = await _loadEntries();
         Apply();
     }
 
     public void Apply()
     {
-        var entries = _source();
-        var ordered = SearchQuery.OrderDefault(entries);
+        var ordered = SearchQuery.OrderDefault(_entries);
 
         Results.Clear();
         foreach (var entry in ordered)

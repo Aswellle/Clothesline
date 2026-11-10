@@ -18,19 +18,19 @@ public partial class SearchWindow : Window
     public SearchViewModel ViewModel => _viewModel;
 
     public SearchWindow(
-        Func<IReadOnlyList<ClipEntry>> source,
+        Func<Task<IReadOnlyList<ClipEntry>>> loadEntries,
         Func<ClipEntry, bool> availabilityChecker,
         Func<ClipEntry, string?> thumbnailResolver,
         Func<ClipCardViewModel, Task<string>> copyHandler)
     {
         InitializeComponent();
-        _viewModel = new SearchViewModel(source, availabilityChecker, thumbnailResolver);
+        _viewModel = new SearchViewModel(loadEntries, availabilityChecker, thumbnailResolver);
         _copyHandler = copyHandler;
         DataContext = _viewModel;
         Loaded += (_, _) =>
         {
             QueryBox.Focus();
-            _viewModel.Reload();
+            _ = _viewModel.ReloadAsync();
         };
     }
 
