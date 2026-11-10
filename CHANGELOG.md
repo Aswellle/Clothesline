@@ -10,8 +10,9 @@ Format based on Keep a Changelog; versioning follows SemVer.
 - Opt-in automatic paste: on card click the app restores the recorded foreground
   target (window/PID validation, UIA password-field guard) and injects Ctrl+V;
   copy-only remains the fallback and the default is off (ADR-009).
-- OLE drag-out for all card kinds: text and links drag as text, file cards drag
-  as a file list, image cards drag a temporary PNG (stale temp files cleaned up).
+- OLE drag in and out for all card kinds: text and links drag as text, file cards drag
+  as a file list, image cards drag a temporary PNG (stale temp files cleaned up);
+  dropping files, text or bitmaps onto the shelf captures them through the same pipeline.
 - Undo of the most recent card removal from the tray menu.
 - Search window filters by content type and time range.
 - Full-size image preview (double-click or context menu) and copy-as-PNG.

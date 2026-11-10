@@ -12,7 +12,7 @@
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`8EC3DB7CC6B4EB05659E64C23B07FBDBC8AB20F3AC127183319C3B34BEE3CD3F`
+  - SHA-256：`0BF4E9055D7B56D0DCF5FD7767B22C72B81208A8AB755121137D984EA062681E`
 
 ## 完全体扩展记录（2026-11-11）
 
@@ -24,6 +24,7 @@
 | 搜索筛选 | Core `SearchQuery.Filter`（类型 + 时间范围，含测试）+ SearchWindow 下拉 | feat(search) |
 | 图片预览/复制为 PNG | 双击或右键全尺寸滚动预览；DIB/DIBV5 转 PNG 回写 | feat(ui) preview |
 | 全屏防护 | 前台独占全屏时抑制自动弹出，热键不受影响 | feat(ui) fullscreen |
+| 拖入晾衣绳 | 文件/文本/位图拖入直接走同一验证管线（来源"拖入"） | feat(ui) drop |
 
 ## 代码评审修复记录（2026-11-11）
 
@@ -75,7 +76,7 @@
 | 不含开发日志/用户剪贴板/绝对路径/个人信息 | ✅ 日志仅决策码；仓库内无用户数据 |
 | Release ZIP SHA-256 公布 | ✅ 见上 |
 
-| 2026-11-11 | `dotnet build -c Release` + `dotnet test -c Release --no-build`（完全体扩展后） | exit 0，139 通过 | Win11 23H2 (22631), .NET SDK 10.0.403 |
+| 2026-11-11 | `dotnet build -c Release` + `dotnet test -c Release --no-build`（完全体扩展后） | exit 0，147 通过 | Win11 23H2 (22631), .NET SDK 10.0.403 |
 | 2026-11-11 | `dotnet publish` + 发布包 `--smoke-start` | exit 0 | 同上 |
 | 2026-11-11 | ADR-009 自动粘贴真实桌面焦点恢复/注入 | **待用户实机验收** | - | 服务在设置开启后生效；密码框/前台恢复/UWP 场景需实测 |
 
