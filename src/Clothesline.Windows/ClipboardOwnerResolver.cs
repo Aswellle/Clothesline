@@ -12,28 +12,21 @@ namespace Clothesline.Windows;
 /// </summary>
 public static class ClipboardOwnerResolver
 {
-    public sealed record OwnerInfo(string Name, string? Executable);
 
     /// <summary>
-    /// Resolves the owner while the clipboard is open (owner is stable then).
-    /// Only cheap Win32 calls happen here; process-name lookup is deferred to
-    /// ResolveProcessName so the clipboard lock is never held across it.
+    /// Captures the owner identity while the clipboard is open (owner is stable
+    /// then). Only cheap Win32 queries happen here; the potentially slow process
+    /// lookup runs after the clipboard lock is released via ResolveProcessName.
     /// </summary>
-    public static OwnerInfo ResolveWhileOpen()
+    public static uint ResolveOwnerPid()
     {
         var hwnd = NativeMethods.GetClipboardOwner();
         if (hwnd == IntPtr.Zero)
         {
-            return new OwnerInfo(ClipEntry.SourceUnknown, null);
+            return 0;
         }
 
-        if (!NativeMethods.GetWindowThreadProcessId(hwnd, out var pid) || pid == 0)
-        {
-            return new OwnerInfo(ClipEntry.SourceUnknown, null);
-        }
-
-        var (name, executable) = ResolveProcessName(pid);
-        return new OwnerInfo(name, executable);
+        return NativeMethods.GetWindowThreadProcessId(hwnd, out var pid) ? pid : 0;
     }
 
     /// <summary>Returns (displayName, executableFileName or null); Unknown on any failure.</summary>

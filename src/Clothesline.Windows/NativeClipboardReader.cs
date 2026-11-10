@@ -16,8 +16,14 @@ public sealed class NativeClipboardReader : IClipboardReader
     /// <summary>OpenClipboard retry backoff in milliseconds (docs/02 §Capture Worker).</summary>
     private static readonly int[] OpenRetryBackoffMs = { 10, 20, 40, 80, 160 };
 
-    /// <summary>Upper bound for the CanIncludeInClipboardHistory pre-pass read.</summary>
-    private const int CanIncludeMaxBytes = 64;
+    /// <summary>Intermediate outcome captured while the clipboard is open.</summary>
+    private sealed record ReadOutcome(
+        ClipboardAdmissionDecision Decision,
+        uint SequenceBefore,
+        uint SequenceAfter,
+        uint OwnerPid,
+        IReadOnlyList<ClipboardPayload> Payloads,
+        string? FailureCode);
 
     public ClipboardReadResult ReadCurrent(uint expectedSequence, CancellationToken cancellationToken)
     {
@@ -34,99 +40,112 @@ public sealed class NativeClipboardReader : IClipboardReader
             return ClipboardReadResult.Failure(ClipboardAdmissionDecision.ReadFailed, before, $"open-failed:{openError}");
         }
 
+        ReadOutcome outcome;
         try
         {
-            var owner = ClipboardOwnerResolver.ResolveWhileOpen();
-
-            // Privacy pass: names only, before any payload read.
-            var formatNames = EnumerateFormatNames();
-            var namesDecision = ClipboardPolicy.EvaluateFormatNames(formatNames.Present.Select(p => p.FormatName).ToList());
-            if (namesDecision is { } earlyDecision)
-            {
-                return new ClipboardReadResult(
-                    earlyDecision, before, before, owner.Name, owner.Executable,
-                    Array.Empty<ClipboardPayload>(), earlyDecision switch
-                    {
-                        ClipboardAdmissionDecision.RejectedPrivate => "private-marker",
-                        _ => "no-whitelisted-format",
-                    });
-            }
-
-            // CanIncludeInClipboardHistory value check (4-byte DWORD, fail closed).
-            if (formatNames.CanIncludeInClipboardHistoryId is { } canIncludeId)
-            {
-                var verdict = ReadCanIncludeValue(canIncludeId);
-                if (verdict is null or true)
-                {
-                    // true => DWORD 0 rejects; null => unreadable fails closed.
-                    return new ClipboardReadResult(
-                        ClipboardAdmissionDecision.RejectedPrivate, before, before, owner.Name, owner.Executable,
-                        Array.Empty<ClipboardPayload>(), "can-include-in-clipboard-history");
-                }
-            }
-
-            // Payload reads: whitelisted formats only, bounded by per-format limits
-            // and the per-generation total budget.
-            var payloads = new List<ClipboardPayload>();
-            var budget = new PayloadBudget();
-            var tooLargeSeen = false;
-            foreach (var (formatId, formatName) in formatNames.Present)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (!ClipboardPolicy.IsWhitelisted(formatName))
-                {
-                    continue;
-                }
-
-                var limit = ClipboardFormats.LimitFor(formatId, formatName);
-                if (limit is null)
-                {
-                    continue;
-                }
-
-                if (!TryReadFormat((uint)formatId, limit.Value, budget, out var data, out var readError))
-                {
-                    if (readError == "too-large")
-                    {
-                        tooLargeSeen = true;
-                    }
-
-                    continue;
-                }
-
-                if (data is not null)
-                {
-                    payloads.Add(new ClipboardPayload(formatId, formatName, data));
-                }
-            }
-
-            if (payloads.Count == 0)
-            {
-                var decision = tooLargeSeen
-                    ? ClipboardAdmissionDecision.RejectedTooLarge
-                    : ClipboardAdmissionDecision.RejectedUnsupported;
-                return new ClipboardReadResult(
-                    decision, before, before, owner.Name, owner.Executable,
-                    Array.Empty<ClipboardPayload>(), tooLargeSeen ? "payload-too-large" : "readable-formats-empty");
-            }
-
-            var after = NativeMethods.GetClipboardSequenceNumber();
-            if (after != before)
-            {
-                return new ClipboardReadResult(
-                    ClipboardAdmissionDecision.RaceDetected, before, after, owner.Name, owner.Executable,
-                    Array.Empty<ClipboardPayload>(), "sequence-changed-during-read");
-            }
-
-            return new ClipboardReadResult(
-                ClipboardAdmissionDecision.Accepted, before, after, owner.Name, owner.Executable,
-                payloads, null);
+            outcome = ReadWhileOpen(cancellationToken, before);
         }
         finally
         {
             NativeMethods.CloseClipboard();
         }
+
+        // Process lookup happens only after the clipboard lock is released
+        // (docs/03 §4: the lock is never held across slow work).
+        var (name, executable) = ClipboardOwnerResolver.ResolveProcessName(outcome.OwnerPid);
+        return new ClipboardReadResult(
+            outcome.Decision, outcome.SequenceBefore, outcome.SequenceAfter,
+            name, executable, outcome.Payloads, outcome.FailureCode);
+    }
+
+    private static ReadOutcome ReadWhileOpen(CancellationToken cancellationToken, uint before)
+    {
+        // Cheap owner identity capture only; name resolution is deferred.
+        var ownerPid = ClipboardOwnerResolver.ResolveOwnerPid();
+
+        // Privacy pass: names only, before any payload read.
+        var formatNames = EnumerateFormatNames();
+        var namesDecision = ClipboardPolicy.EvaluateFormatNames(formatNames.Present.Select(p => p.FormatName).ToList());
+        if (namesDecision is { } earlyDecision)
+        {
+            return new ReadOutcome(
+                earlyDecision, before, before, ownerPid, Array.Empty<ClipboardPayload>(),
+                earlyDecision switch
+                {
+                    ClipboardAdmissionDecision.RejectedPrivate => "private-marker",
+                    _ => "no-whitelisted-format",
+                });
+        }
+
+        // CanIncludeInClipboardHistory value check (4-byte DWORD, fail closed).
+        if (formatNames.CanIncludeInClipboardHistoryId is { } canIncludeId)
+        {
+            var verdict = ReadCanIncludeValue(canIncludeId);
+            if (verdict is null or true)
+            {
+                // true => DWORD 0 rejects; null => unreadable fails closed.
+                return new ReadOutcome(
+                    ClipboardAdmissionDecision.RejectedPrivate, before, before, ownerPid,
+                    Array.Empty<ClipboardPayload>(), "can-include-in-clipboard-history");
+            }
+        }
+
+        // Payload reads: whitelisted formats only, bounded by per-format limits
+        // and the per-generation total budget.
+        var payloads = new List<ClipboardPayload>();
+        var budget = new PayloadBudget();
+        var tooLargeSeen = false;
+        foreach (var (formatId, formatName) in formatNames.Present)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!ClipboardPolicy.IsWhitelisted(formatName))
+            {
+                continue;
+            }
+
+            var limit = ClipboardFormats.LimitFor(formatId, formatName);
+            if (limit is null)
+            {
+                continue;
+            }
+
+            if (!TryReadFormat((uint)formatId, limit.Value, budget, out var data, out var readError))
+            {
+                if (readError == "too-large")
+                {
+                    tooLargeSeen = true;
+                }
+
+                continue;
+            }
+
+            if (data is not null)
+            {
+                payloads.Add(new ClipboardPayload(formatId, formatName, data));
+            }
+        }
+
+        if (payloads.Count == 0)
+        {
+            var decision = tooLargeSeen
+                ? ClipboardAdmissionDecision.RejectedTooLarge
+                : ClipboardAdmissionDecision.RejectedUnsupported;
+            return new ReadOutcome(
+                decision, before, before, ownerPid, Array.Empty<ClipboardPayload>(),
+                tooLargeSeen ? "payload-too-large" : "readable-formats-empty");
+        }
+
+        var after = NativeMethods.GetClipboardSequenceNumber();
+        if (after != before)
+        {
+            return new ReadOutcome(
+                ClipboardAdmissionDecision.RaceDetected, before, after, ownerPid,
+                Array.Empty<ClipboardPayload>(), "sequence-changed-during-read");
+        }
+
+        return new ReadOutcome(
+            ClipboardAdmissionDecision.Accepted, before, after, ownerPid, payloads, null);
     }
 
     private static bool OpenClipboardWithRetry(out int lastError)
