@@ -103,7 +103,7 @@ public class PayloadValidatorsTests
             0xAE, 0x42, 0x60, 0x82,                          // IEND CRC
         };
 
-        var ok = PayloadValidators.TryValidatePng(png, out var error);
+        var ok = PayloadValidators.TryValidatePng(png, out _, out _, out var error);
 
         Assert.True(ok, error);
     }
@@ -131,7 +131,7 @@ public class PayloadValidatorsTests
         // 40000 x 40000 = 1600 MP > 80 MP — a "PNG bomb" header on a small file.
         var png = PngWithDimensions(40000, 40000);
 
-        var ok = PayloadValidators.TryValidatePng(png, out var error);
+        var ok = PayloadValidators.TryValidatePng(png, out _, out _, out var error);
 
         Assert.False(ok);
         Assert.Contains("pixel", error);
@@ -142,7 +142,7 @@ public class PayloadValidatorsTests
     {
         var png = PngWithDimensions(1920, 1080);
 
-        var ok = PayloadValidators.TryValidatePng(png, out var error);
+        var ok = PayloadValidators.TryValidatePng(png, out _, out _, out var error);
 
         Assert.True(ok, error);
     }
@@ -150,7 +150,7 @@ public class PayloadValidatorsTests
     [Fact]
     public void Png_with_zero_dimensions_is_rejected()
     {
-        Assert.False(PayloadValidators.TryValidatePng(PngWithDimensions(0, 10), out _));
+        Assert.False(PayloadValidators.TryValidatePng(PngWithDimensions(0, 10), out _, out _, out _));
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class PayloadValidatorsTests
         var data = new byte[64];
         data[0] = 0x12;
 
-        var ok = PayloadValidators.TryValidatePng(data, out var error);
+        var ok = PayloadValidators.TryValidatePng(data, out _, out _, out var error);
 
         Assert.False(ok);
         Assert.NotNull(error);

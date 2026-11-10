@@ -70,9 +70,11 @@ public static class PayloadValidators
     }
 
     /// <summary>Validates a PNG payload: signature + IHDR sanity + size and pixel limits.</summary>
-    public static bool TryValidatePng(ReadOnlySpan<byte> payload, out string? error)
+    public static bool TryValidatePng(ReadOnlySpan<byte> payload, out int width, out int height, out string? error)
     {
         error = null;
+        width = 0;
+        height = 0;
 
         if (payload.Length > ClipboardFormats.MaxImageBytes)
         {
@@ -102,8 +104,8 @@ public static class PayloadValidators
         }
 
         // IHDR dimensions (big-endian): width at 16, height at 20.
-        var width = (payload[16] << 24) | (payload[17] << 16) | (payload[18] << 8) | payload[19];
-        var height = (payload[20] << 24) | (payload[21] << 16) | (payload[22] << 8) | payload[23];
+        width = (payload[16] << 24) | (payload[17] << 16) | (payload[18] << 8) | payload[19];
+        height = (payload[20] << 24) | (payload[21] << 16) | (payload[22] << 8) | payload[23];
         if (width <= 0 || height <= 0)
         {
             error = "png empty dimensions";

@@ -73,18 +73,18 @@ public sealed class CapturePipeline : IClipHistorySink
             return CaptureFiles(generation, hdrop.Data, paths!, cancellationToken);
         }
 
-        var imagePayload = png is not null && PayloadValidators.TryValidatePng(png.Data, out _)
-            ? png
-            : dib is not null && DibValidator.TryValidate(dib.Data, allowV5Header: false, out _, out _, out _)
-                ? dib
-                : dibV5 is not null && DibValidator.TryValidate(dibV5.Data, allowV5Header: true, out _, out _, out _)
-                    ? dibV5
+        var imagePayload = png is not null && PayloadValidators.TryValidatePng(png.Data, out var pngW, out var pngH, out _)
+            ? (png, pngW, pngH)
+            : dib is not null && DibValidator.TryValidate(dib.Data, allowV5Header: false, out var dibW, out var dibH, out _)
+                ? (dib, dibW, dibH)
+                : dibV5 is not null && DibValidator.TryValidate(dibV5.Data, allowV5Header: true, out var dibV5W, out var dibV5H, out _)
+                    ? (dibV5, dibV5W, dibV5H)
                     : null;
 
         if (imagePayload is not null)
         {
             return settings.CaptureImage
-                ? CaptureImage(generation, imagePayload, cancellationToken)
+                ? CaptureImage(generation, imagePayload.Item1, imagePayload.Item2, imagePayload.Item3, cancellationToken)
                 : null;
         }
 
@@ -129,7 +129,7 @@ public sealed class CapturePipeline : IClipHistorySink
         return InsertNew(entry, generation, cancellationToken);
     }
 
-    private ClipEntry? CaptureImage(CapturedGeneration generation, ClipboardPayload imagePayload, CancellationToken cancellationToken)
+    private ClipEntry? CaptureImage(CapturedGeneration generation, ClipboardPayload imagePayload, int width, int height, CancellationToken cancellationToken)
     {
         var fingerprint = ClipboardPolicy.ComputeFingerprint(ClipKind.Image,
             generation.Payloads.Select(p => (p.FormatName, p.Data)));
@@ -151,13 +151,11 @@ public sealed class CapturePipeline : IClipHistorySink
             PayloadBytes = generation.Payloads.Sum(p => (long)p.Data.Length),
         };
 
-        // Thumbnail generation runs on this worker thread with bounded decode.
+        // Thumbnail generation runs on this worker thread with decoder-level caps.
         var hash = PayloadValidators.ComputeSha256(imagePayload.Data);
-        var thumbnail = imagePayload.FormatId == ClipboardFormats.CfDib
-            ? ThumbnailGenerator.TryCreateFromDib(imagePayload.Data, _thumbnailsDirectory, hash)
-            : imagePayload.FormatId == ClipboardFormats.CfDibV5
-                ? ThumbnailGenerator.TryCreateFromDib(imagePayload.Data, _thumbnailsDirectory, hash)
-                : ThumbnailGenerator.TryCreateFromPng(imagePayload.Data, _thumbnailsDirectory, hash);
+        var thumbnail = imagePayload.FormatId == ClipboardFormats.CfDib || imagePayload.FormatId == ClipboardFormats.CfDibV5
+            ? ThumbnailGenerator.TryCreateFromDib(imagePayload.Data, width, height, _thumbnailsDirectory, hash)
+            : ThumbnailGenerator.TryCreateFromPng(imagePayload.Data, width, height, _thumbnailsDirectory, hash);
 
         if (thumbnail is not null)
         {
