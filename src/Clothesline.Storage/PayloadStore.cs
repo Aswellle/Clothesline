@@ -111,6 +111,45 @@ public sealed class PayloadStore
         return File.ReadAllBytes(fullPath);
     }
 
+    /// <summary>
+    /// Resolves a thumbnail relative path to an absolute path anchored at the
+    /// app data root; null when the path is missing, rooted or escapes the
+    /// thumbnails directory.
+    /// </summary>
+    public string? ResolveThumbnailFullPath(string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
+        {
+            return null;
+        }
+
+        var fileName = Path.GetFileName(relativePath);
+        if (fileName.Length == 0 || fileName != relativePath)
+        {
+            return null; // only bare file names inside the thumbnails directory
+        }
+
+        var fullPath = Path.Combine(Path.GetDirectoryName(PayloadsDirectory)!, "thumbnails", fileName);
+        return File.Exists(fullPath) ? fullPath : null;
+    }
+
+    /// <summary>
+    /// Cheap availability check: the payload file exists with the expected
+    /// length. Full SHA-256 verification happens at capture and restore time.
+    /// </summary>
+    public bool PayloadFileExists(string relativePath, long expectedLength)
+    {
+        try
+        {
+            var info = new FileInfo(ResolveFullPath(relativePath));
+            return info.Exists && info.Length == expectedLength;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Validates length and SHA-256 of a stored payload; returns false when corrupt.</summary>
     public bool ValidatePayload(string relativePath, long expectedLength, string expectedSha256)
     {

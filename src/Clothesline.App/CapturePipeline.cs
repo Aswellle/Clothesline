@@ -73,18 +73,32 @@ public sealed class CapturePipeline : IClipHistorySink
             return CaptureFiles(generation, hdrop.Data, paths!, cancellationToken);
         }
 
-        var imagePayload = png is not null && PayloadValidators.TryValidatePng(png.Data, out var pngW, out var pngH, out _)
-            ? (png, pngW, pngH)
-            : dib is not null && DibValidator.TryValidate(dib.Data, allowV5Header: false, out var dibW, out var dibH, out _)
-                ? (dib, dibW, dibH)
-                : dibV5 is not null && DibValidator.TryValidate(dibV5.Data, allowV5Header: true, out var dibV5W, out var dibV5H, out _)
-                    ? (dibV5, dibV5W, dibV5H)
-                    : null;
+        ClipboardPayload? imagePayload = null;
+        var imageWidth = 0;
+        var imageHeight = 0;
+        if (png is not null && PayloadValidators.TryValidatePng(png.Data, out var pngW, out var pngH, out _))
+        {
+            imagePayload = png;
+            imageWidth = pngW;
+            imageHeight = pngH;
+        }
+        else if (dib is not null && DibValidator.TryValidate(dib.Data, allowV5Header: false, out var dibW, out var dibH, out _))
+        {
+            imagePayload = dib;
+            imageWidth = dibW;
+            imageHeight = dibH;
+        }
+        else if (dibV5 is not null && DibValidator.TryValidate(dibV5.Data, allowV5Header: true, out var dibV5W, out var dibV5H, out _))
+        {
+            imagePayload = dibV5;
+            imageWidth = dibV5W;
+            imageHeight = dibV5H;
+        }
 
         if (imagePayload is not null)
         {
             return settings.CaptureImage
-                ? CaptureImage(generation, imagePayload.Item1, imagePayload.Item2, imagePayload.Item3, cancellationToken)
+                ? CaptureImage(generation, imagePayload, imageWidth, imageHeight, cancellationToken)
                 : null;
         }
 

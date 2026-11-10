@@ -16,7 +16,7 @@ public sealed class ClipCardViewModel
         SourceName = entry.SourceName;
         TimeText = SearchQuery.FormatTimestamp(entry.LastCopiedAtUtcMs);
         IsPinned = entry.Pinned;
-        ThumbnailPath = thumbnailPath is null ? null : Path.GetFullPath(thumbnailPath);
+        ThumbnailPath = thumbnailPath; // already resolved to an absolute path by the caller
         IsAvailable = isAvailable;
 
         if (entry.Kind == ClipKind.Files && entry.FileListJson is not null)

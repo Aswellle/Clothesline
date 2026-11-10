@@ -183,9 +183,9 @@ public partial class App : Application
         if (_shelfWindow is null)
         {
             var payloads = _payloads;
-            var viewModel = new ClotheslineViewModel(entry =>
-                entry.Formats.Count > 0 && entry.Formats.All(f =>
-                    payloads!.ValidatePayload(f.RelativePath, f.ByteLength, f.Sha256)));
+            var viewModel = new ClotheslineViewModel(
+                entry => entry.Formats.Count > 0 && entry.Formats.All(f => payloads!.PayloadFileExists(f.RelativePath, f.ByteLength)),
+                entry => payloads!.ResolveThumbnailFullPath(entry.ThumbnailRelativePath));
 
             // The copy handler reads _shelfWindow at invocation time (click),
             // after the field has been assigned.
@@ -323,7 +323,8 @@ public partial class App : Application
             _searchWindow = new SearchWindow(
                 () => _repository?.GetRecent(300) ?? Array.Empty<ClipEntry>(),
                 entry => entry.Formats.Count > 0 && entry.Formats.All(f =>
-                    payloads!.ValidatePayload(f.RelativePath, f.ByteLength, f.Sha256)),
+                    payloads!.PayloadFileExists(f.RelativePath, f.ByteLength)),
+                entry => payloads!.ResolveThumbnailFullPath(entry.ThumbnailRelativePath),
                 async card =>
                 {
                     var copyService = _copyService;

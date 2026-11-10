@@ -20,10 +20,11 @@ public partial class SearchWindow : Window
     public SearchWindow(
         Func<IReadOnlyList<ClipEntry>> source,
         Func<ClipEntry, bool> availabilityChecker,
+        Func<ClipEntry, string?> thumbnailResolver,
         Func<ClipCardViewModel, Task<string>> copyHandler)
     {
         InitializeComponent();
-        _viewModel = new SearchViewModel(source, availabilityChecker);
+        _viewModel = new SearchViewModel(source, availabilityChecker, thumbnailResolver);
         _copyHandler = copyHandler;
         DataContext = _viewModel;
         Loaded += (_, _) =>

@@ -11,6 +11,7 @@ public sealed class SearchViewModel
 {
     private readonly Func<IReadOnlyList<ClipEntry>> _source;
     private readonly Func<ClipEntry, bool> _availabilityChecker;
+    private readonly Func<ClipEntry, string?> _thumbnailResolver;
 
     public string Query { get; set; } = string.Empty;
 
@@ -18,10 +19,14 @@ public sealed class SearchViewModel
 
     public int SelectedIndex { get; set; } = -1;
 
-    public SearchViewModel(Func<IReadOnlyList<ClipEntry>> source, Func<ClipEntry, bool> availabilityChecker)
+    public SearchViewModel(
+        Func<IReadOnlyList<ClipEntry>> source,
+        Func<ClipEntry, bool> availabilityChecker,
+        Func<ClipEntry, string?> thumbnailResolver)
     {
         _source = source;
         _availabilityChecker = availabilityChecker;
+        _thumbnailResolver = thumbnailResolver;
     }
 
     public void Reload()
@@ -39,7 +44,7 @@ public sealed class SearchViewModel
         {
             if (SearchQuery.Matches(entry, Query))
             {
-                Results.Add(new ClipCardViewModel(entry, entry.ThumbnailRelativePath, _availabilityChecker(entry)));
+                Results.Add(new ClipCardViewModel(entry, _thumbnailResolver(entry), _availabilityChecker(entry)));
                 if (Results.Count >= 100)
                 {
                     break;
