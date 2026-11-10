@@ -104,8 +104,10 @@ public static class DibValidator
             paletteEntries = (int)Math.Min(colorsUsed, 1u << bitCount);
         }
 
-        var stride = ((absWidth * bitCount + 31) / 32) * 4;
-        var bitsBytes = (long)stride * absHeight;
+        // Long arithmetic throughout: absWidth can be tens of millions and
+        // absWidth * bitCount would overflow int32 (docs/03 §4 forbids overflow).
+        var stride = ((absWidth * (long)bitCount + 31) / 32) * 4;
+        var bitsBytes = stride * absHeight;
         var minSize = (long)headerSize + (long)paletteEntries * 4 + bitsBytes;
 
         // biSizeImage may legitimately be 0 for BI_RGB; the minimum computation
@@ -117,7 +119,7 @@ public static class DibValidator
             return false;
         }
 
-        if (imageSize != 0 && imageSize + headerSize + (long)paletteEntries * 4 > payload.Length + 4)
+        if (imageSize != 0 && (long)imageSize + headerSize + (long)paletteEntries * 4 > payload.Length + 4)
         {
             error = "dib image size field inconsistent";
             return false;

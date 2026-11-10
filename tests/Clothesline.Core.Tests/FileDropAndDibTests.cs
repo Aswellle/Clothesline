@@ -102,9 +102,9 @@ public class DibValidatorTests
         BitConverter.GetBytes((short)1).CopyTo(dib, 12);        // planes
         BitConverter.GetBytes(bitCount).CopyTo(dib, 14);        // bit count
         BitConverter.GetBytes(compression).CopyTo(dib, 16);
-        var stride = ((Math.Abs(width) * bitCount + 31) / 32) * 4;
+        var stride = ((Math.Abs(width) * (long)bitCount + 31) / 32) * 4;
         BitConverter.GetBytes(stride * Math.Abs(height)).CopyTo(dib, 20);
-        var full = new byte[headerSize + stride * Math.Abs(height)];
+        var full = new byte[checked(headerSize + (int)Math.Min(stride * Math.Abs(height), int.MaxValue - headerSize))];
         dib.CopyTo(full, 0);
         return full;
     }
@@ -172,5 +172,25 @@ public class DibValidatorTests
     public void Zero_dimensions_are_rejected()
     {
         Assert.False(DibValidator.TryValidate(BuildDib(0, 10, 24), allowV5Header: false, out _, out _, out _));
+    }
+
+    [Fact]
+    public void Stride_math_does_not_overflow_on_extreme_width()
+    {
+        // 80,000,000 px wide x 1 px tall at 32 bpp: int32 stride math would
+        // overflow to a negative size; the validator must still reject the
+        // (necessarily truncated) payload via the geometry check.
+        var dib = new byte[40];
+        BitConverter.GetBytes(40).CopyTo(dib, 0);
+        BitConverter.GetBytes(80_000_000).CopyTo(dib, 4);
+        BitConverter.GetBytes(1).CopyTo(dib, 8);
+        BitConverter.GetBytes((short)1).CopyTo(dib, 12);
+        BitConverter.GetBytes((short)32).CopyTo(dib, 14);
+        BitConverter.GetBytes(0).CopyTo(dib, 16); // BI_RGB, biSizeImage = 0
+
+        var ok = DibValidator.TryValidate(dib, allowV5Header: false, out _, out _, out var error);
+
+        Assert.False(ok);
+        Assert.Contains("geometry", error);
     }
 }
