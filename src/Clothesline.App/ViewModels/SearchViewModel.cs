@@ -16,6 +16,12 @@ public sealed class SearchViewModel
 
     public string Query { get; set; } = string.Empty;
 
+    /// <summary>Kind filter; null shows all kinds (docs/00 §5.2 P1).</summary>
+    public ClipKind? KindFilter { get; set; }
+
+    /// <summary>Time filter: only entries copied at or after this unix-ms timestamp.</summary>
+    public long? SinceUtcMs { get; set; }
+
     public ObservableCollection<ClipCardViewModel> Results { get; } = new();
 
     public int SelectedIndex { get; set; } = -1;
@@ -39,18 +45,15 @@ public sealed class SearchViewModel
 
     public void Apply()
     {
-        var ordered = SearchQuery.OrderDefault(_entries);
+        var filtered = SearchQuery.Filter(_entries, Query, KindFilter, SinceUtcMs);
 
         Results.Clear();
-        foreach (var entry in ordered)
+        foreach (var entry in filtered)
         {
-            if (SearchQuery.Matches(entry, Query))
+            Results.Add(new ClipCardViewModel(entry, _thumbnailResolver(entry), _availabilityChecker(entry)));
+            if (Results.Count >= 100)
             {
-                Results.Add(new ClipCardViewModel(entry, _thumbnailResolver(entry), _availabilityChecker(entry)));
-                if (Results.Count >= 100)
-                {
-                    break;
-                }
+                break;
             }
         }
 

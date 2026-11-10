@@ -22,13 +22,35 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="10,7">
-            <TextBox x:Name="QueryBox" FontSize="14" BorderThickness="0"
-                     AutomationProperties.Name="搜索查询"
-                     TextChanged="QueryBox_TextChanged"
-                     PreviewKeyDown="QueryBox_PreviewKeyDown" />
-        </Border>
+        <StackPanel Grid.Row="0">
+            <Border Background="White" BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="10,7">
+                <TextBox x:Name="QueryBox" FontSize="14" BorderThickness="0"
+                         AutomationProperties.Name="搜索查询"
+                         TextChanged="QueryBox_TextChanged"
+                         PreviewKeyDown="QueryBox_PreviewKeyDown" />
+            </Border>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                <ComboBox x:Name="KindFilterBox" Width="96" FontSize="11.5"
+                          SelectionChanged="Filter_SelectionChanged"
+                          AutomationProperties.Name="内容类型筛选">
+                    <ComboBoxItem Content="全部类型" Tag="" IsSelected="True" />
+                    <ComboBoxItem Content="文本" Tag="Text" />
+                    <ComboBoxItem Content="链接" Tag="Link" />
+                    <ComboBoxItem Content="图片" Tag="Image" />
+                    <ComboBoxItem Content="文件" Tag="Files" />
+                </ComboBox>
+                <ComboBox x:Name="TimeFilterBox" Width="96" FontSize="11.5" Margin="8,0,0,0"
+                          SelectionChanged="Filter_SelectionChanged"
+                          AutomationProperties.Name="时间筛选">
+                    <ComboBoxItem Content="全部时间" Tag="0" IsSelected="True" />
+                    <ComboBoxItem Content="今天" Tag="1" />
+                    <ComboBoxItem Content="近 7 天" Tag="7" />
+                    <ComboBoxItem Content="近 30 天" Tag="30" />
+                </ComboBox>
+            </StackPanel>
+        </StackPanel>
 
         <ListBox Grid.Row="1" x:Name="ResultsList" Margin="0,10,0,0"
                  ItemsSource="{Binding Results}"

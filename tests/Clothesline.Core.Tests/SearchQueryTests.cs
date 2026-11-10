@@ -76,4 +76,66 @@ public class SearchQueryTests
         // Pinned group ordered by recency (d, b), then unpinned by recency (c, a).
         Assert.Equal(new[] { "d", "b", "c", "a" }, ordered.Select(e => e.PreviewText));
     }
+
+    private static ClipEntry TypedEntry(ClipKind kind, long last) => new()
+    {
+        Fingerprint = Guid.NewGuid().ToString("N"),
+        Kind = kind,
+        PreviewText = kind switch
+        {
+            ClipKind.Link => "https://example.com",
+            ClipKind.Text => "plain text",
+            ClipKind.Image => "pic",
+            _ => "files",
+        },
+        LastCopiedAtUtcMs = last,
+        CopiedAtUtcMs = last,
+    };
+
+    [Fact]
+    public void Kind_filter_keeps_only_matching_kind()
+    {
+        var entries = new[]
+        {
+            TypedEntry(ClipKind.Text, 10),
+            TypedEntry(ClipKind.Link, 20),
+            TypedEntry(ClipKind.Image, 30),
+        };
+
+        var result = SearchQuery.Filter(entries, string.Empty, ClipKind.Link).ToList();
+
+        Assert.Single(result);
+        Assert.Equal(ClipKind.Link, result[0].Kind);
+    }
+
+    [Fact]
+    public void Time_filter_keeps_only_recent_entries()
+    {
+        var entries = new[]
+        {
+            TypedEntry(ClipKind.Text, 100),
+            TypedEntry(ClipKind.Link, 900),
+            TypedEntry(ClipKind.Image, 500),
+        };
+
+        var result = SearchQuery.Filter(entries, string.Empty, null, 500).ToList();
+
+        Assert.Equal(new[] { 900L, 500L }, result.Select(e => e.LastCopiedAtUtcMs));
+    }
+
+    [Fact]
+    public void Combined_query_kind_and_time_filter()
+    {
+        var entries = new[]
+        {
+            TypedEntry(ClipKind.Link, 900),
+            TypedEntry(ClipKind.Text, 800),
+            TypedEntry(ClipKind.Link, 100),
+        };
+
+        var result = SearchQuery.Filter(entries, string.Empty, ClipKind.Link, 500).ToList();
+
+        Assert.Single(result);
+        Assert.Equal(900, result[0].LastCopiedAtUtcMs);
+    }
 }

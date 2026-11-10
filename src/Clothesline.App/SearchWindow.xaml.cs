@@ -40,6 +40,25 @@ public partial class SearchWindow : Window
         _viewModel.Apply();
     }
 
+    private void Filter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        var kindTag = (KindFilterBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string;
+        _viewModel.KindFilter = Enum.TryParse<ClipKind>(kindTag, out var kind) ? kind : null;
+
+        var daysTag = (TimeFilterBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string;
+        if (int.TryParse(daysTag, out var days) && days > 0)
+        {
+            _viewModel.SinceUtcMs = DateTimeOffset.UtcNow
+                .AddDays(-days).ToUnixTimeMilliseconds();
+        }
+        else
+        {
+            _viewModel.SinceUtcMs = null;
+        }
+
+        _viewModel.Apply();
+    }
+
     private void QueryBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         switch (e.Key)

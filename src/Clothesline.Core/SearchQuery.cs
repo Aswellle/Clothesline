@@ -53,6 +53,35 @@ public static class SearchQuery
             .OrderByDescending(e => e.Pinned)
             .ThenByDescending(e => e.LastCopiedAtUtcMs);
 
+    /// <summary>
+    /// Combined query + kind + time-range filter over default ordering
+    /// (docs/00 §5.2 P1: 内容类型/时间筛选). Null kind or since = no filter.
+    /// </summary>
+    public static IEnumerable<ClipEntry> Filter(
+        IEnumerable<ClipEntry> entries,
+        string query,
+        ClipKind? kind = null,
+        long? sinceUtcMs = null)
+    {
+        foreach (var entry in OrderDefault(entries))
+        {
+            if (kind.HasValue && entry.Kind != kind.Value)
+            {
+                continue;
+            }
+
+            if (sinceUtcMs.HasValue && entry.LastCopiedAtUtcMs < sinceUtcMs.Value)
+            {
+                continue;
+            }
+
+            if (Matches(entry, query))
+            {
+                yield return entry;
+            }
+        }
+    }
+
     public static string FormatTimestamp(long utcMs) =>
         DateTimeOffset.FromUnixTimeMilliseconds(utcMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
 }
