@@ -56,9 +56,24 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
     public void Start(IClipboardListener listener)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        AttachListener(listener);
+        _worker.Start();
+    }
+
+    /// <summary>
+    /// Swaps the notification source (e.g. after listener recovery). The worker
+    /// keeps running; no generations are lost beyond the swap instant.
+    /// </summary>
+    public void AttachListener(IClipboardListener listener)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_listener is not null)
+        {
+            _listener.ClipboardChanged -= OnClipboardChanged;
+        }
+
         _listener = listener;
         listener.ClipboardChanged += OnClipboardChanged;
-        _worker.Start();
     }
 
     private void OnClipboardChanged(object? sender, ClipboardChangedEventArgs args)

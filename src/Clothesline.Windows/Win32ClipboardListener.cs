@@ -45,10 +45,19 @@ public sealed class Win32ClipboardListener : IClipboardListener
 
     public event EventHandler<ClipboardChangedEventArgs>? ClipboardChanged;
 
+    /// <summary>
+    /// Raised when the listener loop ends without a requested Stop — e.g. the
+    /// message pump failed or the window was destroyed externally. The argument
+    /// is a diagnostic reason (never content). Not raised during normal stop.
+    /// </summary>
+    public event EventHandler<string>? ListenerExited;
+
     /// <summary>Listener window handle; zero when not running.</summary>
     public IntPtr WindowHandle => _hwnd;
 
     public bool IsRunning => _hwnd != IntPtr.Zero;
+
+    private volatile bool _stopping;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -85,6 +94,8 @@ public sealed class Win32ClipboardListener : IClipboardListener
         {
             return;
         }
+
+        _stopping = true;
 
         var hwnd = _hwnd;
         var threadId = _threadId;
@@ -126,6 +137,8 @@ public sealed class Win32ClipboardListener : IClipboardListener
             _hwnd = IntPtr.Zero;
             _listenerRegistered = false;
         }
+
+        _stopping = false;
     }
 
     public ValueTask DisposeAsync()
@@ -146,6 +159,7 @@ public sealed class Win32ClipboardListener : IClipboardListener
 
     private void ThreadProc()
     {
+        string? exitReason = null;
         try
         {
             // The thread id is needed for PostThreadMessageW stop signals;
@@ -195,27 +209,53 @@ public sealed class Win32ClipboardListener : IClipboardListener
 
             _startTcs.TrySetResult();
 
-            PumpMessages(hwnd);
+            exitReason = PumpMessages(hwnd);
         }
         catch (Exception ex)
         {
             _startTcs.TrySetException(ex);
+            exitReason = $"startup-failed:{ex.GetType().Name}";
         }
         finally
         {
             CleanupOnListenerThread();
             _threadExited.Set();
+
+            if (!_stopping && !_disposed && exitReason is not null)
+            {
+                try
+                {
+                    ListenerExited?.Invoke(this, exitReason);
+                }
+                catch (Exception)
+                {
+                    // Diagnostics must never break the thread teardown.
+                }
+            }
         }
     }
 
-    private void PumpMessages(IntPtr hwnd)
+    /// <summary>Pumps until the stop signal, WM_QUIT or an error; returns a diagnostic reason.</summary>
+    private string? PumpMessages(IntPtr hwnd)
     {
-        while (NativeMethods.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
+        while (true)
         {
+            var result = NativeMethods.GetMessageW(out var msg, IntPtr.Zero, 0, 0);
+            if (result == 0)
+            {
+                // WM_QUIT: expected after our own DestroyWindow (stop or fallback WM_CLOSE).
+                return "message-loop-quit";
+            }
+
+            if (result < 0)
+            {
+                return "getmessage-error";
+            }
+
             // Thread-posted stop signal: hwnd is null for PostThreadMessageW.
             if (msg.hwnd == IntPtr.Zero && msg.message == NativeMethods.WM_APP_STOP)
             {
-                return;
+                return null;
             }
 
             NativeMethods.TranslateMessage(ref msg);

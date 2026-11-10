@@ -119,6 +119,7 @@ public partial class App : Application
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
         _coordinator.Diagnostic = code => _log?.Info("capture", code);
         _listener = new Win32ClipboardListener();
+        _listener.ListenerExited += OnListenerExited;
         _listener.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         _coordinator.Start(_listener);
 
@@ -183,6 +184,52 @@ public partial class App : Application
     private void OnHotkeyActivated(object? sender, EventArgs e)
     {
         Dispatcher.Invoke(() => EnsureShelfWindow().ToggleShelf());
+    }
+
+    private int _listenerRestarts;
+
+    private void OnListenerExited(object? sender, string reason)
+    {
+        _log?.Warn("listener", $"exited: {reason}");
+        Dispatcher.Invoke(() =>
+        {
+            if (_listenerRestarts >= 3)
+            {
+                ShowStatus("剪贴板监听已停止，请重启应用");
+                return;
+            }
+
+            _listenerRestarts++;
+            ShowStatus("剪贴板监听中断，正在恢复…");
+            _ = RestartListenerAsync();
+        });
+    }
+
+    private async Task RestartListenerAsync()
+    {
+        try
+        {
+            var old = _listener;
+            if (old is not null)
+            {
+                await old.StopAsync();
+                await old.DisposeAsync();
+            }
+
+            var listener = new Win32ClipboardListener();
+            listener.ListenerExited += OnListenerExited;
+            await listener.StartAsync(CancellationToken.None);
+            _listener = listener;
+            _coordinator?.AttachListener(listener);
+
+            _log?.Info("listener", "restarted");
+            ShowStatus("剪贴板监听已恢复");
+        }
+        catch (Exception)
+        {
+            _log?.Error("listener", "restart-failed");
+            ShowStatus("剪贴板监听恢复失败");
+        }
     }
 
     private ClotheslineWindow EnsureShelfWindow()
