@@ -15,6 +15,14 @@ public sealed class NativeClipboardWriter : IClipboardWriter
 {
     private static readonly int[] OpenRetryBackoffMs = { 10, 20, 40, 80, 160 };
 
+    /// <summary>Provides the hidden window used as clipboard owner (docs/03 §5); re-evaluated per write so listener recovery is picked up.</summary>
+    private readonly Func<IntPtr> _ownerWindowProvider;
+
+    public NativeClipboardWriter(Func<IntPtr>? ownerWindowProvider = null)
+    {
+        _ownerWindowProvider = ownerWindowProvider ?? (() => IntPtr.Zero);
+    }
+
     public async Task<ClipboardWriteResult> WriteAsync(StoredClipboardSnapshot snapshot, CancellationToken cancellationToken)
     {
         if (snapshot.Formats.Count == 0)
@@ -27,7 +35,7 @@ public sealed class NativeClipboardWriter : IClipboardWriter
         return result;
     }
 
-    private static ClipboardWriteResult WriteCore(IReadOnlyList<ClipboardPayload> formats)
+    private ClipboardWriteResult WriteCore(IReadOnlyList<ClipboardPayload> formats)
     {
         if (!OpenClipboardWithRetry(out var openError))
         {
@@ -63,7 +71,15 @@ public sealed class NativeClipboardWriter : IClipboardWriter
             allocations.Add((markerId, markerHandle));
 
             // Phase 2: empty once, then hand every handle to the system.
-            NativeMethods.EmptyClipboard();
+            if (!NativeMethods.EmptyClipboard())
+            {
+                // The clipboard was not emptied; do not mix our handles into the
+                // previous content. Free everything and report failure.
+                FreeAll(allocations);
+                allocations.Clear();
+                return new ClipboardWriteResult(false, "empty-clipboard-failed", NativeMethods.GetClipboardSequenceNumber());
+            }
+
             var anySuccess = false;
             foreach (var (formatId, handle) in allocations)
             {
@@ -93,12 +109,12 @@ public sealed class NativeClipboardWriter : IClipboardWriter
         }
     }
 
-    private static bool OpenClipboardWithRetry(out int lastError)
+    private bool OpenClipboardWithRetry(out int lastError)
     {
         lastError = 0;
         for (var attempt = 0; attempt <= OpenRetryBackoffMs.Length; attempt++)
         {
-            if (NativeMethods.OpenClipboard(IntPtr.Zero))
+            if (NativeMethods.OpenClipboard(_ownerWindowProvider()))
             {
                 return true;
             }

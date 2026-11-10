@@ -114,14 +114,16 @@ public partial class App : Application
         _pipeline = new CapturePipeline(_repository, _payloads, paths.Thumbnails, () => _settings);
         _pipeline.ClipStored += OnClipStored;
 
-        _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter());
+        _listener = new Win32ClipboardListener();
+        _listener.ListenerExited += OnListenerExited;
+        _listener.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+        // Writes are owned by the hidden listener window (docs/03 §5).
+        _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter(() => _listener?.WindowHandle ?? IntPtr.Zero));
 
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
         _coordinator.Diagnostic = code => _log?.Info("capture", code);
         _coordinator.GenerationProcessed += OnGenerationProcessed;
-        _listener = new Win32ClipboardListener();
-        _listener.ListenerExited += OnListenerExited;
-        _listener.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         _coordinator.Start(_listener);
 
         _hotkey = new GlobalHotkeyService();
