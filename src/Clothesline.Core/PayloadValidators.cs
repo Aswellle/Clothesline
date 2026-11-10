@@ -69,7 +69,7 @@ public static class PayloadValidators
         return true;
     }
 
-    /// <summary>Validates a PNG payload: signature + IHDR sanity + size limit.</summary>
+    /// <summary>Validates a PNG payload: signature + IHDR sanity + size and pixel limits.</summary>
     public static bool TryValidatePng(ReadOnlySpan<byte> payload, out string? error)
     {
         error = null;
@@ -98,6 +98,21 @@ public static class PayloadValidators
         if (ihdrLen != 13)
         {
             error = "png IHDR length invalid";
+            return false;
+        }
+
+        // IHDR dimensions (big-endian): width at 16, height at 20.
+        var width = (payload[16] << 24) | (payload[17] << 16) | (payload[18] << 8) | payload[19];
+        var height = (payload[20] << 24) | (payload[21] << 16) | (payload[22] << 8) | payload[23];
+        if (width <= 0 || height <= 0)
+        {
+            error = "png empty dimensions";
+            return false;
+        }
+
+        if ((long)width * height > DibValidator.MaxPixels)
+        {
+            error = "png exceeds pixel limit";
             return false;
         }
 

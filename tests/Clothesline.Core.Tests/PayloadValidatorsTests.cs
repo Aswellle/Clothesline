@@ -108,6 +108,51 @@ public class PayloadValidatorsTests
         Assert.True(ok, error);
     }
 
+    private static byte[] PngWithDimensions(int width, int height)
+    {
+        var png = new byte[40];
+        var signature = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        signature.CopyTo(png, 0);
+        png[11] = 0x0D; // IHDR length = 13
+        png[16] = (byte)(width >> 24);
+        png[17] = (byte)(width >> 16);
+        png[18] = (byte)(width >> 8);
+        png[19] = (byte)width;
+        png[20] = (byte)(height >> 24);
+        png[21] = (byte)(height >> 16);
+        png[22] = (byte)(height >> 8);
+        png[23] = (byte)height;
+        return png;
+    }
+
+    [Fact]
+    public void Png_declaring_over_pixel_limit_is_rejected()
+    {
+        // 40000 x 40000 = 1600 MP > 80 MP — a "PNG bomb" header on a small file.
+        var png = PngWithDimensions(40000, 40000);
+
+        var ok = PayloadValidators.TryValidatePng(png, out var error);
+
+        Assert.False(ok);
+        Assert.Contains("pixel", error);
+    }
+
+    [Fact]
+    public void Png_with_valid_dimensions_passes_header_check()
+    {
+        var png = PngWithDimensions(1920, 1080);
+
+        var ok = PayloadValidators.TryValidatePng(png, out var error);
+
+        Assert.True(ok, error);
+    }
+
+    [Fact]
+    public void Png_with_zero_dimensions_is_rejected()
+    {
+        Assert.False(PayloadValidators.TryValidatePng(PngWithDimensions(0, 10), out _));
+    }
+
     [Fact]
     public void Broken_png_signature_is_rejected()
     {
