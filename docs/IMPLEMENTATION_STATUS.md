@@ -4,15 +4,26 @@
 
 ## 当前状态
 
-- Current milestone: MVP 0.1.0 代码完成；Release build + portable 包已产出；真实桌面验收项待用户实机执行
+- Current milestone: MVP 0.1.0 + 代码评审修复完成（19 项修复，见 CHANGELOG）；Release build + portable 包已重新产出；真实桌面验收项待用户实机执行
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 81 / Storage 20 / Windows 14 / Acceptance 1，共 **116 通过 / 0 失败**
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 103 / Storage 20 / Windows 15 / Acceptance 1，共 **139 通过 / 0 失败**
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（64.7 MB）
-  - SHA-256：`5FC3DAFBDC98EB7B761F653CC4120E580EAC8A3EC0CA09EC52B4F127D0E32E57`
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
+  - SHA-256：`17A64A7C60E199686D6A4CB179013349985DF2FAF724C603550DA4D8CAB8BE78`
+
+## 代码评审修复记录（2026-11-11）
+
+双通道代码评审（质量/安全 + 架构）发现并修复：
+- 图片安全：PNG IHDR 像素上限（防 PNG bomb）；缩略图解码级 420px 限宽（不再全尺寸解码）
+- UI 响应：可用性检查不再全量哈希；pin/delete/clear/搜索/复制准备全部移出 UI 线程
+- 采集正确性：每代总 payload 32 MiB 预算；DIB stride long 运算防溢出
+- 存储：缩略图垃圾回收（启动扫描 + 删除/淘汰联动）；staging fsync；retention 同事务计算+删除；格式行只按返回 clip 加载
+- Windows 契约：剪贴板锁释放后才解析进程名；EmptyClipboard 结果检查 + 以监听窗口为 owner；Stop 信号等待线程 id 发布
+- 生命周期：采集 worker 改为阻塞循环（Dispose 真正等待在途项）；监听器退出诊断 + 有界自动恢复；采集失败用户可见提示
+- 结构：CapturePipeline 移入 Core（IClipRepository/IPayloadStore/IThumbnailProvider 接口）+ 14 个管线单元测试；排除名单进程名规范化；命名空间归位
 
 - [x] Roadmap G 补齐：hover 抬升（IsMouseOver trigger）、卡片落绳淡入动画（尊重减少动态效果）、暂停横幅
 - [x] Roadmap H 补齐：数据层启动失败兜底（损坏库/无权限 → 明确报错而非崩溃）
@@ -79,10 +90,10 @@
 
 | Date | Command | Result | Environment |
 |---|---|---|---|
-| 2026-11-09 | `dotnet build -c Debug` / `-c Release` | exit 0 | Win11 23H2 (22631), .NET SDK 10.0.403（D:\AI\Prod\PasteLine\tools\dotnet-sdk） |
-| 2026-11-09 | `dotnet test -c Debug` / `-c Release` | exit 0，116 通过 | 同上 |
-| 2026-11-09 | `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` | exit 0 | 同上 |
-| 2026-11-09 | 发布包 `--smoke-start` | exit 0（services ~142ms） | 同上 |
+| 2026-11-11 | `dotnet build -c Debug` / `-c Release` | exit 0 | Win11 23H2 (22631), .NET SDK 10.0.403（D:\AI\Prod\PasteLine\tools\dotnet-sdk） |
+| 2026-11-11 | `dotnet test -c Debug` / `-c Release` | exit 0，139 通过 | 同上 |
+| 2026-11-11 | `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` | exit 0 | 同上 |
+| 2026-11-11 | 发布包 `--smoke-start` | exit 0 | 同上 |
 | 2026-11-09 | 热键注册/冲突/换键（服务层） | 通过 | 同上（未发送按键） |
 
 ## Blockers / Risks

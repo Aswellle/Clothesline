@@ -28,6 +28,25 @@ Format based on Keep a Changelog; versioning follows SemVer.
   paused-capture banner, and a graceful startup failure path for an
   unavailable data layer.
 
+### Fixed (2026-11-11 review round)
+
+- PNG capture now rejects payloads declaring more than 80 megapixels before
+  any decode; thumbnails decode directly at the capped size.
+- Availability display checks no longer hash full payloads; repository reads,
+  history mutations and copy preparation run off the UI thread.
+- Enforced the per-generation 32 MiB total payload budget during reads.
+- Fixed integer overflow in DIB stride math for extreme widths.
+- Thumbnails are garbage-collected on startup, delete, clear and retention.
+- The clipboard lock is released before the owner process is resolved;
+  EmptyClipboard failures abort the write; writes use the listener window as owner.
+- Stop signals wait for worker thread id publication (no shutdown hangs).
+- The capture worker runs a blocking loop so disposal quiesces in-flight work;
+  listener shutdown is now diagnosed with bounded automatic recovery.
+- User-relevant capture failures (clipboard busy, oversize) surface as visible feedback.
+- The exclusion list normalizes process names ("notepad.exe" ≡ "notepad").
+- The capture pipeline moved behind Core storage interfaces with unit tests;
+  staged payloads are fsynced before promotion; schema-format loading is scoped.
+
 ### Security
 
 - Content of rejected/private clipboard generations is never read, stored or
