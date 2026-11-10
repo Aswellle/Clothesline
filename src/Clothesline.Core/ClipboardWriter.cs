@@ -1,6 +1,5 @@
-using Clothesline.Core;
 
-namespace Clothesline.Windows;
+namespace Clothesline.Core;
 
 public sealed record StoredClipboardSnapshot(IReadOnlyList<ClipboardPayload> Formats);
 
