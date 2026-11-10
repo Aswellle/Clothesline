@@ -367,16 +367,24 @@ public sealed class ClipRepository
         return entries;
     }
 
-    /// <summary>Hydrates the format list for the given entries.</summary>
+    /// <summary>Hydrates the format list for the given entries only.</summary>
     private static void LoadFormats(SqliteConnection connection, IReadOnlyList<ClipEntry> entries)
     {
         var byId = entries.ToDictionary(e => e.Id, e => new List<ClipFormatRecord>());
 
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
+        var clauses = new List<string>(byId.Count);
+        for (var i = 0; i < byId.Count; i++)
+        {
+            var name = $"$id{i}";
+            clauses.Add(name);
+            cmd.Parameters.AddWithValue(name, byId.Keys.ElementAt(i).ToString());
+        }
+
+        cmd.CommandText = $"""
             SELECT clip_id, format_id, format_name, relative_path, byte_length, sha256
             FROM clip_formats
-            WHERE clip_id IN (SELECT id FROM clips);
+            WHERE clip_id IN ({string.Join(", ", clauses)});
             """;
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
