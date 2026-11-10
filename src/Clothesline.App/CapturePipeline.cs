@@ -52,8 +52,7 @@ public sealed class CapturePipeline : IClipHistorySink
         var settings = _settingsProvider();
 
         // User exclusion list and per-type switches gate before anything persists.
-        if (settings.ExcludedProcesses.Any(name =>
-                name.Equals(generation.SourceName, StringComparison.OrdinalIgnoreCase)))
+        if (settings.IsProcessExcluded(generation.SourceName, generation.SourceExecutable))
         {
             return null;
         }
