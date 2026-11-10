@@ -212,25 +212,45 @@ public sealed class ClipRepository
         return result is string path ? path : null;
     }
 
-    /// <summary>Applies retention; returns evicted entries with payload paths and thumbnails for cleanup.</summary>
+    /// <summary>
+    /// Applies retention; evictions are computed and deleted inside one write
+    /// transaction so a concurrent pin commit between snapshot and delete is
+    /// still honored (the delete re-checks pinned). Returns evicted entries
+    /// with payload paths and thumbnails for cleanup.
+    /// </summary>
     public IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths, string? ThumbnailPath)> ApplyRetention(RetentionOptions options)
     {
-        var all = GetAll();
-        var evictIds = RetentionPolicy.ComputeEvictions(all, options);
-        var evicted = new List<(Guid, IReadOnlyList<string>, string?)>(evictIds.Count);
+        var evicted = new List<(Guid, IReadOnlyList<string>, string?)>();
 
         using var connection = _database.OpenConnection();
         using var transaction = connection.BeginTransaction();
+        var all = ReadAllWithinTransaction(connection, transaction);
+        var evictIds = RetentionPolicy.ComputeEvictions(all, options);
+
         foreach (var id in evictIds)
         {
             var paths = QueryFormatPaths(connection, transaction, id);
             var thumbnail = QueryThumbnailPath(connection, transaction, id);
-            Execute(connection, transaction, "DELETE FROM clips WHERE id = $id;", ("$id", id.ToString()));
+            Execute(connection, transaction, "DELETE FROM clips WHERE id = $id AND pinned = 0;", ("$id", id.ToString()));
             evicted.Add((id, paths, thumbnail));
         }
 
         transaction.Commit();
         return evicted;
+    }
+
+    private static IReadOnlyList<ClipEntry> ReadAllWithinTransaction(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            SELECT id, fingerprint, kind, preview_text, display_title, source_name,
+                   source_executable, copied_at_utc, last_copied_at_utc, pinned,
+                   payload_bytes, thumbnail_relative_path, file_list_json
+            FROM clips
+            ORDER BY pinned DESC, last_copied_at_utc DESC;
+            """;
+        return ReadEntries(cmd);
     }
 
     public IReadOnlySet<Guid> GetAllIds()
