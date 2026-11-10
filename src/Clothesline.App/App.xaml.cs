@@ -99,10 +99,17 @@ public partial class App : Application
         _database.Initialize();
         _repository = new ClipRepository(_database);
         _payloads = new PayloadStore(paths);
-        _payloads.CleanupOrphans(_repository.GetAllIds());
 
         _settingsStore = new SettingsStore(_database);
         _settings = _settingsStore.LoadApp();
+
+        var allClips = _repository.GetAll();
+        _payloads.CleanupOrphans(
+            allClips.Select(c => c.Id).ToHashSet(),
+            allClips
+                .Where(c => c.ThumbnailRelativePath is not null)
+                .Select(c => Path.GetFileName(c.ThumbnailRelativePath!))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase));
 
         _pipeline = new CapturePipeline(_repository, _payloads, paths.Thumbnails, () => _settings);
         _pipeline.ClipStored += OnClipStored;
@@ -259,8 +266,12 @@ public partial class App : Application
             return;
         }
 
-        var paths = await Task.Run(() => _repository.Delete(card.Id));
-        await Task.Run(() => _payloads.DeletePayloads(card.Id));
+        var (paths, thumbnailPath) = await Task.Run(() => _repository.Delete(card.Id));
+        await Task.Run(() =>
+        {
+            _payloads.DeletePayloads(card.Id);
+            _payloads.DeleteThumbnail(thumbnailPath);
+        });
         _shelfWindow?.ViewModel.Remove(card.Id);
         foreach (var path in paths)
         {
@@ -283,12 +294,17 @@ public partial class App : Application
             return;
         }
 
-        var (_, paths) = await Task.Run(() => _repository.ClearUnpinned());
+        var (_, paths, thumbnails) = await Task.Run(() => _repository.ClearUnpinned());
         await Task.Run(() =>
         {
             foreach (var path in paths)
             {
                 TryDeletePayloadFile(path);
+            }
+
+            foreach (var thumbnail in thumbnails)
+            {
+                _payloads.DeleteThumbnail(thumbnail);
             }
         });
 

@@ -267,9 +267,10 @@ public sealed class CapturePipeline : IClipHistorySink
             throw;
         }
 
-        foreach (var (id, paths) in _repository.ApplyRetention(_settingsProvider().ToRetentionOptions()))
+        foreach (var (id, paths, thumbnailPath) in _repository.ApplyRetention(_settingsProvider().ToRetentionOptions()))
         {
             _payloads.DeletePayloads(id);
+            _payloads.DeleteThumbnail(thumbnailPath);
             _ = paths;
         }
 

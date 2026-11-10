@@ -147,24 +147,26 @@ public sealed class ClipRepository
             ("$id", id.ToString()));
     }
 
-    /// <summary>Deletes one clip and returns its format relative paths for payload cleanup.</summary>
-    public IReadOnlyList<string> Delete(Guid id)
+    /// <summary>Deletes one clip and returns its format paths and thumbnail for cleanup.</summary>
+    public (IReadOnlyList<string> Paths, string? ThumbnailPath) Delete(Guid id)
     {
         using var connection = _database.OpenConnection();
         using var transaction = connection.BeginTransaction();
         var paths = QueryFormatPaths(connection, transaction, id);
+        var thumbnail = QueryThumbnailPath(connection, transaction, id);
         Execute(connection, transaction, "DELETE FROM clips WHERE id = $id;", ("$id", id.ToString()));
         transaction.Commit();
-        return paths;
+        return (paths, thumbnail);
     }
 
-    /// <summary>Clears all unpinned entries; returns (count, payload relative paths).</summary>
-    public (int Count, IReadOnlyList<string> PayloadPaths) ClearUnpinned()
+    /// <summary>Clears all unpinned entries; returns count, payload paths and thumbnails.</summary>
+    public (int Count, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned()
     {
         using var connection = _database.OpenConnection();
         using var transaction = connection.BeginTransaction();
 
         var paths = new List<string>();
+        var thumbnails = new List<string>();
         using (var select = connection.CreateCommand())
         {
             select.Transaction = transaction;
@@ -180,25 +182,51 @@ public sealed class ClipRepository
             }
         }
 
+        using (var select = connection.CreateCommand())
+        {
+            select.Transaction = transaction;
+            select.CommandText = "SELECT DISTINCT thumbnail_relative_path FROM clips WHERE pinned = 0 AND thumbnail_relative_path IS NOT NULL;";
+            using var reader = select.ExecuteReader();
+            while (reader.Read())
+            {
+                thumbnails.Add(reader.GetString(0));
+            }
+        }
+
         Execute(connection, transaction, "DELETE FROM clips WHERE pinned = 0;");
         transaction.Commit();
-        return (paths.Count, paths);
+        return (paths.Count, paths, thumbnails);
     }
 
-    /// <summary>Applies retention; returns evicted (id, format paths) for background payload cleanup.</summary>
-    public IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths)> ApplyRetention(RetentionOptions options)
+    private static string? QueryThumbnailPath(SqliteConnection connection, SqliteTransaction? transaction, Guid clipId)
+    {
+        using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+        {
+            cmd.Transaction = transaction;
+        }
+
+        cmd.CommandText = "SELECT thumbnail_relative_path FROM clips WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$id", clipId.ToString());
+        var result = cmd.ExecuteScalar();
+        return result is string path ? path : null;
+    }
+
+    /// <summary>Applies retention; returns evicted entries with payload paths and thumbnails for cleanup.</summary>
+    public IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths, string? ThumbnailPath)> ApplyRetention(RetentionOptions options)
     {
         var all = GetAll();
         var evictIds = RetentionPolicy.ComputeEvictions(all, options);
-        var evicted = new List<(Guid, IReadOnlyList<string>)>(evictIds.Count);
+        var evicted = new List<(Guid, IReadOnlyList<string>, string?)>(evictIds.Count);
 
         using var connection = _database.OpenConnection();
         using var transaction = connection.BeginTransaction();
         foreach (var id in evictIds)
         {
             var paths = QueryFormatPaths(connection, transaction, id);
+            var thumbnail = QueryThumbnailPath(connection, transaction, id);
             Execute(connection, transaction, "DELETE FROM clips WHERE id = $id;", ("$id", id.ToString()));
-            evicted.Add((id, paths));
+            evicted.Add((id, paths, thumbnail));
         }
 
         transaction.Commit();

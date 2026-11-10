@@ -194,7 +194,7 @@ public class ClipRepositoryTests
         var entry = TextEntry("delete me");
         repo.InsertWithFormats(entry);
 
-        var paths = repo.Delete(entry.Id);
+        var (paths, _) = repo.Delete(entry.Id);
 
         Assert.Null(repo.GetById(entry.Id));
         Assert.Single(paths);
@@ -216,7 +216,7 @@ public class ClipRepositoryTests
         repo.InsertWithFormats(a);
         repo.InsertWithFormats(b);
 
-        var (count, _) = repo.ClearUnpinned();
+        var (count, _, _) = repo.ClearUnpinned();
 
         Assert.Equal(2, count);
         Assert.Single(repo.GetRecent(10));

@@ -173,11 +173,15 @@ public sealed class PayloadStore
     }
 
     /// <summary>
-    /// Startup hygiene: removes staging dirs older than the retention window and
-    /// payload directories that no database row references. Never touches anything
-    /// outside this application's own directories.
+    /// Startup hygiene: removes staging dirs older than the retention window,
+    /// payload directories that no database row references and thumbnails that
+    /// no clip references. Never touches anything outside this application's
+    /// own directories.
     /// </summary>
-    public void CleanupOrphans(IReadOnlySet<Guid> knownClipIds, Action<string>? onRemoved = null)
+    public void CleanupOrphans(
+        IReadOnlySet<Guid> knownClipIds,
+        IReadOnlySet<string>? referencedThumbnails = null,
+        Action<string>? onRemoved = null)
     {
         if (Directory.Exists(PayloadsDirectory))
         {
@@ -203,6 +207,48 @@ public sealed class PayloadStore
                     onRemoved?.Invoke(dir);
                 }
             }
+        }
+
+        var thumbnailsDir = Path.Combine(Path.GetDirectoryName(PayloadsDirectory)!, "thumbnails");
+        if (Directory.Exists(thumbnailsDir))
+        {
+            foreach (var file in Directory.EnumerateFiles(thumbnailsDir))
+            {
+                var name = Path.GetFileName(file);
+                if (referencedThumbnails is null || !referencedThumbnails.Contains(name))
+                {
+                    File.Delete(file);
+                    onRemoved?.Invoke(file);
+                }
+            }
+        }
+    }
+
+    /// <summary>Deletes a thumbnail by its stored relative path; ignores unsafe names.</summary>
+    public void DeleteThumbnail(string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
+        {
+            return;
+        }
+
+        var fileName = Path.GetFileName(relativePath);
+        if (fileName.Length == 0 || fileName != relativePath)
+        {
+            return;
+        }
+
+        try
+        {
+            var fullPath = Path.Combine(Path.GetDirectoryName(PayloadsDirectory)!, "thumbnails", fileName);
+            if (File.Exists(fullPath))
+            {
+                File.Delete(fullPath);
+            }
+        }
+        catch (IOException)
+        {
+            // Best-effort; the startup sweep removes leftovers.
         }
     }
 
