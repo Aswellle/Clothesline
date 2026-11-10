@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Clothesline.Core;
 
 namespace Clothesline.App;
 
@@ -15,10 +16,8 @@ public static class ThumbnailGenerator
 {
     public const int MaxEdgePixels = 420;
 
-    public sealed record Result(string RelativePath, int PixelWidth, int PixelHeight);
-
     /// <summary>Creates a thumbnail from a PNG payload with known dimensions.</summary>
-    public static Result? TryCreateFromPng(byte[] png, int width, int height, string thumbnailsDirectory, string contentHash)
+    public static ThumbnailResult? TryCreateFromPng(byte[] png, int width, int height, string thumbnailsDirectory, string contentHash)
     {
         try
         {
@@ -34,7 +33,7 @@ public static class ThumbnailGenerator
     /// Creates a thumbnail from a CF_DIB/CF_DIBV5 payload by wrapping it with a
     /// BITMAPFILEHEADER so the WPF BMP decoder can read it.
     /// </summary>
-    public static Result? TryCreateFromDib(byte[] dib, int width, int height, string thumbnailsDirectory, string contentHash)
+    public static ThumbnailResult? TryCreateFromDib(byte[] dib, int width, int height, string thumbnailsDirectory, string contentHash)
     {
         try
         {
@@ -75,7 +74,7 @@ public static class ThumbnailGenerator
         }
     }
 
-    private static Result Create(byte[] bytes, int width, int height, string thumbnailsDirectory, string contentHash)
+    private static ThumbnailResult Create(byte[] bytes, int width, int height, string thumbnailsDirectory, string contentHash)
     {
         if (width <= 0 || height <= 0)
         {
@@ -124,6 +123,6 @@ public static class ThumbnailGenerator
             File.WriteAllBytes(fullPath, pngBytes);
         }
 
-        return new Result($"thumbnails{Path.DirectorySeparatorChar}{fileName}", width, height);
+        return new ThumbnailResult($"thumbnails{Path.DirectorySeparatorChar}{fileName}", width, height);
     }
 }

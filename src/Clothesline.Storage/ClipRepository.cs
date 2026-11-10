@@ -8,7 +8,7 @@ namespace Clothesline.Storage;
 /// format rows cascade with their clip. Connections are opened per operation
 /// (pooled) — a single connection is never shared across threads.
 /// </summary>
-public sealed class ClipRepository
+public sealed class ClipRepository : IClipRepository
 {
     private readonly SqliteDatabase _database;
 

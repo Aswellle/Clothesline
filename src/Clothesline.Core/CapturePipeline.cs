@@ -1,21 +1,20 @@
 using System.IO;
 using System.Text.Json;
-using Clothesline.Core;
-using Clothesline.Storage;
 
-namespace Clothesline.App;
+namespace Clothesline.Core;
 
 /// <summary>
 /// Composes capture into storage: validate payloads (Core validators), classify
 /// with Files &gt; Image &gt; Link &gt; Text priority, fingerprint-dedup, stage payload
-/// files, atomically promote, insert into SQLite and apply retention.
-/// Serialized by a semaphore — SQLite writes stay single-writer.
+/// files, atomically promote, insert into the repository and apply retention.
+/// Serialized by a semaphore — storage writes stay single-writer. All storage
+/// access goes through Core interfaces so the pipeline is unit-testable.
 /// </summary>
 public sealed class CapturePipeline : IClipHistorySink
 {
-    private readonly ClipRepository _repository;
-    private readonly PayloadStore _payloads;
-    private readonly string _thumbnailsDirectory;
+    private readonly IClipRepository _repository;
+    private readonly IPayloadStore _payloads;
+    private readonly IThumbnailProvider _thumbnails;
     private readonly Func<AppSettings> _settingsProvider;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -23,14 +22,14 @@ public sealed class CapturePipeline : IClipHistorySink
     public event EventHandler<ClipEntry>? ClipStored;
 
     public CapturePipeline(
-        ClipRepository repository,
-        PayloadStore payloads,
-        string thumbnailsDirectory,
+        IClipRepository repository,
+        IPayloadStore payloads,
+        IThumbnailProvider thumbnails,
         Func<AppSettings> settingsProvider)
     {
         _repository = repository;
         _payloads = payloads;
-        _thumbnailsDirectory = thumbnailsDirectory;
+        _thumbnails = thumbnails;
         _settingsProvider = settingsProvider;
     }
 
@@ -64,12 +63,11 @@ public sealed class CapturePipeline : IClipHistorySink
         var dibV5 = generation.Payloads.FirstOrDefault(p => p.FormatId == ClipboardFormats.CfDibV5);
         var textPayload = generation.Payloads.FirstOrDefault(p => p.FormatId == ClipboardFormats.CfUnicodeText);
 
-        string[]? paths = null;
         if (hdrop is not null &&
             settings.CaptureFiles &&
-            FileDropParser.TryParse(hdrop.Data, out paths, out _))
+            FileDropParser.TryParse(hdrop.Data, out var paths, out _))
         {
-            return CaptureFiles(generation, hdrop.Data, paths!, cancellationToken);
+            return CaptureFiles(generation, paths, cancellationToken);
         }
 
         ClipboardPayload? imagePayload = null;
@@ -113,7 +111,7 @@ public sealed class CapturePipeline : IClipHistorySink
         return null;
     }
 
-    private ClipEntry? CaptureFiles(CapturedGeneration generation, byte[] hdropPayload, string[] paths, CancellationToken cancellationToken)
+    private ClipEntry? CaptureFiles(CapturedGeneration generation, string[] paths, CancellationToken cancellationToken)
     {
         var fingerprint = ClipboardPolicy.ComputeFingerprint(ClipKind.Files,
             generation.Payloads.Select(p => (p.FormatName, p.Data)));
@@ -164,12 +162,9 @@ public sealed class CapturePipeline : IClipHistorySink
             PayloadBytes = generation.Payloads.Sum(p => (long)p.Data.Length),
         };
 
-        // Thumbnail generation runs on this worker thread with decoder-level caps.
+        // Thumbnail generation runs on the capture worker thread with decoder-level caps.
         var hash = PayloadValidators.ComputeSha256(imagePayload.Data);
-        var thumbnail = imagePayload.FormatId == ClipboardFormats.CfDib || imagePayload.FormatId == ClipboardFormats.CfDibV5
-            ? ThumbnailGenerator.TryCreateFromDib(imagePayload.Data, width, height, _thumbnailsDirectory, hash)
-            : ThumbnailGenerator.TryCreateFromPng(imagePayload.Data, width, height, _thumbnailsDirectory, hash);
-
+        var thumbnail = _thumbnails.TryCreate(imagePayload, width, height, hash);
         if (thumbnail is not null)
         {
             entry.ThumbnailRelativePath = thumbnail.RelativePath;

@@ -111,7 +111,7 @@ public partial class App : Application
                 .Select(c => Path.GetFileName(c.ThumbnailRelativePath!))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase));
 
-        _pipeline = new CapturePipeline(_repository, _payloads, paths.Thumbnails, () => _settings);
+        _pipeline = new CapturePipeline(_repository, _payloads, new WpfThumbnailProvider(paths.Thumbnails), () => _settings);
         _pipeline.ClipStored += OnClipStored;
 
         _listener = new Win32ClipboardListener();

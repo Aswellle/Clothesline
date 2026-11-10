@@ -1,0 +1,49 @@
+namespace Clothesline.Core;
+
+/// <summary>Metadata for one staged format file (payload store contract).</summary>
+public sealed record StagedFormat(int FormatId, string FormatName, string RelativePath, long ByteLength, string Sha256);
+
+/// <summary>Thumbnail generation result (relative path inside the app data root).</summary>
+public sealed record ThumbnailResult(string RelativePath, int PixelWidth, int PixelHeight);
+
+/// <summary>Metadata + payload repository contract (implemented by the storage layer).</summary>
+public interface IClipRepository
+{
+    void InsertWithFormats(ClipEntry entry);
+    Guid UpsertByFingerprint(ClipEntry entry);
+    ClipEntry? FindByFingerprint(string fingerprint);
+    ClipEntry? GetById(Guid id);
+    IReadOnlyList<ClipEntry> GetRecent(int limit);
+    IReadOnlyList<ClipEntry> GetAll();
+    void SetPinned(Guid id, bool pinned);
+    (IReadOnlyList<string> Paths, string? ThumbnailPath) Delete(Guid id);
+    (int Count, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned();
+    IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths, string? ThumbnailPath)> ApplyRetention(RetentionOptions options);
+    IReadOnlySet<Guid> GetAllIds();
+    long GetTotalPayloadBytes();
+}
+
+/// <summary>Payload file store contract (implemented by the storage layer).</summary>
+public interface IPayloadStore
+{
+    IReadOnlyList<StagedFormat> StagePayloads(Guid clipId, IReadOnlyList<(int FormatId, string FormatName, byte[] Payload)> formats);
+    void PromoteStaging(Guid clipId);
+    void AbortStaging(Guid clipId);
+    void DeletePayloads(Guid clipId);
+    void DeleteThumbnail(string? relativePath);
+    byte[] ReadPayload(string relativePath);
+    bool ValidatePayload(string relativePath, long expectedLength, string expectedSha256);
+    bool PayloadFileExists(string relativePath, long expectedLength);
+    string? ResolveThumbnailFullPath(string? relativePath);
+    void CleanupOrphans(
+        IReadOnlySet<Guid> knownClipIds,
+        IReadOnlySet<string>? referencedThumbnails = null,
+        Action<string>? onRemoved = null);
+}
+
+/// <summary>Thumbnail creation contract (implemented by the App layer, WPF decoding).</summary>
+public interface IThumbnailProvider
+{
+    /// <summary>Creates a thumbnail for a validated image payload; null when impossible.</summary>
+    ThumbnailResult? TryCreate(ClipboardPayload payload, int width, int height, string contentHash);
+}

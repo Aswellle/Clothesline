@@ -1,15 +1,14 @@
 using System.Security.Cryptography;
+using Clothesline.Core;
 
 namespace Clothesline.Storage;
-
-public sealed record StagedFormat(int FormatId, string FormatName, string RelativePath, long ByteLength, string Sha256);
 
 /// <summary>
 /// Payload file store: staging directory, content-hash verification, atomic
 /// same-volume rename into payloads/<guid>, deletion and orphan cleanup.
 /// Relative paths are always app-internal; reads reject any traversal attempt.
 /// </summary>
-public sealed class PayloadStore
+public sealed class PayloadStore : IPayloadStore
 {
     private static readonly TimeSpan StagingMaxAge = TimeSpan.FromHours(24);
 
