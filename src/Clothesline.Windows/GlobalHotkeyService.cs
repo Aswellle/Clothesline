@@ -105,8 +105,17 @@ public sealed class GlobalHotkeyService : IDisposable
             return;
         }
 
+        // Wait briefly for the hotkey thread to publish its id before posting
+        // the stop signal; a Stop racing Start must not post to thread id 0.
+        var deadline = Environment.TickCount64 + 2000;
         var threadId = _threadIdSnapshot;
-        if (!ReferenceEquals(thread, Thread.CurrentThread))
+        while (threadId == 0 && Environment.TickCount64 < deadline)
+        {
+            Thread.Sleep(10);
+            threadId = _threadIdSnapshot;
+        }
+
+        if (!ReferenceEquals(thread, Thread.CurrentThread) && threadId != 0)
         {
             NativeMethods.PostThreadMessageW(threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
         }

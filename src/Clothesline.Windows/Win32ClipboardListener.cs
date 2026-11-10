@@ -86,10 +86,32 @@ public sealed class Win32ClipboardListener : IClipboardListener
             return;
         }
 
+        var hwnd = _hwnd;
         var threadId = _threadId;
+
+        // The listener thread publishes its id (and window) early in ThreadProc;
+        // wait briefly for that publication before posting the stop signal, so a
+        // Stop racing Start cannot post to thread id 0 and hang the join loop.
+        var deadline = Environment.TickCount64 + 2000;
+        while (threadId == 0 && hwnd == IntPtr.Zero && Environment.TickCount64 < deadline)
+        {
+            await Task.Delay(10, cancellationToken);
+            threadId = _threadId;
+            hwnd = _hwnd;
+        }
+
         if (!ReferenceEquals(thread, Thread.CurrentThread))
         {
-            NativeMethods.PostThreadMessageW(threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
+            if (threadId != 0)
+            {
+                NativeMethods.PostThreadMessageW(threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
+            }
+            else if (hwnd != IntPtr.Zero)
+            {
+                // Fallback: the window procedure treats WM_CLOSE as DestroyWindow,
+                // which ends the pump via WM_DESTROY/PostQuitMessage.
+                NativeMethods.PostMessageW(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            }
         }
 
         while (!thread.Join(50))

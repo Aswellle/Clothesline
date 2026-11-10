@@ -71,7 +71,21 @@ public sealed class TrayIconService : IDisposable
             return;
         }
 
-        NativeMethods.PostThreadMessageW(_threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
+        // Wait briefly for the tray thread to publish its id before posting the
+        // stop signal; a Stop racing Start must not post to thread id 0.
+        var deadline = Environment.TickCount64 + 2000;
+        var threadId = _threadId;
+        while (threadId == 0 && Environment.TickCount64 < deadline)
+        {
+            Thread.Sleep(10);
+            threadId = _threadId;
+        }
+
+        if (threadId != 0)
+        {
+            NativeMethods.PostThreadMessageW(threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
+        }
+
         thread.Join(TimeSpan.FromSeconds(2));
 
         lock (_stateLock)
