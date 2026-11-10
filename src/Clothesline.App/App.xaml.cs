@@ -146,7 +146,8 @@ public partial class App : Application
         (2, _paused ? "继续采集" : "暂停采集", _paused, true),
         (3, "搜索历史", false, true),
         (4, "设置", false, true),
-        (5, "退出", false, true),
+        (5, "撤销最近移除", false, _lastRemoved is not null),
+        (6, "退出", false, true),
     };
 
     private void OnTrayMenuSelected(object? sender, int id)
@@ -168,6 +169,9 @@ public partial class App : Application
                     OpenSettingsWindow();
                     break;
                 case 5:
+                    _ = UndoLastRemovalAsync();
+                    break;
+                case 6:
                     Shutdown(0);
                     break;
             }
@@ -315,6 +319,8 @@ public partial class App : Application
         _ = RefreshCardsAsync();
     }
 
+    private ClipEntry? _lastRemoved;
+
     private async Task DeleteCardAsync(ViewModels.ClipCardViewModel card)
     {
         if (_repository is null || _payloads is null)
@@ -323,23 +329,77 @@ public partial class App : Application
         }
 
         var confirm = MessageBox.Show(
-            "确定删除这条历史吗？此操作不可撤销。", "Clothesline",
+            "确定删除这条历史吗？可在托盘菜单撤销一次。", "Clothesline",
             MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.OK)
         {
             return;
         }
 
-        var (paths, thumbnailPath) = await Task.Run(() => _repository.Delete(card.Id));
-        await Task.Run(() =>
+        // Keep payload files of the most recent removal for one-level undo;
+        // the startup orphan sweep removes them when the app exits without undo.
+        var entry = await Task.Run(() => _repository.GetById(card.Id));
+        var (paths, _) = await Task.Run(() => _repository.Delete(card.Id));
+
+        var previous = _lastRemoved;
+        _lastRemoved = entry;
+        if (previous is not null)
         {
-            _payloads.DeletePayloads(card.Id);
-            _payloads.DeleteThumbnail(thumbnailPath);
-        });
+            await Task.Run(() => _payloads.DeletePayloads(previous.Id));
+        }
+
+        _tray?.UpdateMenu(BuildTrayMenu());
         _shelfWindow?.ViewModel.Remove(card.Id);
         foreach (var path in paths)
         {
             TryDeletePayloadFile(path);
+        }
+    }
+
+    private async Task UndoLastRemovalAsync()
+    {
+        if (_repository is null || _payloads is null || _lastRemoved is null)
+        {
+            return;
+        }
+
+        var entry = _lastRemoved;
+        var repo = _repository;
+        var payloads = _payloads;
+        try
+        {
+            await Task.Run(() =>
+            {
+                var existing = repo.FindByFingerprint(entry.Fingerprint);
+                if (existing is not null)
+                {
+                    // Same content was captured again meanwhile: refresh it and
+                    // discard the removed copy's payload files.
+                    repo.UpsertByFingerprint(new ClipEntry
+                    {
+                        Id = existing.Id,
+                        Fingerprint = existing.Fingerprint,
+                        LastCopiedAtUtcMs = entry.LastCopiedAtUtcMs,
+                        SourceName = entry.SourceName,
+                        SourceExecutable = entry.SourceExecutable,
+                    });
+                    payloads.DeletePayloads(entry.Id);
+                }
+                else
+                {
+                    // Payload files were kept on disk, so the row restores as-is.
+                    repo.InsertWithFormats(entry);
+                }
+            });
+
+            _lastRemoved = null;
+            _tray?.UpdateMenu(BuildTrayMenu());
+            ShowStatus("已恢复上一条删除");
+            _ = RefreshCardsAsync();
+        }
+        catch (Exception)
+        {
+            ShowStatus("恢复失败：内容已不可用");
         }
     }
 
