@@ -33,8 +33,13 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
     /// </summary>
     public Action<string>? Diagnostic;
 
-    /// <summary>Raised with the stored card after a successful capture, or null when a generation was dropped; used for diagnostics/UI status.</summary>
-    public event EventHandler<ClipEntry?>? GenerationProcessed;
+    /// <summary>
+    /// Raised after a generation was processed: the stored card on success, or
+    /// the admission decision otherwise. UI consumers translate user-relevant
+    /// failures (read failures, oversize) into visible feedback; privacy
+    /// rejections stay silent by design.
+    /// </summary>
+    public event EventHandler<CaptureOutcome>? GenerationProcessed;
 
     public ClipboardCaptureCoordinator(IClipboardReader reader, IClipHistorySink sink)
     {
@@ -134,7 +139,7 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
             if (Paused)
             {
                 _lastHandledSequence = sequence;
-                GenerationProcessed?.Invoke(this, null);
+                GenerationProcessed?.Invoke(this, new CaptureOutcome(null, ClipboardAdmissionDecision.RejectedDisabled, false, null));
                 return;
             }
 
@@ -144,7 +149,9 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
             if (result.Decision != ClipboardAdmissionDecision.Accepted)
             {
                 Diagnostic?.Invoke($"generation seq={result.SequenceBefore} decision={result.Decision} code={result.FailureCode}");
-                GenerationProcessed?.Invoke(this, null);
+                var userRelevant = result.Decision is ClipboardAdmissionDecision.ReadFailed
+                    or ClipboardAdmissionDecision.RejectedTooLarge;
+                GenerationProcessed?.Invoke(this, new CaptureOutcome(null, result.Decision, userRelevant, result.FailureCode));
                 return;
             }
 
@@ -156,7 +163,7 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
                 result.Payloads);
 
             var entry = _sink.CaptureAsync(generation, _cts.Token).GetAwaiter().GetResult();
-            GenerationProcessed?.Invoke(this, entry);
+            GenerationProcessed?.Invoke(this, new CaptureOutcome(entry, ClipboardAdmissionDecision.Accepted, false, null));
         }
         catch (OperationCanceledException)
         {
@@ -167,7 +174,7 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
             // Capture must never take the worker down; diagnostics carry the
             // exception type only, never clipboard content.
             Diagnostic?.Invoke($"generation processing failed: {ex.GetType().Name}");
-            GenerationProcessed?.Invoke(this, null);
+            GenerationProcessed?.Invoke(this, new CaptureOutcome(null, ClipboardAdmissionDecision.ReadFailed, true, "processing-exception"));
         }
     }
 

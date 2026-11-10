@@ -118,6 +118,7 @@ public partial class App : Application
 
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
         _coordinator.Diagnostic = code => _log?.Info("capture", code);
+        _coordinator.GenerationProcessed += OnGenerationProcessed;
         _listener = new Win32ClipboardListener();
         _listener.ListenerExited += OnListenerExited;
         _listener.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
@@ -416,6 +417,30 @@ public partial class App : Application
         // Repository read runs off the UI thread; the VM update lands back on it.
         var entries = await Task.Run(() => repo.GetRecent(300));
         EnsureShelfWindow().ViewModel.Reset(entries);
+    }
+
+    private void OnGenerationProcessed(object? sender, CaptureOutcome outcome)
+    {
+        if (outcome.Entry is not null)
+        {
+            OnClipStored(sender, outcome.Entry);
+            return;
+        }
+
+        if (!outcome.UserRelevantFailure)
+        {
+            return; // privacy rejections and pause stay silent by design
+        }
+
+        var message = outcome.Decision switch
+        {
+            ClipboardAdmissionDecision.RejectedTooLarge => "有一条内容过大，未采集",
+            ClipboardAdmissionDecision.ReadFailed => "有一条内容未能读取，未采集",
+            _ => "有一条内容未能采集",
+        };
+
+        _log?.Warn("capture", $"user-visible capture failure: {outcome.Decision} code={outcome.FailureCode}");
+        Dispatcher.BeginInvoke(() => EnsureShelfWindow().ShowStatus(message));
     }
 
     private void OnClipStored(object? sender, ClipEntry entry)
