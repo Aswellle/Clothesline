@@ -32,6 +32,7 @@ public partial class App : Application
     private SearchWindow? _searchWindow;
     private SettingsWindow? _settingsWindow;
     private CardCopyService? _copyService;
+    private CardDragService? _dragService;
     private SettingsStore? _settingsStore;
     private AppSettings _settings = new();
     private Mutex? _singleInstanceMutex;
@@ -120,6 +121,8 @@ public partial class App : Application
 
         // Writes are owned by the hidden listener window (docs/03 §5).
         _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter(() => _listener?.WindowHandle ?? IntPtr.Zero));
+        _dragService = new CardDragService(_repository, _payloads);
+        CardDragService.CleanupDragDirectory();
 
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
         _coordinator.Diagnostic = code => _log?.Info("capture", code);
@@ -246,25 +249,29 @@ public partial class App : Application
 
             // The copy handler reads _shelfWindow at invocation time (click),
             // after the field has been assigned.
-            _shelfWindow = new ClotheslineWindow(viewModel, async card =>
-            {
-                var copyService = _copyService;
-                var shelf = _shelfWindow;
-                if (copyService is null || shelf is null)
+            var dragService = _dragService;
+            _shelfWindow = new ClotheslineWindow(
+                viewModel,
+                async card =>
                 {
-                    return;
-                }
+                    var copyService = _copyService;
+                    var shelf = _shelfWindow;
+                    if (copyService is null || shelf is null)
+                    {
+                        return;
+                    }
 
-                var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
+                    var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
 
-                if (status == "已复制到剪贴板" && _settings.AutoPaste)
-                {
-                    status = await AutoPasteService.TryPasteAfterCopyAsync(
-                        shelf.LastForeground, status);
-                }
+                    if (status == "已复制到剪贴板" && _settings.AutoPaste)
+                    {
+                        status = await AutoPasteService.TryPasteAfterCopyAsync(
+                            shelf.LastForeground, status);
+                    }
 
-                shelf.ShowStatus(status);
-            });
+                    shelf.ShowStatus(status);
+                },
+                card => dragService?.BuildDragDataAsync(card, CancellationToken.None) ?? Task.FromResult<DataObject?>(null));
             _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();
             _shelfWindow.PinRequested += (_, card) => _ = TogglePinAsync(card);
             _shelfWindow.DeleteRequested += (_, card) => _ = DeleteCardAsync(card);

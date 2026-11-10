@@ -18,13 +18,22 @@ public partial class ClotheslineWindow : Window
 {
     private readonly ClotheslineViewModel _viewModel;
     private readonly Func<ClipCardViewModel, Task> _copyHandler;
+    private readonly Func<ClipCardViewModel, Task<DataObject?>>? _dragDataBuilder;
     private ForegroundTarget _lastForeground = new(IntPtr.Zero, 0);
 
-    public ClotheslineWindow(ClotheslineViewModel viewModel, Func<ClipCardViewModel, Task> copyHandler)
+    private ClipCardViewModel? _pressCard;
+    private Point _pressPos;
+    private bool _dragInProgress;
+
+    public ClotheslineWindow(
+        ClotheslineViewModel viewModel,
+        Func<ClipCardViewModel, Task> copyHandler,
+        Func<ClipCardViewModel, Task<DataObject?>>? dragDataBuilder = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _copyHandler = copyHandler;
+        _dragDataBuilder = dragDataBuilder;
         DataContext = _viewModel;
         _viewModel.VisibleChanged += () => UpdateEmptyState();
     }
@@ -174,7 +183,60 @@ public partial class ClotheslineWindow : Window
         if (sender is FrameworkElement { Tag: ClipCardViewModel card })
         {
             e.Handled = true;
+
+            // A completed drag consumes the click (no copy on drop).
+            if (_dragInProgress)
+            {
+                _dragInProgress = false;
+                _pressCard = null;
+                return;
+            }
+
             _ = HandleCopyAsync(card);
+        }
+    }
+
+    private void Card_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ClipCardViewModel card } && _dragDataBuilder is not null)
+        {
+            _pressCard = card;
+            _pressPos = e.GetPosition(this);
+        }
+    }
+
+    private async void Card_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_pressCard is null || _dragDataBuilder is null || _dragInProgress || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        var pos = e.GetPosition(this);
+        var dx = pos.X - _pressPos.X;
+        var dy = pos.Y - _pressPos.Y;
+        if ((dx * dx) + (dy * dy) < 16) // 4 px threshold
+        {
+            return;
+        }
+
+        _dragInProgress = true;
+        var card = _pressCard;
+        try
+        {
+            var data = await _dragDataBuilder(card);
+            if (data is not null)
+            {
+                DragDrop.DoDragDrop(this, data, DragDropEffects.Copy);
+            }
+        }
+        catch (Exception)
+        {
+            // Drag-out is best-effort; copy remains available.
+        }
+        finally
+        {
+            _pressCard = null;
         }
     }
 

@@ -37,6 +37,8 @@
                     BorderThickness="1"
                     Cursor="Hand"
                     MouseLeftButtonUp="Card_MouseLeftButtonUp"
+                    PreviewMouseLeftButtonDown="Card_PreviewMouseLeftButtonDown"
+                    PreviewMouseMove="Card_PreviewMouseMove"
                     MouseRightButtonUp="Card_MouseRightButtonUp"
                     Tag="{Binding}">
                 <Border.Effect>
