@@ -40,15 +40,18 @@ public sealed class PayloadStore
                 var (formatId, formatName, payload) = formats[i];
                 var fileName = $"{i + 1:D4}-{SanitizeFileName(formatName)}.bin";
                 var fullPath = Path.Combine(stagingDir, fileName);
-                File.WriteAllBytes(fullPath, payload);
 
-                // Flush to disk before hashing so a crash cannot leave a half-written file.
-                using (var stream = File.OpenRead(fullPath))
+                // Write and flush to disk (fsync) so a crash cannot leave a
+                // half-written staged file behind the promotion rename.
+                using (var stream = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    if (stream.Length != payload.Length)
-                    {
-                        throw new IOException($"Staged payload length mismatch for {fileName}.");
-                    }
+                    stream.Write(payload, 0, payload.Length);
+                    stream.Flush(flushToDisk: true);
+                }
+
+                if (new FileInfo(fullPath).Length != payload.Length)
+                {
+                    throw new IOException($"Staged payload length mismatch for {fileName}.");
                 }
 
                 staged.Add(new StagedFormat(
