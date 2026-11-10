@@ -4,15 +4,26 @@
 
 ## 当前状态
 
-- Current milestone: MVP 0.1.0 + 代码评审修复完成（19 项修复，见 CHANGELOG）；Release build + portable 包已重新产出；真实桌面验收项待用户实机执行
+- Current milestone: 完全体扩展完成（ADR-009 自动粘贴、OLE 拖出、撤销移除、搜索筛选、图片预览/复制为 PNG、全屏防护，见 CHANGELOG Unreleased）；P2 项按 ADR-010 暂缓；真实桌面验收项待用户实机执行
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 103 / Storage 20 / Windows 15 / Acceptance 1，共 **139 通过 / 0 失败**
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 107 / Storage 20 / Windows 15 / Acceptance 1
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`17A64A7C60E199686D6A4CB179013349985DF2FAF724C603550DA4D8CAB8BE78`
+  - SHA-256：`8EC3DB7CC6B4EB05659E64C23B07FBDBC8AB20F3AC127183319C3B34BEE3CD3F`
+
+## 完全体扩展记录（2026-11-11）
+
+| 功能 | 说明 | 提交 |
+|---|---|---|
+| 自动粘贴（ADR-009，默认关） | 目标校验（IsWindow/PID/自身窗口/UIA 密码框）→ SetForegroundWindow → SendInput Ctrl+V；失败降级 copy-only，状态不虚报 | feat(paste) |
+| OLE 拖出 | 文本/链接拖文本；文件拖 FileDropList（存在文件）；图片拖临时 PNG（按期限清理）；拖后不触发复制 | feat(ui) drag |
+| 撤销最近移除 | 删除保留载荷供一次撤销；托盘入口；同内容重拍时刷新并清理旧载荷 | feat(app) undo |
+| 搜索筛选 | Core `SearchQuery.Filter`（类型 + 时间范围，含测试）+ SearchWindow 下拉 | feat(search) |
+| 图片预览/复制为 PNG | 双击或右键全尺寸滚动预览；DIB/DIBV5 转 PNG 回写 | feat(ui) preview |
+| 全屏防护 | 前台独占全屏时抑制自动弹出，热键不受影响 | feat(ui) fullscreen |
 
 ## 代码评审修复记录（2026-11-11）
 
@@ -63,6 +74,10 @@
 | 隐私说明无过度承诺 | ✅ README 明确"不能承诺绝不采集密码" |
 | 不含开发日志/用户剪贴板/绝对路径/个人信息 | ✅ 日志仅决策码；仓库内无用户数据 |
 | Release ZIP SHA-256 公布 | ✅ 见上 |
+
+| 2026-11-11 | `dotnet build -c Release` + `dotnet test -c Release --no-build`（完全体扩展后） | exit 0，139 通过 | Win11 23H2 (22631), .NET SDK 10.0.403 |
+| 2026-11-11 | `dotnet publish` + 发布包 `--smoke-start` | exit 0 | 同上 |
+| 2026-11-11 | ADR-009 自动粘贴真实桌面焦点恢复/注入 | **待用户实机验收** | - | 服务在设置开启后生效；密码框/前台恢复/UWP 场景需实测 |
 
 ## 真实 Windows 桌面验收（待用户实机执行）
 

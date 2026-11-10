@@ -3,6 +3,25 @@
 All notable changes to this project are documented here.
 Format based on Keep a Changelog; versioning follows SemVer.
 
+## [Unreleased]
+
+### Added (2026-11-11 completeness round)
+
+- Opt-in automatic paste: on card click the app restores the recorded foreground
+  target (window/PID validation, UIA password-field guard) and injects Ctrl+V;
+  copy-only remains the fallback and the default is off (ADR-009).
+- OLE drag-out for all card kinds: text and links drag as text, file cards drag
+  as a file list, image cards drag a temporary PNG (stale temp files cleaned up).
+- Undo of the most recent card removal from the tray menu.
+- Search window filters by content type and time range.
+- Full-size image preview (double-click or context menu) and copy-as-PNG.
+- Auto-show now yields to exclusive-fullscreen foregrounds; hotkey keeps working.
+
+### Deferred (ADR-010)
+
+- P2 items stay feedback-driven: OCR search, tag boards, color/code cards,
+  image annotation, per-monitor independent shelves and monitor layout memory.
+
 ## [0.1.0] - 2026-11-09 (MVP)
 
 ### Added
