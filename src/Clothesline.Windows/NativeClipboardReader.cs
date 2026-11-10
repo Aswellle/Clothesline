@@ -65,8 +65,10 @@ public sealed class NativeClipboardReader : IClipboardReader
                 }
             }
 
-            // Payload reads: whitelisted formats only, bounded by per-format limits.
+            // Payload reads: whitelisted formats only, bounded by per-format limits
+            // and the per-generation total budget.
             var payloads = new List<ClipboardPayload>();
+            var budget = new PayloadBudget();
             var tooLargeSeen = false;
             foreach (var (formatId, formatName) in formatNames.Present)
             {
@@ -83,7 +85,7 @@ public sealed class NativeClipboardReader : IClipboardReader
                     continue;
                 }
 
-                if (!TryReadFormat((uint)formatId, limit.Value, out var data, out var readError))
+                if (!TryReadFormat((uint)formatId, limit.Value, budget, out var data, out var readError))
                 {
                     if (readError == "too-large")
                     {
@@ -233,7 +235,7 @@ public sealed class NativeClipboardReader : IClipboardReader
     }
 
     /// <summary>Copies one format's HGLOBAL into a bounded managed buffer.</summary>
-    private static bool TryReadFormat(uint formatId, long limit, out byte[]? data, out string? error)
+    private static bool TryReadFormat(uint formatId, long limit, PayloadBudget budget, out byte[]? data, out string? error)
     {
         data = null;
         error = null;
@@ -258,6 +260,13 @@ public sealed class NativeClipboardReader : IClipboardReader
             return false;
         }
 
+        if (!budget.CanAccept(size))
+        {
+            // The generation's total budget is exhausted (docs/04 §6).
+            error = "too-large";
+            return false;
+        }
+
         var ptr = NativeMethods.GlobalLock(handle);
         if (ptr == IntPtr.Zero)
         {
@@ -270,6 +279,7 @@ public sealed class NativeClipboardReader : IClipboardReader
             var buffer = new byte[size];
             Marshal.Copy(ptr, buffer, 0, (int)size);
             data = buffer;
+            budget.Accept(size);
             return true;
         }
         finally
