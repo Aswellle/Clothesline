@@ -154,7 +154,8 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid MouseLeftButtonUp="Background_MouseLeftButtonUp">
+    <Grid MouseLeftButtonUp="Background_MouseLeftButtonUp"
+          AllowDrop="True" Drop="Root_Drop" DragOver="Root_DragOver">
         <!-- rope -->
         <Canvas Height="30" VerticalAlignment="Top" IsHitTestVisible="False">
             <Path Stroke="{StaticResource RopeBrush}" StrokeThickness="2.5"

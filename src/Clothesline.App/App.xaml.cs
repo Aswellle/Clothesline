@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Clothesline.App.ViewModels;
 using Clothesline.Core;
@@ -282,6 +283,7 @@ public partial class App : Application
             _shelfWindow.ClearRequested += (_, _) => _ = ClearUnpinnedAsync();
             _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
+            _shelfWindow.ShelfDropReceived += (_, data) => _ = HandleShelfDropAsync(data);
             _ = RefreshCardsAsync();
         }
 
@@ -514,6 +516,81 @@ public partial class App : Application
 
         var status = await copyService.CopyAsPngAsync(card.Id, CancellationToken.None);
         shelf.ShowStatus(status);
+    }
+
+    /// <summary>
+    /// Handles drops onto the shelf (docs/01 §5: 拖入晾衣绳) — files, text and
+    /// bitmaps enter the same validated pipeline as clipboard captures.
+    /// </summary>
+    private async Task HandleShelfDropAsync(System.Windows.IDataObject data)
+    {
+        var pipeline = _pipeline;
+        if (pipeline is null)
+        {
+            return;
+        }
+
+        var payloads = await Task.Run(() => ExtractDropPayloads(data));
+        if (payloads.Count == 0)
+        {
+            ShowStatus("没有可识别的拖入内容");
+            return;
+        }
+
+        var generation = new CapturedGeneration(
+            0,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            "拖入",
+            null,
+            payloads);
+
+        var entry = await Task.Run(() => pipeline.CaptureAsync(generation, CancellationToken.None));
+        if (entry is null)
+        {
+            ShowStatus("拖入内容未采集");
+        }
+    }
+
+    private static List<ClipboardPayload> ExtractDropPayloads(System.Windows.IDataObject data)
+    {
+        var payloads = new List<ClipboardPayload>();
+
+        try
+        {
+            if (data.GetDataPresent(DataFormats.FileDrop, true) &&
+                data.GetData(DataFormats.FileDrop, true) is string[] files &&
+                files.Length > 0)
+            {
+                payloads.Add(new ClipboardPayload(
+                    ClipboardFormats.CfHDrop, "CF_HDROP", FileDropParser.BuildHDrop(files)));
+            }
+
+            if (data.GetDataPresent(DataFormats.UnicodeText) &&
+                data.GetData(DataFormats.UnicodeText) is string text &&
+                text.Length > 0)
+            {
+                var bytes = System.Text.Encoding.Unicode.GetBytes(text + "\0");
+                payloads.Add(new ClipboardPayload(ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", bytes));
+            }
+
+            if (payloads.Count == 0 && data.GetDataPresent(DataFormats.Bitmap))
+            {
+                if (data.GetData(DataFormats.Bitmap) is BitmapSource source)
+                {
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(source));
+                    using var output = new MemoryStream();
+                    encoder.Save(output);
+                    payloads.Add(new ClipboardPayload(0, "PNG", output.ToArray()));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // Partial extraction is fine; validated pipeline handles the rest.
+        }
+
+        return payloads;
     }
 
     private async Task RefreshCardsAsync()

@@ -79,6 +79,9 @@ public partial class ClotheslineWindow : Window
     /// <summary>Raised when an image card requests copy-as-PNG.</summary>
     public event EventHandler<ClipCardViewModel>? CopyPngRequested;
 
+    /// <summary>Raised when something is dropped onto the shelf (docs/01 §5: 拖入晾衣绳).</summary>
+    public event EventHandler<System.Windows.IDataObject>? ShelfDropReceived;
+
     private void UpdateEmptyState()
     {
         EmptyState.Visibility = _viewModel.VisibleCards.Count == 0
@@ -324,6 +327,22 @@ public partial class ClotheslineWindow : Window
             timer.Stop();
         };
         timer.Start();
+    }
+
+    private void Root_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ||
+                    e.Data.GetDataPresent(DataFormats.UnicodeText) ||
+                    e.Data.GetDataPresent(DataFormats.Bitmap)
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Root_Drop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        ShelfDropReceived?.Invoke(this, e.Data);
     }
 
     private void Background_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
