@@ -247,7 +247,9 @@ public partial class App : Application
         _tray.MenuSelected += OnTrayMenuSelected;
         _tray.Start("Clothesline 剪贴板晾衣绳", BuildTrayMenu());
 
-        EnsureShelfWindow().SetAutoHide(_settings.AutoHideSeconds);
+        var shelf = EnsureShelfWindow();
+        shelf.SetAutoHide(_settings.AutoHideSeconds);
+        shelf.SetHotkeyHint(HotkeyText.Describe(_settings.HotkeyModifiers, _settings.HotkeyVirtualKey));
     }
 
     private IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> BuildTrayMenu() => new[]
@@ -857,6 +859,7 @@ public partial class App : Application
                     var shelf = EnsureShelfWindow();
                     shelf.ApplyTheme(ThemeHelper.Resolve(settings.Theme), settings.RopeTheme);
                     shelf.SetAutoHide(settings.AutoHideSeconds);
+                    shelf.SetHotkeyHint(HotkeyText.Describe(settings.HotkeyModifiers, settings.HotkeyVirtualKey));
                     _ = RefreshCardsAsync();
                     await Task.CompletedTask;
                     return true;

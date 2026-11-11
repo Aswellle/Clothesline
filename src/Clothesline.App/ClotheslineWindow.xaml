@@ -414,7 +414,7 @@
             <StackPanel HorizontalAlignment="Center">
                 <TextBlock Text="复制任意文本、图片或文件，它们会挂在这里"
                            FontSize="13.5" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
-                <TextBlock Text="Ctrl+Alt+V 随时呼出 · 点击卡片即可复制"
+                <TextBlock x:Name="HotkeyHint" Text="Ctrl+Alt+V 随时呼出 · 点击卡片即可复制"
                            FontSize="11.5" Margin="0,6,0,0" HorizontalAlignment="Center"
                            Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBlock Text="卡片多时用滚轮或两侧箭头查看 · 右键卡片可置顶或删除"

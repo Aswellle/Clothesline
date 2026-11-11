@@ -394,6 +394,11 @@ public partial class ClotheslineWindow : Window
         System.Windows.Media.CompositionTarget.Rendering += tick;
     }
 
+    /// <summary>Keeps the empty-state hint honest when the user rebinds the
+    /// global hotkey (docs/03 §8).</summary>
+    public void SetHotkeyHint(string hotkeyText) =>
+        HotkeyHint.Text = $"{hotkeyText} 随时呼出 · 点击卡片即可复制";
+
     /// <summary>Shows or hides the capture-paused banner.</summary>
     public void SetPaused(bool paused)
     {
