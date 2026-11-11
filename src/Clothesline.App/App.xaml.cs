@@ -267,7 +267,7 @@ public partial class App : Application
             switch (id)
             {
                 case 1:
-                    EnsureShelfWindow().ShowShelf();
+                    EnsureShelfWindow().ShowShelfHere();
                     break;
                 case 2:
                     TogglePaused();
@@ -626,7 +626,11 @@ public partial class App : Application
 
         if (shelfWasVisible)
         {
-            var open = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(170) };
+            // Wait for the shelf's exit fade to finish before the panel rises.
+            var open = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(ClotheslineWindow.FadeOutMilliseconds + 30),
+            };
             open.Tick += (_, _) =>
             {
                 open.Stop();

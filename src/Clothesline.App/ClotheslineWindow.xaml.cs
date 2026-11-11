@@ -178,11 +178,19 @@ public partial class ClotheslineWindow : Window
 
     private const int WmMouseHWheel = 0x020E;
 
-    /// <summary>Shows the shelf on the monitor of the current foreground window without stealing focus.</summary>
+    /// <summary>
+    /// Fade-out duration shared with callers that hand off to another surface
+    /// (the search panel waits for it before appearing).
+    /// </summary>
+    public const int FadeOutMilliseconds = 140;
+
     /// <summary>
     /// Shows the shelf with a short slide/fade so it feels attached to the
     /// screen edge rather than popping in. Reduced-motion users get an instant
-    /// appearance; the auto-hide timer restarts on every interaction.
+    /// appearance; the auto-hide timer restarts on every interaction. A copy
+    /// arriving while the shelf is already open holds the pose (no replay, no
+    /// reposition, no scroll reset) — use <see cref="ShowShelfHere"/> for the
+    /// explicit user request to bring the shelf to the current monitor.
     /// </summary>
     public void ShowShelf()
     {
@@ -225,6 +233,23 @@ public partial class ClotheslineWindow : Window
         }
 
         RestartAutoHide();
+    }
+
+    /// <summary>Explicit user request (tray menu): show the shelf and always
+    /// position it on the monitor the user is working on, even when it is
+    /// already visible elsewhere. Capture bursts keep using ShowShelf.</summary>
+    public void ShowShelfHere()
+    {
+        if (_isShown)
+        {
+            _lastForeground = ForegroundTargetTracker.Capture();
+            PositionOnTargetMonitor(_lastForeground.Window);
+            UpdateScrollHints();
+            RestartAutoHide();
+            return;
+        }
+
+        ShowShelf();
     }
 
     /// <summary>Hides the shelf with a quick, softer exit (140ms) than the enter.</summary>
