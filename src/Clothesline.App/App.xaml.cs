@@ -452,11 +452,11 @@ public partial class App : Application
         if (_searchWindow is { IsLoaded: true } open && open.Visibility == Visibility.Visible)
         {
             return MessageBox.Show(open, text, "Clothesline", MessageBoxButton.OKCancel,
-                MessageBoxImage.Question, System.Windows.MessageBoxDefaultButton.Button2);
+                MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
         }
 
         return MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel,
-            MessageBoxImage.Question, System.Windows.MessageBoxDefaultButton.Button2);
+            MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
     }
 
     /// <summary>Deletes one history entry by id after confirmation; returns
