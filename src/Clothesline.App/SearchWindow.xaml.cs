@@ -9,12 +9,15 @@ namespace Clothesline.App;
 /// <summary>
 /// Explicitly activated search window (ADR-006): the non-activating overlay
 /// cannot reliably receive keyboard input, so search gets its own focusable
-/// window. Enter copies the selected card and closes; Escape closes.
+/// window. Enter copies the selected card and closes; Escape closes. Keyboard
+/// users can also pin (Ctrl+P) or delete (Delete) the selected row.
 /// </summary>
 public partial class SearchWindow : Window
 {
     private readonly SearchViewModel _viewModel;
     private readonly Func<SearchResultViewModel, Task<string>> _copyHandler;
+    private readonly Func<SearchResultViewModel, Task>? _pinHandler;
+    private readonly Func<SearchResultViewModel, Task<bool>>? _deleteHandler;
     private readonly Action<string>? _statusSink;
 
     public SearchViewModel ViewModel => _viewModel;
@@ -25,21 +28,50 @@ public partial class SearchWindow : Window
         Func<ClipEntry, string?> thumbnailResolver,
         Func<DisplayOptions> displayOptions,
         Func<SearchResultViewModel, Task<string>> copyHandler,
-        Action<string>? statusSink = null)
+        Action<string>? statusSink = null,
+        Func<SearchResultViewModel, Task>? pinHandler = null,
+        Func<SearchResultViewModel, Task<bool>>? deleteHandler = null)
     {
         InitializeComponent();
         _viewModel = new SearchViewModel(loadEntries, availabilityChecker, thumbnailResolver, displayOptions);
         _copyHandler = copyHandler;
+        _pinHandler = pinHandler;
+        _deleteHandler = deleteHandler;
         _statusSink = statusSink;
         DataContext = _viewModel;
         Loaded += (_, _) =>
         {
+            AnimateEntrance();
             QueryBox.Focus();
             _ = _viewModel.ReloadAsync();
             Activate();
             Clothesline.Windows.Win32.BringToForeground(
                 new System.Windows.Interop.WindowInteropHelper(this).Handle);
         };
+    }
+
+    /// <summary>Fades the panel in with a small rise so the handoff from the
+    /// shelf reads as one motion. Reduced-motion users get an instant window.</summary>
+    private void AnimateEntrance()
+    {
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            return;
+        }
+
+        var slide = new System.Windows.Media.TranslateTransform { Y = 12 };
+        RootContent.RenderTransform = slide;
+        RootContent.Opacity = 0;
+
+        var ease = new System.Windows.Media.Animation.CubicEase
+        {
+            EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut,
+        };
+        var duration = new Duration(TimeSpan.FromMilliseconds(180));
+        slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(12, 0, duration) { EasingFunction = ease });
+        RootContent.BeginAnimation(OpacityProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(0, 1, duration) { EasingFunction = ease });
     }
 
     private void QueryBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -109,12 +141,83 @@ public partial class SearchWindow : Window
                 e.Handled = true;
                 break;
 
+            case Key.P when Keyboard.Modifiers == ModifierKeys.Control:
+                _ = PinSelectedAsync();
+                e.Handled = true;
+                break;
+
+            case Key.Delete:
+                _ = DeleteSelectedAsync();
+                e.Handled = true;
+                break;
+
             case Key.Escape:
                 Close();
                 e.Handled = true;
                 break;
         }
     }
+
+    private async Task PinSelectedAsync()
+    {
+        var selected = _viewModel.Selected;
+        if (selected is null || _pinHandler is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _pinHandler(selected);
+        }
+        catch (Exception)
+        {
+            ReportStatus("操作失败");
+            return;
+        }
+
+        await RefreshKeepingSelectionAsync();
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        var selected = _viewModel.Selected;
+        if (selected is null || _deleteHandler is null)
+        {
+            return;
+        }
+
+        var wasRemoved = false;
+        try
+        {
+            wasRemoved = await _deleteHandler(selected);
+        }
+        catch (Exception)
+        {
+            ReportStatus("操作失败");
+            return;
+        }
+
+        if (wasRemoved)
+        {
+            // Deleting collapses the list; keep the caret on the same row.
+            _viewModel.SelectedIndex = Math.Min(_viewModel.SelectedIndex, _viewModel.Results.Count - 1);
+        }
+
+        await RefreshKeepingSelectionAsync();
+    }
+
+    private async Task RefreshKeepingSelectionAsync()
+    {
+        var previous = _viewModel.SelectedIndex;
+        await _viewModel.ReloadAsync();
+        _viewModel.SelectedIndex = _viewModel.Results.Count > 0
+            ? Math.Clamp(previous, 0, _viewModel.Results.Count - 1)
+            : -1;
+        ResultsList.ScrollIntoView(_viewModel.Selected);
+    }
+
+    private void ReportStatus(string message) => _statusSink?.Invoke(message);
 
     private void ResultsList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
         _ = CopySelectedAsync();

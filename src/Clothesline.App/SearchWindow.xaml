@@ -22,7 +22,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </Window.Resources>
 
-    <Grid Margin="16,14,16,12">
+    <Grid x:Name="RootContent" Margin="16,14,16,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -94,7 +94,7 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Grid>
+                        <Grid ToolTip="{Binding PreviewText}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -117,6 +117,11 @@
                                     <TextBlock Text=" · " FontSize="10.5" Foreground="{StaticResource SubtleTextBrush}" />
                                     <TextBlock Text="{Binding SourceName}" FontSize="10.5"
                                                Foreground="{StaticResource SubtleTextBrush}" />
+                                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
+                                            Margin="8,0,0,0"
+                                            Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="置顶" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                                    </Border>
                                     <Border Background="{StaticResource WarnSoftBrush}" CornerRadius="4" Padding="5,1"
                                             Margin="8,0,0,0"
                                             Visibility="{Binding HasMissingFiles, Converter={StaticResource BoolToVisibility}}">
@@ -138,9 +143,9 @@
         <!-- Footer hints -->
         <Grid Grid.Row="3" Margin="2,8,2,0">
             <TextBlock FontSize="11" Foreground="{StaticResource SubtleTextBrush}"
-                       Text="↑↓ 选择 · Enter 复制并关闭 · Esc 关闭" />
+                       Text="↑↓ 选择 · Enter 复制 · Ctrl+P 置顶 · Delete 删除 · Esc 关闭" />
             <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource SubtleTextBrush}"
-                       Text="Unicode 规范化 · 忽略大小写" />
+                       Text="支持中文与符号 · 忽略大小写" />
         </Grid>
     </Grid>
 </Window>

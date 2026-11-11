@@ -13,6 +13,7 @@ public sealed class SearchResultViewModel
         Id = entry.Id;
         Kind = entry.Kind;
         DisplayTitle = entry.DisplayTitle ?? string.Empty;
+        IsPinned = entry.Pinned;
         SourceName = options.ShowSourceName ? NormalizeSource(entry.SourceName) : "来源已隐藏";
         TimeText = SearchQuery.FormatTimestamp(entry.LastCopiedAtUtcMs);
         ThumbnailPath = options.ShowImageThumbnails ? thumbnailPath : null;
@@ -39,6 +40,7 @@ public sealed class SearchResultViewModel
 
     public Guid Id { get; }
     public ClipKind Kind { get; }
+    public bool IsPinned { get; }
     public string PreviewText { get; }
     public string DisplayTitle { get; }
     public string SourceName { get; }
