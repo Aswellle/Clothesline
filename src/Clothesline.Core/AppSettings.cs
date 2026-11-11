@@ -14,6 +14,16 @@ public sealed record AppSettings
     public bool AutoShowOnCopy { get; init; }
     public bool AutoStart { get; init; }
     public bool AutoPaste { get; init; }
+
+    // Privacy display switches (what a card may reveal).
+    public bool ShowSourceName { get; init; } = true;
+    public bool ShowPreviewText { get; init; } = true;
+    public bool ShowImageThumbnails { get; init; } = true;
+    public bool MaskUrlQuery { get; init; }
+    public bool HideFilePaths { get; init; }
+
+    /// <summary>Shelf auto-hide delay in seconds; 0 keeps it open until dismissed.</summary>
+    public int AutoHideSeconds { get; init; } = 8;
     public string Theme { get; init; } = "system"; // system | light | dark
 
     public int MaxEntries { get; init; } = ClipboardFormats.DefaultMaxEntries;
@@ -89,6 +99,15 @@ public sealed record AppSettings
             return new AppSettings();
         }
     }
+
+    public DisplayOptions ToDisplayOptions() => new()
+    {
+        ShowSourceName = ShowSourceName,
+        ShowPreviewText = ShowPreviewText,
+        ShowImageThumbnails = ShowImageThumbnails,
+        MaskUrlQuery = MaskUrlQuery,
+        HideFilePaths = HideFilePaths,
+    };
 
     public RetentionOptions ToRetentionOptions() => new()
     {

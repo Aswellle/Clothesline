@@ -1,0 +1,81 @@
+using Clothesline.Core;
+using Xunit;
+
+namespace Clothesline.Core.Tests;
+
+public class DisplayOptionsTests
+{
+    [Fact]
+    public void Default_reveals_everything()
+    {
+        var options = DisplayOptions.Default;
+
+        Assert.True(options.ShowSourceName);
+        Assert.True(options.ShowPreviewText);
+        Assert.True(options.ShowImageThumbnails);
+        Assert.False(options.MaskUrlQuery);
+        Assert.False(options.HideFilePaths);
+    }
+
+    [Fact]
+    public void Discreet_hides_identifying_content()
+    {
+        var options = DisplayOptions.Discreet;
+
+        Assert.False(options.ShowSourceName);
+        Assert.False(options.ShowPreviewText);
+        Assert.False(options.ShowImageThumbnails);
+        Assert.True(options.MaskUrlQuery);
+        Assert.True(options.HideFilePaths);
+    }
+
+    [Theory]
+    [InlineData("https://example.com/page?token=abc#frag", "https://example.com/page")]
+    [InlineData("https://example.com/page#section", "https://example.com/page")]
+    [InlineData("https://example.com/page", "https://example.com/page")]
+    [InlineData("plain text", "plain text")]
+    public void MaskUrl_strips_query_and_fragment(string input, string expected)
+    {
+        Assert.Equal(expected, DisplayOptions.MaskUrl(input));
+    }
+
+    [Fact]
+    public void Settings_round_trip_keeps_privacy_and_autohide_values()
+    {
+        var settings = new AppSettings
+        {
+            ShowSourceName = false,
+            ShowPreviewText = false,
+            ShowImageThumbnails = false,
+            MaskUrlQuery = true,
+            HideFilePaths = true,
+            AutoHideSeconds = 3,
+        };
+
+        var restored = AppSettings.FromJson(settings.ToJson());
+
+        Assert.False(restored.ShowSourceName);
+        Assert.False(restored.ShowPreviewText);
+        Assert.False(restored.ShowImageThumbnails);
+        Assert.True(restored.MaskUrlQuery);
+        Assert.True(restored.HideFilePaths);
+        Assert.Equal(3, restored.AutoHideSeconds);
+
+        var display = restored.ToDisplayOptions();
+        Assert.False(display.ShowSourceName);
+        Assert.True(display.MaskUrlQuery);
+    }
+
+    [Fact]
+    public void Legacy_settings_json_defaults_to_visible_content()
+    {
+        var legacy = """{"AutoShowOnCopy":true,"Theme":"dark"}""";
+
+        var settings = AppSettings.FromJson(legacy);
+
+        Assert.True(settings.ShowSourceName);
+        Assert.True(settings.ShowPreviewText);
+        Assert.True(settings.ShowImageThumbnails);
+        Assert.Equal(8, settings.AutoHideSeconds);
+    }
+}
