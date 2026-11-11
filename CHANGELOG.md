@@ -5,6 +5,31 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-11 viewer & UI round)
+
+- Built-in image viewer with physical-pixel 1:1 and fit modes, Ctrl+wheel zoom,
+  drag pan, 90° rotation, flips, copy-as-PNG and save-as-PNG, plus a checkerboard
+  canvas for transparency and keyboard shortcuts (0/1/+=/R/Ctrl+C/Ctrl+S/Esc).
+- Each card kind now has a distinguishable preview: link host plus URL, image
+  thumbnail with outline and size badge, file name/count with a "files missing"
+  warning, and a rich-text badge for HTML/RTF captures.
+- A metal connector ring hangs every card from the rope above its clothespin.
+- Search rows show type, source, time and missing-file warnings, a live result
+  count, and report the copy outcome through the shelf toast instead of a modal.
+- Settings are regrouped with help text, a primary save action, input clamping
+  and a shortcut to the data folder.
+
+### Fixed (2026-11-11 viewer & UI round)
+
+- The image viewer claimed 100% while rendering at the monitor's DPI scale; 100%
+  now means one image pixel per physical pixel, and fit never upscales.
+- Copying from the viewer failed because the clipboard owner handle was queried
+  from a background thread; the handle is captured on the UI thread.
+- The connector ring was clipped by the card scroller; ring and clothespin now
+  live inside the template bounds.
+- The E2E clipboard driver now retries while another process briefly holds the
+  clipboard instead of failing the rapid-copy scenario.
+
 ### Added (2026-11-11 E2E round)
 
 - End-to-end acceptance suite (34 tests) over the shipping app process: real

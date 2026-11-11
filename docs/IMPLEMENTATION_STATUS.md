@@ -8,11 +8,24 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 111 / Storage 20 / Windows 16 / Acceptance 34（E2E，需 opt-in）
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 123 / Storage 20 / Windows 16 / Acceptance 34（E2E，需 opt-in），共 193
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`7E8B0FEE477D8928463AA77611DB943F2E77B53A12E18EA72A35A45B30A2ECF9`
+  - SHA-256：`9C23B1277F45953274834963D259C915B2A8DC84CF7B374F353DB4B17D104B55`
+
+## 图片查看器与 UI/UX 优化记录（2026-11-11）
+
+- 图片查看器：物理像素 1:1 / 适应窗口 / Ctrl+滚轮缩放 / 拖拽平移 / 旋转 / 翻转 /
+  复制 PNG / 另存为 PNG / 棋盘透明底 / 键盘快捷键；`ZoomPolicy` 有单测。
+- 卡片：金属挂接圆环 + 衣夹 + 绳的连接链；四类内容各自的高辨识预览；
+  文件卡显示缺失文件警告；富文本徽标；可访问名称（AccessibleName）。
+- 搜索：带类型/来源/时间的行、实时结果计数、复制结果走非阻塞 toast。
+- 设置：分组与帮助文案、主操作按钮、数值夹取、打开数据目录。
+- 实机缺陷：查看器 100% 未按 DPI 换算、后台线程取 HWND 导致复制失败、
+  挂环被 ScrollViewer 裁剪（均已修复并复验）。
+- 实机证据：`artifacts/evidence/ui-v3.png`、`ring-zoom.png`、`viewer-v3.png`、
+  `files-missing.png`。
 
 ## E2E 联调记录（2026-11-11）
 
@@ -82,7 +95,7 @@
 | 不含开发日志/用户剪贴板/绝对路径/个人信息 | ✅ 日志仅决策码；仓库内无用户数据 |
 | Release ZIP SHA-256 公布 | ✅ 见上 |
 
-| 2026-11-11 | E2E 联调（真实剪贴板 + 真实进程，`CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`） | exit 0，181 通过（Core 111 / Storage 20 / Windows 16 / Acceptance 34） | Win11 23H2 (22631), .NET SDK 10.0.403 |
+| 2026-11-11 | E2E 联调（真实剪贴板 + 真实进程，`CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`） | exit 0，193 通过（Core 123 / Storage 20 / Windows 16 / Acceptance 34） | Win11 23H2 (22631), .NET SDK 10.0.403 |
 | 2026-11-11 | 实机 GUI 走查（computer-use + 截图证据，见 docs/E2E_TEST_PLAN.md §4） | 10 条流程通过；发现并修复 5 个真实缺陷 | 同上（1920×1080 @150%） |
 | 2026-11-11 | `dotnet build -c Release` + `dotnet test -c Release --no-build`（完全体扩展后） | exit 0，147 通过 | Win11 23H2 (22631), .NET SDK 10.0.403 |
 | 2026-11-11 | `dotnet publish` + 发布包 `--smoke-start` | exit 0 | 同上 |

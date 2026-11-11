@@ -7,7 +7,7 @@
 
 | 层 | 项目 | 数量 | 触及真实剪贴板 |
 |---|---|---:|---|
-| Core 单元 | `tests/Clothesline.Core.Tests` | 111 | 否 |
+| Core 单元 | `tests/Clothesline.Core.Tests` | 123 | 否 |
 | Storage 集成 | `tests/Clothesline.Storage.Tests` | 20 | 否 |
 | Windows 服务 | `tests/Clothesline.Windows.Tests` | 16 | 否（模拟 WM_CLIPBOARDUPDATE） |
 | **E2E 联调** | `tests/Clothesline.Windows.Acceptance` | 34 | **是（opt-in）** |
@@ -92,6 +92,10 @@ payload 损坏后元数据仍在且可用性检查报告不可用。
 | 搜索窗口过滤 + Enter 复制 + 确认框 | 通过（修复后） | `search-open-full.png` / `search-enter.png` |
 | 设置窗口勾选自动粘贴、切深色主题、保存并持久化 | 通过（修复后） | `dark-theme-fixed2.png` |
 | 图片卡（960×520）+ 原图预览置顶显示 | 通过（修复后） | `image-card.png` / `preview-topmost.png` |
+| 新版查看器：适应/100%（物理像素 1:1）/缩放/旋转/居中 | 通过 | `viewer-v3.png` |
+| 查看器复制 PNG（剪贴板出现 PNG + internal marker） | 通过 | 剪贴板格式列表 |
+| 挂接圆环 + 衣夹 + 绳的连接链 | 通过 | `ring-zoom.png` / `ui-v3.png` |
+| 文件卡缺失文件警示 | 通过 | `files-missing.png` |
 
 说明：晾衣绳是 `WS_EX_NOACTIVATE` + 分层透明窗口，Windows UI Automation / CUA 的
 窗口捕获对其不可见（`capture_app` 返回 no tree），因此该窗口的交互用**屏幕坐标点击 +
