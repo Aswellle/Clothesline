@@ -5,6 +5,19 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-12 gesture & stability round)
+
+- Copying while the shelf is already open no longer replays the entrance
+  animation or snaps the strip back to the newest card — the shelf holds its
+  pose during bursts of copies.
+- Card inserts now update the visible strip surgically instead of rebuilding
+  it, which removes the scroll-offset drift and visual jitter behind the
+  shake reported during capture.
+- The edge chevrons step one card slot (268 DIP) per click instead of most of
+  a viewport.
+- Touchpad two-finger horizontal swipes (WM_MOUSEHWHEEL) pan the card strip.
+- Entrance/exit motion tightened: 200 ms in from -12 px, 140 ms out to -8 px.
+
 ### Added (2026-11-12 media & colour round)
 
 - Media cards drag straight into chat windows and file managers: image cards
