@@ -45,7 +45,10 @@ public sealed class ClotheslineViewModel
 
     /// <summary>
     /// Moves an existing card to the front of its group or inserts a new one.
-    /// Pinned cards always stay above unpinned ones (FR-009 ordering).
+    /// Pinned cards always stay above unpinned ones (FR-009 ordering). The
+    /// visible collection is updated surgically so a capture never tears down
+    /// the whole strip — that teardown was resetting the scroll offset and
+    /// made the shelf jitter during a burst of copies.
     /// </summary>
     public void ApplyCaptured(ClipEntry entry)
     {
@@ -59,17 +62,52 @@ public sealed class ClotheslineViewModel
         var insertIndex = entry.Pinned ? 0 : Cards.Count(c => c.IsPinned);
         Cards.Insert(Math.Min(insertIndex, Cards.Count), card);
 
-        RebuildVisible();
+        UpdateVisibleFor(card);
     }
 
     public void Remove(Guid id)
     {
         var card = Cards.FirstOrDefault(c => c.Id == id);
-        if (card is not null)
+        if (card is null)
         {
-            Cards.Remove(card);
-            RebuildVisible();
+            return;
         }
+
+        Cards.Remove(card);
+        var visible = VisibleCards.FirstOrDefault(c => c.Id == id);
+        if (visible is not null)
+        {
+            VisibleCards.Remove(visible);
+        }
+
+        VisibleChanged?.Invoke();
+    }
+
+    /// <summary>Inserts or moves one card inside the visible strip.</summary>
+    private void UpdateVisibleFor(ClipCardViewModel card)
+    {
+        var existing = VisibleCards.FirstOrDefault(c => c.Id == card.Id);
+        if (existing is not null)
+        {
+            VisibleCards.Remove(existing);
+        }
+
+        if (existing is null && VisibleCards.Count >= MaxVisibleCards && !card.IsPinned)
+        {
+            // The card lands beyond the visible window; nothing to show.
+            VisibleChanged?.Invoke();
+            return;
+        }
+
+        var target = card.IsPinned ? 0 : VisibleCards.Count(c => c.IsPinned);
+        VisibleCards.Insert(Math.Min(target, VisibleCards.Count), card);
+
+        if (VisibleCards.Count > MaxVisibleCards)
+        {
+            VisibleCards.RemoveAt(VisibleCards.Count - 1);
+        }
+
+        VisibleChanged?.Invoke();
     }
 
     private ClipCardViewModel CreateCard(ClipEntry entry) => new(
