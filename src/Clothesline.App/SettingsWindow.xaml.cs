@@ -101,8 +101,8 @@ public partial class SettingsWindow : Window
             AutoStart = AutoStartCheck.IsChecked == true,
             AutoPaste = AutoPasteCheck.IsChecked == true,
             Theme = (ThemeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "system",
-            MaxEntries = ParseInt(MaxEntriesBox.Text, 300),
-            TotalBudgetBytes = Math.Max(16, ParseInt(BudgetBox.Text, 256)) * 1024L * 1024L,
+            MaxEntries = ParseInt(MaxEntriesBox.Text, 300, min: 1, max: 5000),
+            TotalBudgetBytes = ParseInt(BudgetBox.Text, 256, min: 16, max: 8192) * 1024L * 1024L,
             ExcludedProcesses = ExclusionsBox.Text
                 .Split('\n', '\r')
                 .Select(line => line.Trim())
@@ -122,6 +122,27 @@ public partial class SettingsWindow : Window
         Close();
     }
 
-    private static int ParseInt(string text, int fallback) =>
-        int.TryParse(text.Trim(), out var value) && value > 0 ? value : fallback;
+    /// <summary>Parses and clamps a numeric field so stored limits stay sane.</summary>
+    private static int ParseInt(string text, int fallback, int min, int max) =>
+        int.TryParse(text.Trim(), out var value) ? Math.Clamp(value, min, max) : fallback;
+
+    private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var root = AppDataLocations.Resolve(Environment.GetCommandLineArgs());
+            Directory.CreateDirectory(root);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{root}\"",
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, "无法打开数据目录。", "Clothesline",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 }
