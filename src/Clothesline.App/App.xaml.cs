@@ -246,6 +246,8 @@ public partial class App : Application
         _tray.Activated += OnHotkeyActivated;
         _tray.MenuSelected += OnTrayMenuSelected;
         _tray.Start("Clothesline 剪贴板晾衣绳", BuildTrayMenu());
+
+        EnsureShelfWindow().SetAutoHide(_settings.AutoHideSeconds);
     }
 
     private IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> BuildTrayMenu() => new[]
@@ -357,7 +359,8 @@ public partial class App : Application
             var payloads = _payloads;
             var viewModel = new ClotheslineViewModel(
                 entry => entry.Formats.Count > 0 && entry.Formats.All(f => payloads!.PayloadFileExists(f.RelativePath, f.ByteLength)),
-                entry => payloads!.ResolveThumbnailFullPath(entry.ThumbnailRelativePath));
+                entry => payloads!.ResolveThumbnailFullPath(entry.ThumbnailRelativePath),
+                () => _settings.ToDisplayOptions());
 
             // The copy handler reads _shelfWindow at invocation time (click),
             // after the field has been assigned.
@@ -392,6 +395,7 @@ public partial class App : Application
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
             _shelfWindow.ShelfDropReceived += (_, data) => _ = HandleShelfDropAsync(data);
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme));
+            _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
             _ = RefreshCardsAsync();
         }
 
@@ -571,6 +575,7 @@ public partial class App : Application
 
     private void OpenSearchWindow()
     {
+        _shelfWindow?.HideShelf();
         if (_searchWindow is null || !_searchWindow.IsLoaded)
         {
             var payloads = _payloads;
@@ -579,6 +584,7 @@ public partial class App : Application
                 entry => entry.Formats.Count > 0 && entry.Formats.All(f =>
                     payloads!.PayloadFileExists(f.RelativePath, f.ByteLength)),
                 entry => payloads!.ResolveThumbnailFullPath(entry.ThumbnailRelativePath),
+                () => _settings.ToDisplayOptions(),
                 async card =>
                 {
                     var copyService = _copyService;
@@ -780,7 +786,10 @@ public partial class App : Application
                     _settingsStore?.SaveApp(settings);
                     AutoStartHelper.SetEnabled(settings.AutoStart);
                     _tray?.UpdateMenu(BuildTrayMenu());
-                    EnsureShelfWindow().ApplyTheme(ThemeHelper.Resolve(settings.Theme));
+                    var shelf = EnsureShelfWindow();
+                    shelf.ApplyTheme(ThemeHelper.Resolve(settings.Theme));
+                    shelf.SetAutoHide(settings.AutoHideSeconds);
+                    _ = RefreshCardsAsync();
                     await Task.CompletedTask;
                     return true;
                 });

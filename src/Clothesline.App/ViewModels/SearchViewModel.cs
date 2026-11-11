@@ -12,6 +12,7 @@ public sealed class SearchViewModel
     private readonly Func<Task<IReadOnlyList<ClipEntry>>> _loadEntries;
     private readonly Func<ClipEntry, bool> _availabilityChecker;
     private readonly Func<ClipEntry, string?> _thumbnailResolver;
+    private readonly Func<DisplayOptions> _displayOptions;
     private IReadOnlyList<ClipEntry> _entries = Array.Empty<ClipEntry>();
 
     public string Query { get; set; } = string.Empty;
@@ -34,11 +35,13 @@ public sealed class SearchViewModel
     public SearchViewModel(
         Func<Task<IReadOnlyList<ClipEntry>>> loadEntries,
         Func<ClipEntry, bool> availabilityChecker,
-        Func<ClipEntry, string?> thumbnailResolver)
+        Func<ClipEntry, string?> thumbnailResolver,
+        Func<DisplayOptions> displayOptions)
     {
         _loadEntries = loadEntries;
         _availabilityChecker = availabilityChecker;
         _thumbnailResolver = thumbnailResolver;
+        _displayOptions = displayOptions;
     }
 
     /// <summary>Loads history off the UI thread, then filters with the current query.</summary>
@@ -55,7 +58,8 @@ public sealed class SearchViewModel
         Results.Clear();
         foreach (var entry in filtered)
         {
-            Results.Add(new SearchResultViewModel(entry, _thumbnailResolver(entry), _availabilityChecker(entry)));
+            Results.Add(new SearchResultViewModel(
+                entry, _thumbnailResolver(entry), _availabilityChecker(entry), _displayOptions()));
             if (Results.Count >= 100)
             {
                 break;

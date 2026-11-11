@@ -24,7 +24,21 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _load = load;
         _save = save;
-        Loaded += (_, _) => LoadSettings();
+        Loaded += (_, _) =>
+        {
+            ClampToWorkArea();
+            LoadSettings();
+        };
+    }
+
+    /// <summary>Keeps the whole window (title bar included) inside the work area.</summary>
+    private void ClampToWorkArea()
+    {
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
+        Left = Math.Max(area.Left, Math.Min(Left, area.Right - Width));
+        Top = Math.Max(area.Top, Math.Min(Top, area.Bottom - Height));
     }
 
     private void LoadSettings()
@@ -40,6 +54,12 @@ public partial class SettingsWindow : Window
         AutoShowCheck.IsChecked = s.AutoShowOnCopy;
         AutoStartCheck.IsChecked = s.AutoStart;
         AutoPasteCheck.IsChecked = s.AutoPaste;
+        ShowSourceCheck.IsChecked = s.ShowSourceName;
+        ShowPreviewCheck.IsChecked = s.ShowPreviewText;
+        ShowThumbCheck.IsChecked = s.ShowImageThumbnails;
+        MaskUrlCheck.IsChecked = s.MaskUrlQuery;
+        HidePathsCheck.IsChecked = s.HideFilePaths;
+        AutoHideCombo.SelectedValue = s.AutoHideSeconds.ToString();
         ThemeCombo.SelectedValue = s.Theme;
         MaxEntriesBox.Text = s.MaxEntries.ToString();
         BudgetBox.Text = (s.TotalBudgetBytes / (1024 * 1024)).ToString();
@@ -100,6 +120,14 @@ public partial class SettingsWindow : Window
             AutoShowOnCopy = AutoShowCheck.IsChecked == true,
             AutoStart = AutoStartCheck.IsChecked == true,
             AutoPaste = AutoPasteCheck.IsChecked == true,
+            ShowSourceName = ShowSourceCheck.IsChecked == true,
+            ShowPreviewText = ShowPreviewCheck.IsChecked == true,
+            ShowImageThumbnails = ShowThumbCheck.IsChecked == true,
+            MaskUrlQuery = MaskUrlCheck.IsChecked == true,
+            HideFilePaths = HidePathsCheck.IsChecked == true,
+            AutoHideSeconds = int.TryParse((AutoHideCombo.SelectedItem as ComboBoxItem)?.Tag as string, out var hide)
+                ? Math.Clamp(hide, 0, 300)
+                : 8,
             Theme = (ThemeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "system",
             MaxEntries = ParseInt(MaxEntriesBox.Text, 300, min: 1, max: 5000),
             TotalBudgetBytes = ParseInt(BudgetBox.Text, 256, min: 16, max: 8192) * 1024L * 1024L,

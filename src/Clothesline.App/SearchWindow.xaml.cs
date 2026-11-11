@@ -23,11 +23,12 @@ public partial class SearchWindow : Window
         Func<Task<IReadOnlyList<ClipEntry>>> loadEntries,
         Func<ClipEntry, bool> availabilityChecker,
         Func<ClipEntry, string?> thumbnailResolver,
+        Func<DisplayOptions> displayOptions,
         Func<SearchResultViewModel, Task<string>> copyHandler,
         Action<string>? statusSink = null)
     {
         InitializeComponent();
-        _viewModel = new SearchViewModel(loadEntries, availabilityChecker, thumbnailResolver);
+        _viewModel = new SearchViewModel(loadEntries, availabilityChecker, thumbnailResolver, displayOptions);
         _copyHandler = copyHandler;
         _statusSink = statusSink;
         DataContext = _viewModel;

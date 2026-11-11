@@ -13,6 +13,7 @@ public sealed class ClotheslineViewModel
 
     private readonly Func<ClipEntry, bool> _availabilityChecker;
     private readonly Func<ClipEntry, string?> _thumbnailResolver;
+    private readonly Func<DisplayOptions> _displayOptions;
 
     public ObservableCollection<ClipCardViewModel> Cards { get; } = new();
 
@@ -21,10 +22,14 @@ public sealed class ClotheslineViewModel
     /// <summary>Raised after the visible set changes (UI-thread).</summary>
     public event Action? VisibleChanged;
 
-    public ClotheslineViewModel(Func<ClipEntry, bool> availabilityChecker, Func<ClipEntry, string?> thumbnailResolver)
+    public ClotheslineViewModel(
+        Func<ClipEntry, bool> availabilityChecker,
+        Func<ClipEntry, string?> thumbnailResolver,
+        Func<DisplayOptions> displayOptions)
     {
         _availabilityChecker = availabilityChecker;
         _thumbnailResolver = thumbnailResolver;
+        _displayOptions = displayOptions;
     }
 
     public void Reset(IReadOnlyList<ClipEntry> entries)
@@ -70,7 +75,8 @@ public sealed class ClotheslineViewModel
     private ClipCardViewModel CreateCard(ClipEntry entry) => new(
         entry,
         _thumbnailResolver(entry),
-        _availabilityChecker(entry));
+        _availabilityChecker(entry),
+        _displayOptions());
 
     private void RebuildVisible()
     {

@@ -3,34 +3,45 @@ using Clothesline.Core;
 
 namespace Clothesline.App.ViewModels;
 
-/// <summary>UI projection of one clip card.</summary>
+/// <summary>UI projection of one clip card, filtered through the privacy display options.</summary>
 public sealed class ClipCardViewModel
 {
-    public ClipCardViewModel(ClipEntry entry, string? thumbnailPath, bool isAvailable)
+    public ClipCardViewModel(ClipEntry entry, string? thumbnailPath, bool isAvailable, DisplayOptions? display = null)
     {
+        var options = display ?? DisplayOptions.Default;
+
         Id = entry.Id;
         Kind = entry.Kind;
-        PreviewText = entry.PreviewText ?? string.Empty;
         DisplayTitle = entry.DisplayTitle ?? string.Empty;
-        SourceName = entry.SourceName;
         TimeText = SearchQuery.FormatTimestamp(entry.LastCopiedAtUtcMs);
         IsPinned = entry.Pinned;
-        ThumbnailPath = thumbnailPath; // already resolved to an absolute path by the caller
         IsAvailable = isAvailable;
         HasRichText = entry.Formats.Any(f =>
             f.FormatName.Equals(ClipboardFormats.HtmlFormatName, StringComparison.OrdinalIgnoreCase) ||
             f.FormatName.Equals(ClipboardFormats.RichTextFormatName, StringComparison.OrdinalIgnoreCase));
 
-        if (entry.Kind == ClipKind.Files)
+        SourceName = options.ShowSourceName ? NormalizeSource(entry.SourceName) : "来源已隐藏";
+        ThumbnailPath = options.ShowImageThumbnails ? thumbnailPath : null;
+
+        var preview = entry.PreviewText ?? string.Empty;
+        if (Kind == ClipKind.Link && options.MaskUrlQuery)
         {
-            // Metadata-only existence probe, bounded to a handful of paths per card.
-            var summary = FileListSummary.FromJson(entry.FileListJson, File.Exists, probeLimit: 5);
-            FileSummary = summary.FileSummary;
-            MissingFilesLabel = summary.ExistenceLabel;
-            HasMissingFiles = summary.HasMissing;
+            preview = DisplayOptions.MaskUrl(preview);
+            DisplayTitle = DisplayOptions.MaskUrl(DisplayTitle);
         }
 
-        AccessibleName = BuildAccessibleName();
+        if (Kind == ClipKind.Files)
+        {
+            // Existence probes are metadata-only and bounded to a handful of paths.
+            var summary = FileListSummary.FromJson(entry.FileListJson, File.Exists, probeLimit: 5);
+            FileSummary = options.HideFilePaths ? $"{summary.Count} 个文件" : summary.FileSummary;
+            MissingFilesLabel = summary.ExistenceLabel;
+            HasMissingFiles = summary.HasMissing;
+            preview = options.HideFilePaths ? string.Empty : preview;
+        }
+
+        PreviewText = options.ShowPreviewText ? preview : "内容已隐藏";
+        AccessibleName = BuildAccessibleName(options);
     }
 
     public Guid Id { get; }
@@ -66,7 +77,7 @@ public sealed class ClipCardViewModel
         _ => "\uE7C3",
     };
 
-    private string BuildAccessibleName()
+    private string BuildAccessibleName(DisplayOptions options)
     {
         var summary = Kind switch
         {
@@ -83,6 +94,11 @@ public sealed class ClipCardViewModel
 
         var pinned = IsPinned ? "，已置顶" : string.Empty;
         var unavailable = IsAvailable ? string.Empty : "，内容不可用";
-        return $"{KindLabel}卡片：{summary}，来源 {SourceName}{pinned}{unavailable}";
+        var source = options.ShowSourceName ? $"，来源 {SourceName}" : string.Empty;
+        return $"{KindLabel}卡片：{summary}{source}{pinned}{unavailable}";
     }
+
+    /// <summary>Legacy rows may carry the system Idle process; show Unknown instead.</summary>
+    private static string NormalizeSource(string source) =>
+        string.Equals(source, "Idle", StringComparison.OrdinalIgnoreCase) ? "未知来源" : source;
 }
