@@ -60,8 +60,14 @@ public sealed class NativeClipboardReader : IClipboardReader
 
     private static ReadOutcome ReadWhileOpen(CancellationToken cancellationToken, uint before)
     {
-        // Cheap owner identity capture only; name resolution is deferred.
+        // Cheap owner identity capture only; name resolution is deferred. When the
+        // clipboard has no owner window (common for delayed rendering or shell
+        // proxies), fall back to the foreground window at capture time.
         var ownerPid = ClipboardOwnerResolver.ResolveOwnerPid();
+        if (ownerPid == 0)
+        {
+            ownerPid = ForegroundTargetTracker.Capture().ProcessId;
+        }
 
         // Privacy pass: names only, before any payload read.
         var formatNames = EnumerateFormatNames();

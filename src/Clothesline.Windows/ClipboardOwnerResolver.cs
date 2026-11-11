@@ -32,6 +32,12 @@ public static class ClipboardOwnerResolver
     /// <summary>Returns (displayName, executableFileName or null); Unknown on any failure.</summary>
     public static (string Name, string? Executable) ResolveProcessName(uint pid)
     {
+        if (pid == 0)
+        {
+            // No owner window and no usable fallback: report Unknown, never "Idle".
+            return (ClipEntry.SourceUnknown, null);
+        }
+
         try
         {
             using var process = Process.GetProcessById((int)pid);
