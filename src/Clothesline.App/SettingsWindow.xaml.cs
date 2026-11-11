@@ -61,6 +61,7 @@ public partial class SettingsWindow : Window
         HidePathsCheck.IsChecked = s.HideFilePaths;
         AutoHideCombo.SelectedValue = s.AutoHideSeconds.ToString();
         ThemeCombo.SelectedValue = s.Theme;
+        RopeCombo.SelectedValue = s.RopeTheme;
         MaxEntriesBox.Text = s.MaxEntries.ToString();
         BudgetBox.Text = (s.TotalBudgetBytes / (1024 * 1024)).ToString();
         ExclusionsBox.Text = string.Join("\n", s.ExcludedProcesses);
@@ -117,6 +118,7 @@ public partial class SettingsWindow : Window
                 ? Math.Clamp(hide, 0, 300)
                 : 8,
             Theme = (ThemeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "system",
+            RopeTheme = (RopeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "walnut",
             MaxEntries = ParseInt(MaxEntriesBox.Text, 300, min: 1, max: 5000),
             TotalBudgetBytes = ParseInt(BudgetBox.Text, 256, min: 16, max: 8192) * 1024L * 1024L,
             ExcludedProcesses = ExclusionsBox.Text

@@ -33,6 +33,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <app:KindToVisibilityConverter x:Key="KindToVisibility" />
         <app:AvailableToVisibilityConverter x:Key="AvailableToVisibility" />
+        <app:FileBadgesToVisibilityConverter x:Key="FileBadgesToVisibility" />
 
         <!-- Round chip for the overflow chevrons; subtle until hovered. -->
         <Style x:Key="ScrollHintButton" TargetType="Button">
@@ -228,10 +229,24 @@
                                         BorderBrush="{DynamicResource ImageOutlineBrush}" BorderThickness="1"
                                         HorizontalAlignment="Left" VerticalAlignment="Top"
                                         Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}}">
-                                    <Image Source="{Binding ThumbnailPath}" Stretch="Uniform"
-                                           MaxHeight="84" MaxWidth="216"
-                                           RenderOptions.BitmapScalingMode="HighQuality"
-                                           AutomationProperties.Name="图片缩略图" />
+                                    <Grid MinWidth="216" Height="84">
+                                        <Image Source="{Binding ThumbnailPath}" Stretch="Uniform"
+                                               MaxHeight="84" MaxWidth="216"
+                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                               AutomationProperties.Name="图片缩略图" />
+                                        <!-- Privacy placeholder: shown instead of the real media preview -->
+                                        <Border CornerRadius="6" Background="{DynamicResource AccentSoftBrush}"
+                                                Visibility="{Binding ShowMediaPlaceholder, Converter={StaticResource BoolToVisibility}}">
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="26"
+                                                           HorizontalAlignment="Center"
+                                                           Foreground="{DynamicResource AccentBrush}" />
+                                                <TextBlock Text="媒体预览已隐藏" FontSize="10.5" Margin="0,4,0,0"
+                                                           HorizontalAlignment="Center"
+                                                           Foreground="{DynamicResource SubtleTextBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
                                 </Border>
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4"
                                         Padding="5,1" HorizontalAlignment="Left" VerticalAlignment="Bottom"
@@ -264,6 +279,30 @@
                                     <TextBlock Text="{Binding MissingFilesLabel}" FontSize="10.5"
                                                Foreground="{DynamicResource WarnBrush}" />
                                 </Border>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0"
+                                            Visibility="{Binding FileBadges, Converter={StaticResource FileBadgesToVisibility}}">
+                                    <ItemsControl ItemsSource="{Binding FileBadges}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource AccentSoftBrush}"
+                                                        CornerRadius="4" Padding="5,1" Margin="0,0,4,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets"
+                                                                   FontSize="10" Foreground="{DynamicResource AccentBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Label}" FontSize="10" Margin="3,0,0,0"
+                                                                   Foreground="{DynamicResource AccentBrush}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
 

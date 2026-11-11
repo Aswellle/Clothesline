@@ -77,7 +77,7 @@ public partial class ClotheslineWindow : Window
     /// Swaps the role-based colour tokens. Every brush referenced by the card
     /// template is a DynamicResource so the swap repaints live cards.
     /// </summary>
-    public void ApplyTheme(string theme)
+    public void ApplyTheme(string theme, string ropeTheme = "walnut")
     {
         var dark = theme == "dark";
         SetBrush("SurfaceBrush", dark ? "#2A2B30" : "#F7F8FA");
@@ -88,8 +88,9 @@ public partial class ClotheslineWindow : Window
         SetBrush("AccentSoftBrush", dark ? "#22303F" : "#E7EFF8");
         SetBrush("WarnBrush", dark ? "#E4B768" : "#8A5300");
         SetBrush("WarnSoftBrush", dark ? "#3A2C14" : "#FDF1DC");
-        SetBrush("PinBrush", dark ? "#A9744A" : "#C08A57");
-        SetBrush("RopeBrush", dark ? "#9A7A58" : "#7C6248");
+        var rope = RopeThemes.Resolve(ropeTheme, dark);
+        SetBrush("PinBrush", rope.Pin);
+        SetBrush("RopeBrush", rope.Rope);
         SetBrush("RingBrush", dark ? "#BAC4D0" : "#9BA6B4");
         SetBrush("RingHighlightBrush", dark ? "#586472" : "#E6ECF3");
         SetBrush("ImageOutlineBrush", dark ? "#1AFFFFFF" : "#1A000000");

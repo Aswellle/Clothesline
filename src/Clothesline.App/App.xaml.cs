@@ -394,7 +394,7 @@ public partial class App : Application
             _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
             _shelfWindow.ShelfDropReceived += (_, data) => _ = HandleShelfDropAsync(data);
-            _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme));
+            _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
             _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
             _ = RefreshCardsAsync();
         }
@@ -842,7 +842,7 @@ public partial class App : Application
                     AutoStartHelper.SetEnabled(settings.AutoStart);
                     _tray?.UpdateMenu(BuildTrayMenu());
                     var shelf = EnsureShelfWindow();
-                    shelf.ApplyTheme(ThemeHelper.Resolve(settings.Theme));
+                    shelf.ApplyTheme(ThemeHelper.Resolve(settings.Theme), settings.RopeTheme);
                     shelf.SetAutoHide(settings.AutoHideSeconds);
                     _ = RefreshCardsAsync();
                     await Task.CompletedTask;

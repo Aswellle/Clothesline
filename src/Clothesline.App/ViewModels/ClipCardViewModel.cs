@@ -38,6 +38,7 @@ public sealed class ClipCardViewModel
             MissingFilesLabel = summary.ExistenceLabel;
             HasMissingFiles = summary.HasMissing;
             preview = options.HideFilePaths ? string.Empty : preview;
+            FileBadges = BuildFileBadges(entry.FileListJson);
         }
 
         PreviewText = options.ShowPreviewText ? preview : "内容已隐藏";
@@ -57,7 +58,51 @@ public sealed class ClipCardViewModel
     public string FileSummary { get; private set; } = string.Empty;
     public string MissingFilesLabel { get; private set; } = string.Empty;
     public bool HasMissingFiles { get; private set; }
+    public IReadOnlyList<FileKindInfo.Badge> FileBadges { get; private set; } = Array.Empty<FileKindInfo.Badge>();
     public string AccessibleName { get; }
+
+    /// <summary>True when an image card must not show the real thumbnail and
+    /// should fall back to a neutral placeholder instead of an empty area.</summary>
+    public bool ShowMediaPlaceholder => Kind == ClipKind.Image && IsAvailable && ThumbnailPath is null;
+
+    /// <summary>Distinct file-type badges (at most three, then a count chip).</summary>
+    private static IReadOnlyList<FileKindInfo.Badge> BuildFileBadges(string? fileListJson)
+    {
+        if (string.IsNullOrWhiteSpace(fileListJson))
+        {
+            return Array.Empty<FileKindInfo.Badge>();
+        }
+
+        try
+        {
+            var names = System.Text.Json.JsonSerializer.Deserialize<string[]>(fileListJson);
+            if (names is null || names.Length == 0)
+            {
+                return Array.Empty<FileKindInfo.Badge>();
+            }
+
+            var badges = new List<FileKindInfo.Badge>();
+            foreach (var name in names)
+            {
+                var badge = FileKindInfo.FromName(name);
+                if (badges.Count >= 3)
+                {
+                    return badges;
+                }
+
+                if (!badges.Any(b => b.Label == badge.Label))
+                {
+                    badges.Add(badge);
+                }
+            }
+
+            return badges;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return Array.Empty<FileKindInfo.Badge>();
+        }
+    }
 
     public string KindLabel => Kind switch
     {
