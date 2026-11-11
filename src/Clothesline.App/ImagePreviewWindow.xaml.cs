@@ -50,7 +50,7 @@ public partial class ImagePreviewWindow : Window
             ClampToWorkArea();
             _ownerHandle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             _dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-            FitToWindow();
+            Dispatcher.BeginInvoke(InitialView, System.Windows.Threading.DispatcherPriority.Loaded);
             UpdateInfo();
             Activate();
             Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(this).Handle);
@@ -109,6 +109,32 @@ public partial class ImagePreviewWindow : Window
         Height = Math.Min(Height, area.Height);
         Left = Math.Max(area.Left, Math.Min(Left, area.Right - Width));
         Top = Math.Max(area.Top, Math.Min(Top, area.Bottom - Height));
+    }
+
+    /// <summary>
+    /// Opens at 100% when the image fits at one physical pixel per image pixel
+    /// (crisp screenshots); only larger images start fitted.
+    /// </summary>
+    private void InitialView()
+    {
+        // Compare against the screen work area: if the whole image fits on the
+        // display at 1:1 physical pixels, open at 100% (crisp) even when the
+        // viewer window itself is narrower and will scroll.
+        var work = SystemParameters.WorkArea;
+        var oneToOne = 1.0 / Math.Max(0.1, _dpiScale);
+
+        var fitsAtOneToOne =
+            _current.PixelWidth * oneToOne <= work.Width &&
+            _current.PixelHeight * oneToOne <= work.Height;
+
+        if (fitsAtOneToOne)
+        {
+            SetScale(oneToOne);
+        }
+        else
+        {
+            FitToWindow();
+        }
     }
 
     /// <summary>
