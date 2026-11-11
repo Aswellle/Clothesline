@@ -120,19 +120,43 @@ public sealed class PayloadStore : IPayloadStore
     /// </summary>
     public string? ResolveThumbnailFullPath(string? relativePath)
     {
+        var fileName = ExtractThumbnailFileName(relativePath);
+        if (fileName is null)
+        {
+            return null;
+        }
+
+        var fullPath = Path.Combine(Path.GetDirectoryName(PayloadsDirectory)!, "thumbnails", fileName);
+        return File.Exists(fullPath) ? fullPath : null;
+    }
+
+    /// <summary>
+    /// Accepts the stored form "thumbnails\&lt;hash&gt;.png" as well as a bare file
+    /// name, and rejects anything that could escape the thumbnails directory.
+    /// </summary>
+    private static string? ExtractThumbnailFileName(string? relativePath)
+    {
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
         {
             return null;
         }
 
-        var fileName = Path.GetFileName(relativePath);
-        if (fileName.Length == 0 || fileName != relativePath)
+        var normalized = relativePath.Replace('/', '\\').Trim();
+        const string prefix = "thumbnails\\";
+        if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         {
-            return null; // only bare file names inside the thumbnails directory
+            normalized = normalized[prefix.Length..];
         }
 
-        var fullPath = Path.Combine(Path.GetDirectoryName(PayloadsDirectory)!, "thumbnails", fileName);
-        return File.Exists(fullPath) ? fullPath : null;
+        if (normalized.Length == 0 ||
+            normalized.Contains('\\') ||
+            normalized.Contains("..", StringComparison.Ordinal) ||
+            Path.GetFileName(normalized) != normalized)
+        {
+            return null;
+        }
+
+        return normalized;
     }
 
     /// <summary>
@@ -229,13 +253,8 @@ public sealed class PayloadStore : IPayloadStore
     /// <summary>Deletes a thumbnail by its stored relative path; ignores unsafe names.</summary>
     public void DeleteThumbnail(string? relativePath)
     {
-        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
-        {
-            return;
-        }
-
-        var fileName = Path.GetFileName(relativePath);
-        if (fileName.Length == 0 || fileName != relativePath)
+        var fileName = ExtractThumbnailFileName(relativePath);
+        if (fileName is null)
         {
             return;
         }

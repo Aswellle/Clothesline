@@ -132,6 +132,53 @@ public class PayloadStoreTests
     }
 
     [Fact]
+    public void Thumbnails_resolve_from_the_stored_relative_form_and_the_bare_name()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var dir = Path.Combine(storage.Root, "thumbnails");
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, "abc123.png"), new byte[] { 0x89, 0x50 });
+
+        var stored = store.ResolveThumbnailFullPath(@"thumbnails\abc123.png");
+        var bare = store.ResolveThumbnailFullPath("abc123.png");
+
+        Assert.NotNull(stored);
+        Assert.Equal(stored, bare);
+        Assert.True(File.Exists(stored));
+    }
+
+    [Fact]
+    public void Thumbnail_paths_outside_the_thumbnails_directory_are_rejected()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        Assert.Null(store.ResolveThumbnailFullPath(null));
+        Assert.Null(store.ResolveThumbnailFullPath(@"C:\Windows\x.png"));
+        Assert.Null(store.ResolveThumbnailFullPath(@"thumbnails\..\secret.png"));
+        Assert.Null(store.ResolveThumbnailFullPath(@"thumbnails\sub\x.png"));
+        Assert.Null(store.ResolveThumbnailFullPath("missing.png"));
+    }
+
+    [Fact]
+    public void DeleteThumbnail_removes_the_stored_relative_file()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var dir = Path.Combine(storage.Root, "thumbnails");
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, "deadbeef.png");
+        File.WriteAllBytes(file, new byte[] { 1 });
+
+        store.DeleteThumbnail(@"thumbnails\deadbeef.png");
+
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
     public void Bootstrapper_creates_full_layout()
     {
         var root = Path.Combine(Path.GetTempPath(), "clothesline-tests", Guid.NewGuid().ToString("N"));
