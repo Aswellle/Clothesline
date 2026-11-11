@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 using Clothesline.Core;
 
 namespace Clothesline.App.ViewModels;
@@ -18,24 +17,20 @@ public sealed class ClipCardViewModel
         IsPinned = entry.Pinned;
         ThumbnailPath = thumbnailPath; // already resolved to an absolute path by the caller
         IsAvailable = isAvailable;
+        HasRichText = entry.Formats.Any(f =>
+            f.FormatName.Equals(ClipboardFormats.HtmlFormatName, StringComparison.OrdinalIgnoreCase) ||
+            f.FormatName.Equals(ClipboardFormats.RichTextFormatName, StringComparison.OrdinalIgnoreCase));
 
-        if (entry.Kind == ClipKind.Files && entry.FileListJson is not null)
+        if (entry.Kind == ClipKind.Files)
         {
-            try
-            {
-                var paths = JsonSerializer.Deserialize<string[]>(entry.FileListJson);
-                if (paths is { Length: > 0 })
-                {
-                    FileCount = paths.Length;
-                    var firstName = Path.GetFileName(paths[0]);
-                    FileSummary = paths.Length == 1 ? firstName : $"{firstName} 等 {paths.Length} 项";
-                }
-            }
-            catch (JsonException)
-            {
-                FileSummary = "文件列表损坏";
-            }
+            // Metadata-only existence probe, bounded to a handful of paths per card.
+            var summary = FileListSummary.FromJson(entry.FileListJson, File.Exists, probeLimit: 5);
+            FileSummary = summary.FileSummary;
+            MissingFilesLabel = summary.ExistenceLabel;
+            HasMissingFiles = summary.HasMissing;
         }
+
+        AccessibleName = BuildAccessibleName();
     }
 
     public Guid Id { get; }
@@ -47,8 +42,11 @@ public sealed class ClipCardViewModel
     public bool IsPinned { get; }
     public string? ThumbnailPath { get; }
     public bool IsAvailable { get; }
-    public int FileCount { get; }
-    public string FileSummary { get; } = string.Empty;
+    public bool HasRichText { get; }
+    public string FileSummary { get; private set; } = string.Empty;
+    public string MissingFilesLabel { get; private set; } = string.Empty;
+    public bool HasMissingFiles { get; private set; }
+    public string AccessibleName { get; }
 
     public string KindLabel => Kind switch
     {
@@ -67,4 +65,24 @@ public sealed class ClipCardViewModel
         ClipKind.Files => "\uE8B7", // folder
         _ => "\uE7C3",
     };
+
+    private string BuildAccessibleName()
+    {
+        var summary = Kind switch
+        {
+            ClipKind.Files => FileSummary,
+            ClipKind.Image => $"{DisplayTitle} 图片".Trim(),
+            _ => PreviewText,
+        };
+
+        summary = summary.ReplaceLineEndings(" ");
+        if (summary.Length > 80)
+        {
+            summary = summary[..80] + "…";
+        }
+
+        var pinned = IsPinned ? "，已置顶" : string.Empty;
+        var unavailable = IsAvailable ? string.Empty : "，内容不可用";
+        return $"{KindLabel}卡片：{summary}，来源 {SourceName}{pinned}{unavailable}";
+    }
 }

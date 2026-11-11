@@ -44,21 +44,32 @@ public partial class ClotheslineWindow : Window
     public ForegroundTarget LastForeground => _lastForeground;
 
     /// <summary>Applies the light/dark palette to the shelf resources.</summary>
+    /// <summary>
+    /// Swaps the role-based colour tokens. Every brush referenced by the card
+    /// template is a DynamicResource so the swap repaints live cards.
+    /// </summary>
     public void ApplyTheme(string theme)
     {
         var dark = theme == "dark";
-        Resources["SurfaceBrush"] = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#2B2B30" : "#F5F5F8"));
-        Resources["SurfaceBorderBrush"] = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#3D3D44" : "#D8D8E0"));
-        Resources["TextBrush"] = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#F0F0F3" : "#1B1B1F"));
-        Resources["SubtleTextBrush"] = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#A5A5B0" : "#6B6B76"));
-        Resources["AccentBrush"] = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#7DA7D8" : "#3A6EA5"));
-        Resources["WarnBrush"] = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? "#E0B05C" : "#8A5A00"));
+        SetBrush("SurfaceBrush", dark ? "#2A2B30" : "#F7F8FA");
+        SetBrush("SurfaceBorderBrush", dark ? "#3C3E46" : "#DCDEE5");
+        SetBrush("TextBrush", dark ? "#F1F2F5" : "#181A1F");
+        SetBrush("SubtleTextBrush", dark ? "#A9ADB6" : "#5C616B");
+        SetBrush("AccentBrush", dark ? "#8FB6E4" : "#2F6299");
+        SetBrush("AccentSoftBrush", dark ? "#22303F" : "#E7EFF8");
+        SetBrush("WarnBrush", dark ? "#E4B768" : "#8A5300");
+        SetBrush("WarnSoftBrush", dark ? "#3A2C14" : "#FDF1DC");
+        SetBrush("PinBrush", dark ? "#A9744A" : "#C08A57");
+        SetBrush("RopeBrush", dark ? "#9A7A58" : "#7C6248");
+        SetBrush("RingBrush", dark ? "#BAC4D0" : "#9BA6B4");
+        SetBrush("RingHighlightBrush", dark ? "#586472" : "#E6ECF3");
+        SetBrush("ImageOutlineBrush", dark ? "#1AFFFFFF" : "#1A000000");
+    }
+
+    private void SetBrush(string key, string color)
+    {
+        Resources[key] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
     }
 
     /// <summary>Raised when the search entry is clicked.</summary>
@@ -319,7 +330,9 @@ public partial class ClotheslineWindow : Window
         StatusToast.Visibility = Visibility.Visible;
         var timer = new System.Windows.Threading.DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(1.6),
+            // Long enough to read a failure message without hovering; toasts
+            // that carry an outcome never rely on motion alone.
+            Interval = TimeSpan.FromSeconds(2.6),
         };
         timer.Tick += (_, _) =>
         {
