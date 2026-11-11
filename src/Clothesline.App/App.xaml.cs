@@ -455,7 +455,7 @@ public partial class App : Application
         // Keep payload files of the most recent removal for one-level undo;
         // the startup orphan sweep removes them when the app exits without undo.
         var entry = await Task.Run(() => _repository.GetById(card.Id));
-        var (paths, _) = await Task.Run(() => _repository.Delete(card.Id));
+        await Task.Run(() => _repository.Delete(card.Id));
 
         var previous = _lastRemoved;
         _lastRemoved = entry;
@@ -466,10 +466,6 @@ public partial class App : Application
 
         _tray?.UpdateMenu(BuildTrayMenu());
         _shelfWindow?.ViewModel.Remove(card.Id);
-        foreach (var path in paths)
-        {
-            TryDeletePayloadFile(path);
-        }
     }
 
     private async Task UndoLastRemovalAsync()
