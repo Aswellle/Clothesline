@@ -54,7 +54,26 @@
 4. **隐私标记内容不采集**（`RejectedPrivate code=private-marker`）在日志中持续出现
    （ZCode 自身的内部剪贴板操作带隐私标记），从反面验证了 fail-closed 采集在实机生效。
 
-## 4. 演示环境说明
+## 4. 交互补强轮验证（2026-11-12 第四轮）
+
+针对"超出可视区的卡片如何取用 / 搜索交接 / 细节丰富"的落地验证：
+
+| 验证点 | 操作 | 证据 |
+|---|---|---|
+| 溢出可发现 | 卡片超出可视宽度时右端出现圆形箭头 | `44-scroll-affordance.png` |
+| 滚轮横向滚动 | 滚轮在晾衣绳任意位置滚动，两端箭头随滚动状态出现/消失 | `45-wheel-scrolled.png`、`45b-strip.png` |
+| 搜索优雅交接 | 点击搜索芯片：晾衣绳退场 → 面板 180ms 上浮淡入 | `47-chip-to-search.png` |
+| 键盘置顶 | 搜索窗口 ↓ 选中后 `Ctrl+P`，行内出现置顶徽标并重新排序 | `48-search-kbd-pin.png` |
+| 键盘删除 | `Delete` 弹出确认框（归属搜索窗口，不被遮挡）→ 确定后行移除、选中行保持 | `49-search-kbd-delete.png`、`50-search-row-deleted.png` |
+| 全文提示 | 悬停搜索行显示完整内容提示 | `50-search-row-deleted.png`（选中行提示可见） |
+| 托盘快捷键提示 | 菜单第一项显示"显示晾衣绳（Ctrl+Alt+V）" | `51-tray-hotkey-hint.png` |
+
+过程中发现并修复：新建搜索窗口因 `IsLoaded` 误判而永不显示（`ShowSearchWindow` 的
+守卫误伤新实例）；滚轮处理器原挂在卡片条上、悬停空白处无效，移到整架根节点。
+Retention 验收用例在负载下暴露时序脆弱（快速覆盖会被合并为最新一代，属既定去重
+语义），改为逐条等待采集完成后再继续。
+
+## 5. 演示环境说明
 
 - 应用以 `--data-root artifacts\demo-data` 运行，全部数据（SQLite/payload/缩略图/日志）隔离在仓库
   `artifacts/` 下，未触碰真实用户数据目录；演示中多次覆盖真实剪贴板属演示必然。

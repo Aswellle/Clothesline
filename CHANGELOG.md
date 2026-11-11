@@ -5,6 +5,23 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-12 interaction round)
+
+- The shelf reveals off-screen cards: edge chevrons appear only when content
+  sits out of view, the mouse wheel scrolls the strip smoothly from anywhere
+  over the shelf, and every show starts at the newest card (ScrollHints
+  covered by unit tests).
+- Hovering the shelf pauses the auto-hide countdown; leaving resumes it.
+- The search window takes over with a graceful handoff: the shelf finishes
+  its exit before the panel eases in (respecting system animation settings).
+- Search rows can be pinned (Ctrl+P) and deleted (Delete, with confirmation
+  owned to the panel) from the keyboard; rows show a pinned badge, a
+  missing-files badge and a full-text tooltip; footer hints use user language.
+- Failure toasts (copy failure, pin limit, listener stopped, restore failure)
+  stay until the next action or the shelf hides; success toasts auto-dismiss.
+- The tray menu shows the current hotkey ("显示晾衣绳（Ctrl+Alt+V）") and the
+  empty state mentions wheel/chevron scrolling and right-click management.
+
 ### Fixed (2026-11-12 demo round)
 
 - Deleting a card no longer deletes its payload files immediately, so the tray's
