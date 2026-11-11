@@ -200,6 +200,7 @@ public partial class ClotheslineWindow : Window
     {
         _autoHideTimer.Stop();
         _isShown = false;
+        StatusToast.Visibility = Visibility.Hidden; // clear any sticky toast
 
         if (Visibility != Visibility.Visible || _isAnimatingHide)
         {
@@ -501,10 +502,20 @@ public partial class ClotheslineWindow : Window
         }
     }
 
-    public void ShowStatus(string message)
+    /// <summary>
+    /// Shows the status toast. Sticky toasts (failures and dead-end states)
+    /// stay until the next status or the shelf hides, so the user can always
+    /// read and act on them; success toasts dismiss themselves.
+    /// </summary>
+    public void ShowStatus(string message, bool sticky = false)
     {
         StatusText.Text = message;
         StatusToast.Visibility = Visibility.Visible;
+        if (sticky)
+        {
+            return;
+        }
+
         var timer = new System.Windows.Threading.DispatcherTimer
         {
             // Long enough to read a failure message without hovering; toasts

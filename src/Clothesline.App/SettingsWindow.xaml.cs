@@ -66,19 +66,7 @@ public partial class SettingsWindow : Window
         ExclusionsBox.Text = string.Join("\n", s.ExcludedProcesses);
     }
 
-    private static string DescribeHotkey(uint modifiers, uint vk)
-    {
-        var parts = new List<string>();
-        if ((modifiers & Win32.ModControl) != 0) parts.Add("Ctrl");
-        if ((modifiers & Win32.ModAlt) != 0) parts.Add("Alt");
-        if ((modifiers & Win32.ModShift) != 0) parts.Add("Shift");
-        if ((modifiers & Win32.ModWin) != 0) parts.Add("Win");
-        // Key names via the framework mapping so digits, F-keys and punctuation
-        // render correctly ((char)vk only works for letters).
-        var key = KeyInterop.KeyFromVirtualKey((int)vk);
-        parts.Add(key.ToString());
-        return string.Join("+", parts);
-    }
+    private static string DescribeHotkey(uint modifiers, uint vk) => HotkeyText.Describe(modifiers, vk);
 
     private void HotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {

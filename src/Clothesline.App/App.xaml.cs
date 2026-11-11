@@ -239,7 +239,7 @@ public partial class App : Application
 
         _hotkey = new GlobalHotkeyService();
         _hotkey.Activated += OnHotkeyActivated;
-        _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}"));
+        _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}", sticky: true));
         _hotkey.Start(new HotkeyCombination(_settings.HotkeyModifiers, _settings.HotkeyVirtualKey));
 
         _tray = new TrayIconService();
@@ -252,7 +252,7 @@ public partial class App : Application
 
     private IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> BuildTrayMenu() => new[]
     {
-        (1, "显示晾衣绳", false, true),
+        (1, $"显示晾衣绳（{HotkeyText.Describe(_settings.HotkeyModifiers, _settings.HotkeyVirtualKey)}）", false, true),
         (2, _paused ? "继续采集" : "暂停采集", _paused, true),
         (3, "搜索历史", false, true),
         (4, "设置", false, true),
@@ -315,7 +315,7 @@ public partial class App : Application
         {
             if (_listenerRestarts >= 3)
             {
-                ShowStatus("剪贴板监听已停止，请重启应用");
+                ShowStatus("剪贴板监听已停止，请重启应用", sticky: true);
                 return;
             }
 
@@ -348,7 +348,7 @@ public partial class App : Application
         catch (Exception)
         {
             _log?.Error("listener", "restart-failed");
-            ShowStatus("剪贴板监听恢复失败");
+            ShowStatus("剪贴板监听恢复失败", sticky: true);
         }
     }
 
@@ -384,7 +384,7 @@ public partial class App : Application
                             shelf.LastForeground, status);
                     }
 
-                    shelf.ShowStatus(status);
+                    shelf.ShowStatus(status, sticky: IsFailureStatus(status));
                 },
                 card => dragService?.BuildDragDataAsync(card, CancellationToken.None) ?? Task.FromResult<DataObject?>(null));
             _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();
@@ -402,7 +402,9 @@ public partial class App : Application
         return _shelfWindow;
     }
 
-    private async Task TogglePinAsync(ViewModels.ClipCardViewModel card)
+    private Task TogglePinAsync(ViewModels.ClipCardViewModel card) => TogglePinByIdAsync(card.Id);
+
+    private async Task TogglePinByIdAsync(Guid id)
     {
         if (_repository is null)
         {
@@ -411,7 +413,7 @@ public partial class App : Application
 
         var (pinAllowed, newPinned) = await Task.Run(() =>
         {
-            var entry = _repository.GetById(card.Id);
+            var entry = _repository.GetById(id);
             if (entry is null)
             {
                 return (false, false);
@@ -422,13 +424,13 @@ public partial class App : Application
                 return (false, false);
             }
 
-            _repository.SetPinned(card.Id, !entry.Pinned);
+            _repository.SetPinned(id, !entry.Pinned);
             return (true, !entry.Pinned);
         });
 
         if (!pinAllowed)
         {
-            ShowStatus("置顶数量已达上限");
+            ShowStatus("置顶数量已达上限", sticky: true);
             return;
         }
 
@@ -437,25 +439,44 @@ public partial class App : Application
 
     private ClipEntry? _lastRemoved;
 
-    private async Task DeleteCardAsync(ViewModels.ClipCardViewModel card)
+    private Task DeleteCardAsync(ViewModels.ClipCardViewModel card) => DeleteByIdAsync(card.Id);
+
+    /// <summary>Deletes are confirmed modally; own the dialog to the search
+    /// window when it is open so the topmost panel cannot cover it.</summary>
+    private MessageBoxResult ShowDeleteConfirm()
+    {
+        var text = "确定删除这条历史吗？可在托盘菜单撤销一次。";
+        if (_searchWindow is { IsLoaded: true } open && open.Visibility == Visibility.Visible)
+        {
+            return MessageBox.Show(open, text, "Clothesline", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        }
+
+        return MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+    }
+
+    /// <summary>Deletes one history entry by id after confirmation; returns
+    /// true when the row was actually removed (false = cancelled).</summary>
+    private async Task<bool> DeleteByIdAsync(Guid id)
     {
         if (_repository is null || _payloads is null)
         {
-            return;
+            return false;
         }
 
-        var confirm = MessageBox.Show(
-            "确定删除这条历史吗？可在托盘菜单撤销一次。", "Clothesline",
-            MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        var confirm = ShowDeleteConfirm();
         if (confirm != MessageBoxResult.OK)
         {
-            return;
+            return false;
+        }
+        if (confirm != MessageBoxResult.OK)
+        {
+            return false;
         }
 
         // Keep payload files of the most recent removal for one-level undo;
         // the startup orphan sweep removes them when the app exits without undo.
-        var entry = await Task.Run(() => _repository.GetById(card.Id));
-        await Task.Run(() => _repository.Delete(card.Id));
+        var entry = await Task.Run(() => _repository.GetById(id));
+        await Task.Run(() => _repository.Delete(id));
 
         var previous = _lastRemoved;
         _lastRemoved = entry;
@@ -465,7 +486,8 @@ public partial class App : Application
         }
 
         _tray?.UpdateMenu(BuildTrayMenu());
-        _shelfWindow?.ViewModel.Remove(card.Id);
+        _shelfWindow?.ViewModel.Remove(id);
+        return true;
     }
 
     private async Task UndoLastRemovalAsync()
@@ -511,7 +533,7 @@ public partial class App : Application
         }
         catch (Exception)
         {
-            ShowStatus("恢复失败：内容已不可用");
+            ShowStatus("恢复失败：内容已不可用", sticky: true);
         }
     }
 
@@ -571,6 +593,9 @@ public partial class App : Application
 
     private void OpenSearchWindow()
     {
+        // Graceful handoff: let the shelf finish its exit before the search
+        // panel rises, so the two never fight for attention.
+        var shelfWasVisible = _shelfWindow is { Visibility: Visibility.Visible };
         _shelfWindow?.HideShelf();
         if (_searchWindow is null || !_searchWindow.IsLoaded)
         {
@@ -588,7 +613,32 @@ public partial class App : Application
                         ? "复制服务不可用"
                         : await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
                 },
-                status => _shelfWindow?.ShowStatus(status));
+                ReportSearchOutcome,
+                async row => await TogglePinByIdAsync(row.Id),
+                async row => await DeleteByIdAsync(row.Id));
+        }
+
+        if (shelfWasVisible)
+        {
+            var open = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(170) };
+            open.Tick += (_, _) =>
+            {
+                open.Stop();
+                ShowSearchWindow();
+            };
+            open.Start();
+        }
+        else
+        {
+            ShowSearchWindow();
+        }
+    }
+
+    private void ShowSearchWindow()
+    {
+        if (_searchWindow is null || !_searchWindow.IsLoaded)
+        {
+            return;
         }
 
         _searchWindow.Show();
@@ -596,6 +646,15 @@ public partial class App : Application
         _searchWindow.Focus();
         Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(_searchWindow).Handle);
         _ = _searchWindow.ViewModel.ReloadAsync();
+    }
+
+    /// <summary>Reports a search outcome on the shelf so the toast is visible
+    /// where the user's attention returns after the panel closes.</summary>
+    private void ReportSearchOutcome(string status)
+    {
+        var shelf = EnsureShelfWindow();
+        shelf.ShowShelf();
+        shelf.ShowStatus(status, sticky: IsFailureStatus(status));
     }
 
     private async Task OpenImagePreviewAsync(ViewModels.ClipCardViewModel card)
@@ -609,7 +668,7 @@ public partial class App : Application
         var png = await copyService.GetPreviewPngAsync(card.Id, CancellationToken.None);
         if (png is null)
         {
-            ShowStatus("图片不可用");
+            ShowStatus("图片不可用", sticky: true);
             return;
         }
 
@@ -627,7 +686,7 @@ public partial class App : Application
         }
 
         var status = await copyService.CopyAsPngAsync(card.Id, CancellationToken.None);
-        shelf.ShowStatus(status);
+        shelf.ShowStatus(status, sticky: IsFailureStatus(status));
     }
 
     /// <summary>
@@ -645,7 +704,7 @@ public partial class App : Application
         var payloads = await Task.Run(() => ExtractDropPayloads(data));
         if (payloads.Count == 0)
         {
-            ShowStatus("没有可识别的拖入内容");
+            ShowStatus("没有可识别的拖入内容", sticky: true);
             return;
         }
 
@@ -659,7 +718,7 @@ public partial class App : Application
         var entry = await Task.Run(() => pipeline.CaptureAsync(generation, CancellationToken.None));
         if (entry is null)
         {
-            ShowStatus("拖入内容未采集");
+            ShowStatus("拖入内容未采集", sticky: true);
         }
     }
 
@@ -739,7 +798,7 @@ public partial class App : Application
         };
 
         _log?.Warn("capture", $"user-visible capture failure: {outcome.Decision} code={outcome.FailureCode}");
-        Dispatcher.BeginInvoke(() => EnsureShelfWindow().ShowStatus(message));
+        Dispatcher.BeginInvoke(() => EnsureShelfWindow().ShowStatus(message, sticky: true));
     }
 
     private void OnClipStored(object? sender, ClipEntry entry)
@@ -796,7 +855,13 @@ public partial class App : Application
         Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(_settingsWindow).Handle);
     }
 
-    private void ShowStatus(string message) => EnsureShelfWindow().ShowStatus(message);
+    private void ShowStatus(string message, bool sticky = false) =>
+        EnsureShelfWindow().ShowStatus(message, sticky);
+
+    /// <summary>Copy-flow statuses other than the two success strings are
+    /// failures and must stay on screen until the user moves on.</summary>
+    private static bool IsFailureStatus(string status) =>
+        status is not ("已复制到剪贴板" or "已复制为 PNG");
 
     private static void SmokeTrace(string message)
     {
