@@ -26,6 +26,9 @@ public sealed record AppSettings
     public int AutoHideSeconds { get; init; } = 8;
     public string Theme { get; init; } = "system"; // system | light | dark
 
+    /// <summary>Rope/pin colour preset; see RopeThemes (walnut is the default).</summary>
+    public string RopeTheme { get; init; } = "walnut";
+
     public int MaxEntries { get; init; } = ClipboardFormats.DefaultMaxEntries;
     public long TotalBudgetBytes { get; init; } = ClipboardFormats.DefaultTotalBudgetBytes;
     public int MaxPinned { get; init; } = ClipboardFormats.DefaultMaxPinned;

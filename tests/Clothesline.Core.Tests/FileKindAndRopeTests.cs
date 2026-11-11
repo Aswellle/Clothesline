@@ -1,0 +1,91 @@
+using Clothesline.Core;
+using Xunit;
+
+namespace Clothesline.Core.Tests;
+
+public class FileKindInfoTests
+{
+    [Theory]
+    [InlineData("报告.pdf", "PDF")]
+    [InlineData("会议纪要.docx", "文档")]
+    [InlineData("notes.txt", "文档")]
+    [InlineData("README.md", "文档")]
+    [InlineData("预算.xlsx", "表格")]
+    [InlineData("数据.csv", "表格")]
+    [InlineData("提案.pptx", "演示")]
+    [InlineData("截图.png", "图片")]
+    [InlineData("照片.jpeg", "图片")]
+    [InlineData("宣传片.mp4", "音视频")]
+    [InlineData("录音.mp3", "音视频")]
+    [InlineData("备份.zip", "压缩包")]
+    [InlineData("安装包.exe", "安装包")]
+    [InlineData("程序.msi", "安装包")]
+    [InlineData("index.ts", "代码")]
+    [InlineData("config.json", "代码")]
+    public void FromName_maps_common_extensions_to_badges(string fileName, string expectedLabel)
+    {
+        Assert.Equal(expectedLabel, FileKindInfo.FromName(fileName).Label);
+    }
+
+    [Fact]
+    public void FromName_is_case_insensitive()
+    {
+        Assert.Equal("音视频", FileKindInfo.FromName("clip.MP4").Label);
+        Assert.Equal("PDF", FileKindInfo.FromName("manual.Pdf").Label);
+    }
+
+    [Theory]
+    [InlineData("没有扩展名")]
+    [InlineData("archive.unknownext")]
+    [InlineData("")]
+    public void FromName_falls_back_to_a_generic_badge(string fileName)
+    {
+        var badge = FileKindInfo.FromName(fileName);
+        Assert.Equal("文件", badge.Label);
+        Assert.False(string.IsNullOrEmpty(badge.Glyph));
+    }
+}
+
+public class RopeThemesTests
+{
+    [Fact]
+    public void Keys_starts_with_the_default_and_contains_no_duplicates()
+    {
+        Assert.Equal("walnut", RopeThemes.Keys[0]);
+        Assert.Equal(RopeThemes.Keys.Count, RopeThemes.Keys.Distinct().Count());
+        Assert.True(RopeThemes.Keys.Count >= 5);
+    }
+
+    [Fact]
+    public void Resolve_returns_the_requested_preset()
+    {
+        var light = RopeThemes.Resolve("indigo", dark: false);
+        var dark = RopeThemes.Resolve("indigo", dark: true);
+        Assert.NotEqual(light.Rope, dark.Rope);
+        Assert.NotEqual(RopeThemes.Resolve("walnut", dark: false).Rope, light.Rope);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("does-not-exist")]
+    public void Resolve_falls_back_to_walnut_for_unknown_keys(string? theme)
+    {
+        var expected = RopeThemes.Resolve("walnut", dark: false);
+        Assert.Equal(expected, RopeThemes.Resolve(theme, dark: false));
+    }
+
+    [Fact]
+    public void Palettes_stay_low_key_hex_colors()
+    {
+        foreach (var key in RopeThemes.Keys)
+        {
+            var light = RopeThemes.Resolve(key, dark: false);
+            var dark = RopeThemes.Resolve(key, dark: true);
+            foreach (var color in new[] { light.Rope, light.Pin, dark.Rope, dark.Pin })
+            {
+                Assert.Matches("^#[0-9A-Fa-f]{6}$", color);
+            }
+        }
+    }
+}
