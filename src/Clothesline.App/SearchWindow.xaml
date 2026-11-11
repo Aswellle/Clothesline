@@ -2,38 +2,56 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="搜索剪贴板历史"
-        Width="560" Height="460"
+        Width="620" Height="560"
+        MinWidth="460" MinHeight="360"
         WindowStartupLocation="CenterScreen"
         Topmost="True"
         ShowInTaskbar="False"
         Background="#FBFBFD"
+        UseLayoutRounding="True"
         AutomationProperties.Name="搜索窗口">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="TextBrush" Color="#1B1B1F" />
-        <SolidColorBrush x:Key="SubtleTextBrush" Color="#6B6B76" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#3A6EA5" />
-        <SolidColorBrush x:Key="BorderBrush" Color="#D8D8E0" />
+        <SolidColorBrush x:Key="TextBrush" Color="#181A1F" />
+        <SolidColorBrush x:Key="SubtleTextBrush" Color="#5C616B" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#2F6299" />
+        <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
+        <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7EFF8" />
+        <SolidColorBrush x:Key="WarnBrush" Color="#8A5300" />
+        <SolidColorBrush x:Key="WarnSoftBrush" Color="#FDF1DC" />
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </Window.Resources>
 
-    <Grid Margin="12">
+    <Grid Margin="16,14,16,12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <Border Background="White" BorderBrush="{StaticResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="10,7">
-                <TextBox x:Name="QueryBox" FontSize="14" BorderThickness="0"
+        <!-- Query -->
+        <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="1" CornerRadius="10" Padding="12,9">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Text="&#xE721;" FontFamily="Segoe MDL2 Assets"
+                           FontSize="14" Foreground="{StaticResource SubtleTextBrush}"
+                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox x:Name="QueryBox" FontSize="15" BorderThickness="0" Background="Transparent"
+                         VerticalContentAlignment="Center"
                          AutomationProperties.Name="搜索查询"
+                         AutomationProperties.HelpText="搜索文本、链接、文件名与来源应用"
                          TextChanged="QueryBox_TextChanged"
                          PreviewKeyDown="QueryBox_PreviewKeyDown" />
-            </Border>
+            </DockPanel>
+        </Border>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                <ComboBox x:Name="KindFilterBox" Width="96" FontSize="11.5"
+        <!-- Filters and result count -->
+        <Grid Grid.Row="1" Margin="0,10,0,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="筛选" FontSize="11.5" VerticalAlignment="Center"
+                           Foreground="{StaticResource SubtleTextBrush}" />
+                <ComboBox x:Name="KindFilterBox" Width="104" FontSize="11.5" Margin="10,0,0,0"
                           SelectionChanged="Filter_SelectionChanged"
                           AutomationProperties.Name="内容类型筛选">
                     <ComboBoxItem Content="全部类型" Tag="" IsSelected="True" />
@@ -42,7 +60,7 @@
                     <ComboBoxItem Content="图片" Tag="Image" />
                     <ComboBoxItem Content="文件" Tag="Files" />
                 </ComboBox>
-                <ComboBox x:Name="TimeFilterBox" Width="96" FontSize="11.5" Margin="8,0,0,0"
+                <ComboBox x:Name="TimeFilterBox" Width="104" FontSize="11.5" Margin="8,0,0,0"
                           SelectionChanged="Filter_SelectionChanged"
                           AutomationProperties.Name="时间筛选">
                     <ComboBoxItem Content="全部时间" Tag="0" IsSelected="True" />
@@ -51,48 +69,78 @@
                     <ComboBoxItem Content="近 30 天" Tag="30" />
                 </ComboBox>
             </StackPanel>
-        </StackPanel>
 
-        <ListBox Grid.Row="1" x:Name="ResultsList" Margin="0,10,0,0"
-                 ItemsSource="{Binding Results}"
-                 SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
-                 BorderThickness="0" Background="Transparent"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 AutomationProperties.Name="搜索结果"
-                 MouseLeftButtonUp="ResultsList_MouseLeftButtonUp">
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="Padding" Value="10,7" />
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding KindGlyph}" FontFamily="Segoe MDL2 Assets"
-                                   FontSize="14" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Margin="10,0,8,0">
-                            <TextBlock Text="{Binding PreviewText}" FontSize="12.5" Foreground="{StaticResource TextBrush}"
-                                       TextTrimming="CharacterEllipsis" MaxHeight="32" TextWrapping="Wrap" />
-                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                <TextBlock Text="{Binding KindLabel}" FontSize="10.5" Foreground="{StaticResource AccentBrush}" />
-                                <TextBlock Text="{Binding SourceName}" FontSize="10.5" Foreground="{StaticResource SubtleTextBrush}" Margin="8,0,0,0" />
+            <TextBlock x:Name="CountText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       FontSize="11.5" Foreground="{StaticResource SubtleTextBrush}"
+                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+
+        <!-- Results -->
+        <Border Grid.Row="2" Margin="0,10,0,0" Background="White"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10">
+            <ListBox x:Name="ResultsList"
+                     ItemsSource="{Binding Results}"
+                     SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                     BorderThickness="0" Background="Transparent"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="搜索结果"
+                     MouseLeftButtonUp="ResultsList_MouseLeftButtonUp">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="12,9" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding PrimaryText}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="{StaticResource AccentSoftBrush}"
+                                    CornerRadius="5" Padding="6,3" VerticalAlignment="Top" Margin="0,1,0,0">
+                                <TextBlock Text="{Binding KindGlyph}" FontFamily="Segoe MDL2 Assets"
+                                           FontSize="12" Foreground="{StaticResource AccentBrush}" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Margin="10,0,10,0">
+                                <TextBlock Text="{Binding PrimaryText}" FontSize="13"
+                                           Foreground="{StaticResource TextBrush}"
+                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                    <TextBlock Text="{Binding KindLabel}" FontSize="10.5"
+                                               Foreground="{StaticResource AccentBrush}" />
+                                    <TextBlock Text=" · " FontSize="10.5" Foreground="{StaticResource SubtleTextBrush}" />
+                                    <TextBlock Text="{Binding SourceName}" FontSize="10.5"
+                                               Foreground="{StaticResource SubtleTextBrush}" />
+                                    <Border Background="{StaticResource WarnSoftBrush}" CornerRadius="4" Padding="5,1"
+                                            Margin="8,0,0,0"
+                                            Visibility="{Binding HasMissingFiles, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding MissingFilesLabel}" FontSize="10"
+                                                   Foreground="{StaticResource WarnBrush}" />
+                                    </Border>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="10.5"
-                                   Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Top" />
-                    </Grid>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
 
-        <TextBlock Grid.Row="2" Margin="2,8,0,0" FontSize="10.5"
-                   Foreground="{StaticResource SubtleTextBrush}"
-                   Text="Enter 复制选中项并关闭 · Esc 关闭 · 上下键选择" />
+                            <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="10.5"
+                                       Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Top"
+                                       Typography.NumeralAlignment="Tabular" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!-- Footer hints -->
+        <Grid Grid.Row="3" Margin="2,8,2,0">
+            <TextBlock FontSize="11" Foreground="{StaticResource SubtleTextBrush}"
+                       Text="↑↓ 选择 · Enter 复制并关闭 · Esc 关闭" />
+            <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource SubtleTextBrush}"
+                       Text="Unicode 规范化 · 忽略大小写" />
+        </Grid>
     </Grid>
 </Window>

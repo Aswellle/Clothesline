@@ -585,7 +585,8 @@ public partial class App : Application
                     return copyService is null
                         ? "复制服务不可用"
                         : await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
-                });
+                },
+                status => _shelfWindow?.ShowStatus(status));
         }
 
         _searchWindow.Show();

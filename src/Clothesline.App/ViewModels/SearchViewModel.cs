@@ -22,9 +22,14 @@ public sealed class SearchViewModel
     /// <summary>Time filter: only entries copied at or after this unix-ms timestamp.</summary>
     public long? SinceUtcMs { get; set; }
 
-    public ObservableCollection<ClipCardViewModel> Results { get; } = new();
+    public ObservableCollection<SearchResultViewModel> Results { get; } = new();
 
     public int SelectedIndex { get; set; } = -1;
+
+    public int VisibleCount => Results.Count;
+
+    /// <summary>Human-readable result count for the status line.</summary>
+    public string CountText => Results.Count == 0 ? "没有匹配的历史" : $"{Results.Count} 条结果";
 
     public SearchViewModel(
         Func<Task<IReadOnlyList<ClipEntry>>> loadEntries,
@@ -50,7 +55,7 @@ public sealed class SearchViewModel
         Results.Clear();
         foreach (var entry in filtered)
         {
-            Results.Add(new ClipCardViewModel(entry, _thumbnailResolver(entry), _availabilityChecker(entry)));
+            Results.Add(new SearchResultViewModel(entry, _thumbnailResolver(entry), _availabilityChecker(entry)));
             if (Results.Count >= 100)
             {
                 break;
@@ -60,7 +65,7 @@ public sealed class SearchViewModel
         SelectedIndex = Results.Count > 0 ? 0 : -1;
     }
 
-    public ClipCardViewModel? Selected => SelectedIndex >= 0 && SelectedIndex < Results.Count
+    public SearchResultViewModel? Selected => SelectedIndex >= 0 && SelectedIndex < Results.Count
         ? Results[SelectedIndex]
         : null;
 }

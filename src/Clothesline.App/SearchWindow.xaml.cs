@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Clothesline.App.ViewModels;
 using Clothesline.Core;
@@ -8,12 +9,13 @@ namespace Clothesline.App;
 /// <summary>
 /// Explicitly activated search window (ADR-006): the non-activating overlay
 /// cannot reliably receive keyboard input, so search gets its own focusable
-/// window. Enter copies the selected card; Escape closes.
+/// window. Enter copies the selected card and closes; Escape closes.
 /// </summary>
 public partial class SearchWindow : Window
 {
     private readonly SearchViewModel _viewModel;
-    private readonly Func<ClipCardViewModel, Task<string>> _copyHandler;
+    private readonly Func<SearchResultViewModel, Task<string>> _copyHandler;
+    private readonly Action<string>? _statusSink;
 
     public SearchViewModel ViewModel => _viewModel;
 
@@ -21,11 +23,13 @@ public partial class SearchWindow : Window
         Func<Task<IReadOnlyList<ClipEntry>>> loadEntries,
         Func<ClipEntry, bool> availabilityChecker,
         Func<ClipEntry, string?> thumbnailResolver,
-        Func<ClipCardViewModel, Task<string>> copyHandler)
+        Func<SearchResultViewModel, Task<string>> copyHandler,
+        Action<string>? statusSink = null)
     {
         InitializeComponent();
         _viewModel = new SearchViewModel(loadEntries, availabilityChecker, thumbnailResolver);
         _copyHandler = copyHandler;
+        _statusSink = statusSink;
         DataContext = _viewModel;
         Loaded += (_, _) =>
         {
@@ -37,13 +41,13 @@ public partial class SearchWindow : Window
         };
     }
 
-    private void QueryBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    private void QueryBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         _viewModel.Query = QueryBox.Text;
-        _viewModel.Apply();
+        UpdateResults();
     }
 
-    private void Filter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // ComboBoxItem IsSelected="True" fires during XAML initialization,
         // before the constructor assigned the view model.
@@ -52,10 +56,10 @@ public partial class SearchWindow : Window
             return;
         }
 
-        var kindTag = (KindFilterBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string;
+        var kindTag = (KindFilterBox.SelectedItem as ComboBoxItem)?.Tag as string;
         _viewModel.KindFilter = Enum.TryParse<ClipKind>(kindTag, out var kind) ? kind : null;
 
-        var daysTag = (TimeFilterBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string;
+        var daysTag = (TimeFilterBox.SelectedItem as ComboBoxItem)?.Tag as string;
         if (int.TryParse(daysTag, out var days) && days > 0)
         {
             _viewModel.SinceUtcMs = DateTimeOffset.UtcNow
@@ -66,7 +70,13 @@ public partial class SearchWindow : Window
             _viewModel.SinceUtcMs = null;
         }
 
+        UpdateResults();
+    }
+
+    private void UpdateResults()
+    {
         _viewModel.Apply();
+        CountText.Text = _viewModel.CountText;
     }
 
     private void QueryBox_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -108,6 +118,10 @@ public partial class SearchWindow : Window
     private void ResultsList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
         _ = CopySelectedAsync();
 
+    /// <summary>
+    /// Copies the selection, closes and reports the outcome through the shelf
+    /// toast instead of a modal dialog (no blocking interruption, better-interface).
+    /// </summary>
     private async Task CopySelectedAsync()
     {
         var selected = _viewModel.Selected;
@@ -116,8 +130,17 @@ public partial class SearchWindow : Window
             return;
         }
 
-        var status = await _copyHandler(selected);
+        string status;
+        try
+        {
+            status = await _copyHandler(selected);
+        }
+        catch (Exception)
+        {
+            status = "复制失败";
+        }
+
         Close();
-        MessageBox.Show(this, status, "Clothesline", MessageBoxButton.OK, MessageBoxImage.Information);
+        _statusSink?.Invoke(status);
     }
 }
