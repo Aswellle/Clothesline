@@ -31,6 +31,20 @@ public partial class SettingsWindow : Window
         };
     }
 
+    private void SectionNav_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string name)
+        {
+            return;
+        }
+
+        if (FindName(name) is FrameworkElement section && SectionScroll is not null)
+        {
+            var offset = section.TranslatePoint(new Point(0, 0), SectionScroll).Y;
+            SectionScroll.ScrollToVerticalOffset(Math.Max(0, offset - 8));
+        }
+    }
+
     /// <summary>Keeps the whole window (title bar included) inside the work area.</summary>
     private void ClampToWorkArea()
     {

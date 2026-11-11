@@ -109,22 +109,39 @@
                             Click="ZoomIn_Click" AutomationProperties.Name="放大"
                             ToolTip="放大（Ctrl++）" />
                     <Border Style="{StaticResource SeparatorLine}" />
-                    <Button Style="{StaticResource ToolButton}" Content="&#xE7AD;" FontFamily="Segoe MDL2 Assets"
-                            Click="RotateLeft_Click" AutomationProperties.Name="逆时针旋转 90 度"
-                            ToolTip="逆时针旋转（Shift+R）" />
-                    <Button Style="{StaticResource ToolButton}" Content="&#xE7AD;" FontFamily="Segoe MDL2 Assets"
-                            Click="RotateRight_Click" AutomationProperties.Name="顺时针旋转 90 度"
-                            ToolTip="顺时针旋转（R）" RenderTransformOrigin="0.5,0.5">
-                        <Button.RenderTransform>
-                            <ScaleTransform ScaleX="-1" />
-                        </Button.RenderTransform>
+                    <Button Style="{StaticResource ToolButton}" Click="RotateLeft_Click"
+                            AutomationProperties.Name="逆时针旋转 90 度" ToolTip="逆时针旋转（Shift+R）">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" />
+                            <TextBlock Text="左转" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolButton}" Content="&#xE8AB;" FontFamily="Segoe MDL2 Assets"
-                            Click="FlipHorizontal_Click" AutomationProperties.Name="水平翻转"
-                            ToolTip="水平翻转" />
-                    <Button Style="{StaticResource ToolButton}" Content="&#xE8AC;" FontFamily="Segoe MDL2 Assets"
-                            Click="FlipVertical_Click" AutomationProperties.Name="垂直翻转"
-                            ToolTip="垂直翻转" />
+                    <Button Style="{StaticResource ToolButton}" Click="RotateRight_Click"
+                            AutomationProperties.Name="顺时针旋转 90 度" ToolTip="顺时针旋转（R）">
+                        <StackPanel Orientation="Horizontal">
+                            <!-- Mirror only the glyph: the label must stay readable. -->
+                            <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center">
+                                <TextBlock.RenderTransform>
+                                    <ScaleTransform ScaleX="-1" />
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
+                            <TextBlock Text="右转" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" Click="FlipHorizontal_Click"
+                            AutomationProperties.Name="水平翻转" ToolTip="水平翻转">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8E8;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" />
+                            <TextBlock Text="横翻" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" Click="FlipVertical_Click"
+                            AutomationProperties.Name="垂直翻转" ToolTip="垂直翻转">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8AC;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" />
+                            <TextBlock Text="竖翻" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource ToolButton}" Content="重置"
                             Click="Reset_Click" AutomationProperties.Name="重置变换" />
                 </StackPanel>

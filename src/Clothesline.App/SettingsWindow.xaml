@@ -16,6 +16,17 @@
         <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
         <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
 
+        <Style x:Key="SectionNavButton" TargetType="Button">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="Foreground" Value="#2F6299" />
+            <Setter Property="Background" Value="#E7EFF8" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding RelativeSource={RelativeSource Self}, Path=Content}" />
+        </Style>
+
         <Style x:Key="SectionHeader" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -93,9 +104,18 @@
             </Grid>
         </Border>
 
-        <ScrollViewer Padding="20,4,20,16" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="SectionScroll" Padding="20,4,20,16" VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <TextBlock Text="采集与隐私" Style="{StaticResource SectionHeader}" Margin="0,10,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                    <TextBlock Text="跳转到：" FontSize="11" Foreground="#5C616B" VerticalAlignment="Center" />
+                    <Button Content="采集" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionCapture" />
+                    <Button Content="排除" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionExclusions" />
+                    <Button Content="快捷键" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionHotkey" />
+                    <Button Content="容量" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionRetention" />
+                    <Button Content="隐私显示" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionPrivacy" />
+                    <Button Content="外观" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionAppearance" />
+                </StackPanel>
+                <TextBlock x:Name="SectionCapture" Text="采集与隐私" Style="{StaticResource SectionHeader}" Margin="0,10,0,0" />
                 <CheckBox x:Name="CaptureTextCheck" Content="捕获文本" Style="{StaticResource OptionCheck}"
                           AutomationProperties.Name="捕获文本" />
                 <CheckBox x:Name="CaptureImageCheck" Content="捕获图片（PNG / DIB）" Style="{StaticResource OptionCheck}"
@@ -105,7 +125,7 @@
                 <TextBlock Style="{StaticResource HelpText}"
                            Text="密码、瞬态、隐藏内容等公开隐私标记始终不会被采集；未知自定义格式不会被读取。" />
 
-                <TextBlock Text="排除的应用" Style="{StaticResource SectionHeader}" />
+                <TextBlock x:Name="SectionExclusions" Text="排除的应用" Style="{StaticResource SectionHeader}" />
                 <TextBlock Style="{StaticResource HelpText}" Margin="0,4,0,0"
                            Text="每行一个进程名，例如 notepad.exe 或 chrome。来自这些应用的复制不会写入历史。" />
                 <TextBox x:Name="ExclusionsBox" Height="76" AcceptsReturn="True" Margin="0,8,0,0"
@@ -113,7 +133,7 @@
                          AutomationProperties.Name="排除的应用列表"
                          AutomationProperties.HelpText="每行一个进程名" />
 
-                <TextBlock Text="快捷键" Style="{StaticResource SectionHeader}" />
+                <TextBlock x:Name="SectionHotkey" Text="快捷键" Style="{StaticResource SectionHeader}" />
                 <TextBox x:Name="HotkeyBox" IsReadOnly="True" Margin="0,8,0,0" FontSize="13" Padding="8,6"
                          PreviewKeyDown="HotkeyBox_PreviewKeyDown" Cursor="Hand"
                          AutomationProperties.Name="全局快捷键"
@@ -121,7 +141,7 @@
                          ToolTip="点击后按下新的组合键" />
                 <TextBlock Style="{StaticResource HelpText}" Text="点击输入框后按下组合键；冲突时会保留原快捷键。" />
 
-                <TextBlock Text="历史与容量" Style="{StaticResource SectionHeader}" />
+                <TextBlock x:Name="SectionRetention" Text="历史与容量" Style="{StaticResource SectionHeader}" />
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <TextBlock Text="最大条数" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="MaxEntriesBox" Width="90" FontSize="12" Padding="8,5"
@@ -139,7 +159,7 @@
                 <TextBlock Style="{StaticResource HelpText}"
                            Text="超出后按最近复制时间淘汰未置顶条目；置顶条目最多保留 100 条。" />
 
-                <TextBlock Text="隐私显示" Style="{StaticResource SectionHeader}" />
+                <TextBlock x:Name="SectionPrivacy" Text="隐私显示" Style="{StaticResource SectionHeader}" />
                 <TextBlock Style="{StaticResource HelpText}" Margin="0,4,0,0"
                            Text="只影响卡片和搜索结果里显示的内容；复制与拖出始终使用原始数据。" />
                 <CheckBox x:Name="ShowSourceCheck" Content="显示来源应用" Style="{StaticResource OptionCheck}"
@@ -155,7 +175,7 @@
                           Style="{StaticResource OptionCheck}"
                           AutomationProperties.Name="隐藏文件路径" />
 
-                <TextBlock Text="外观与启动" Style="{StaticResource SectionHeader}" />
+                <TextBlock x:Name="SectionAppearance" Text="外观与启动" Style="{StaticResource SectionHeader}" />
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <TextBlock Text="主题" Style="{StaticResource FieldLabel}" />
                     <ComboBox x:Name="ThemeCombo" Width="132" FontSize="12"
