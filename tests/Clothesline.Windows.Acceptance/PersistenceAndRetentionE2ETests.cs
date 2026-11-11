@@ -63,10 +63,17 @@ public class PersistenceAndRetentionE2ETests
 
         using var host = temp.StartHost();
 
+        // Copy one at a time and wait until the value is visible in storage:
+        // rapid blind overwrites may legally coalesce into the newest
+        // generation, which would make the retained set timing-dependent.
         for (var i = 1; i <= 5; i++)
         {
-            ClipboardDriver.SetText($"retention-{i}");
-            Thread.Sleep(320);
+            var value = $"retention-{i}";
+            ClipboardDriver.SetText(value);
+            Assert.True(
+                host.WaitFor(() => host.AllRows().Any(r => r.PreviewText == value)),
+                $"retention-{i} was not captured");
+            Thread.Sleep(150);
         }
 
         Assert.True(

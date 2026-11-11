@@ -274,8 +274,9 @@ public partial class ClotheslineWindow : Window
 
     private void CardsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateScrollHints();
 
-    /// <summary>Vertical wheel scrolls the card strip horizontally.</summary>
-    private void CardsScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    /// <summary>Vertical wheel anywhere over the shelf scrolls the card strip
+    /// horizontally, so hidden cards stay reachable without hunting for the strip.</summary>
+    private void RootContent_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (CardsScroll.ScrollableWidth <= 0)
         {

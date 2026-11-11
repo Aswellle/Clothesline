@@ -289,7 +289,9 @@
           MouseLeftButtonUp="Background_MouseLeftButtonUp"
           AllowDrop="True" Drop="Root_Drop" DragOver="Root_DragOver"
           MouseEnter="RootContent_MouseEnter"
-          MouseMove="RootContent_MouseMove">
+          MouseLeave="RootContent_MouseLeave"
+          MouseMove="RootContent_MouseMove"
+          PreviewMouseWheel="RootContent_PreviewMouseWheel">
 
         <!-- Rope behind the cards: the ring of each card lands on this line. -->
         <Canvas Height="40" VerticalAlignment="Top" IsHitTestVisible="False">
@@ -308,8 +310,7 @@
                       AutomationProperties.Name="卡片列表"
                       AutomationProperties.HelpText="滚轮或点击两侧箭头查看更多卡片"
                       ScrollChanged="CardsScroll_ScrollChanged"
-                      SizeChanged="CardsScroll_SizeChanged"
-                      PreviewMouseWheel="CardsScroll_PreviewMouseWheel">
+                      SizeChanged="CardsScroll_SizeChanged">
             <ItemsControl x:Name="CardsHost"
                           ItemsSource="{Binding VisibleCards}"
                           ItemTemplate="{StaticResource ClipCardTemplate}">

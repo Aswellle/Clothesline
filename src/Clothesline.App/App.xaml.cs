@@ -636,7 +636,7 @@ public partial class App : Application
 
     private void ShowSearchWindow()
     {
-        if (_searchWindow is null || !_searchWindow.IsLoaded)
+        if (_searchWindow is null)
         {
             return;
         }
