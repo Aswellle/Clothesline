@@ -32,8 +32,8 @@
                     Width="250" Height="150"
                     Margin="9,10,9,6"
                     CornerRadius="10"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource SurfaceBorderBrush}"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1"
                     Cursor="Hand"
                     MouseLeftButtonUp="Card_MouseLeftButtonUp"
@@ -72,38 +72,41 @@
 
                     <!-- clothespin visual -->
                     <Border Width="26" Height="12" CornerRadius="3,3,0,0"
-                            Background="{StaticResource PinBrush}" HorizontalAlignment="Center"
+                            Background="{DynamicResource PinBrush}" HorizontalAlignment="Center"
                             Margin="0,-12,0,0" VerticalAlignment="Top"
                             IsHitTestVisible="False" />
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="12,8,12,0">
                         <TextBlock Text="{Binding KindGlyph}" FontFamily="Segoe MDL2 Assets"
-                                   FontSize="12" Foreground="{StaticResource AccentBrush}"
+                                   FontSize="12" Foreground="{DynamicResource AccentBrush}"
                                    VerticalAlignment="Center" />
                         <TextBlock Text="{Binding KindLabel}" FontSize="11"
-                                   Foreground="{StaticResource AccentBrush}" Margin="5,0,0,0"
+                                   Foreground="{DynamicResource AccentBrush}" Margin="5,0,0,0"
                                    VerticalAlignment="Center"
                                    AutomationProperties.Name="内容类型" />
                         <Border Background="#E4ECF5" CornerRadius="4" Margin="8,0,0,0" Padding="5,1"
                                 Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="置顶" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                            <TextBlock Text="置顶" FontSize="10" Foreground="{DynamicResource AccentBrush}" />
                         </Border>
                         <TextBlock Text="{Binding TimeText}" FontSize="10"
-                                   Foreground="{StaticResource SubtleTextBrush}"
+                                   Foreground="{DynamicResource SubtleTextBrush}"
                                    Margin="8,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <!-- per-kind preview -->
                     <Grid Grid.Row="1" Margin="12,7,12,4">
                         <!-- Text / Link -->
-                        <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Text}">
+                        <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter='Text|Link'}">
                             <TextBlock Text="{Binding DisplayTitle}" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{StaticResource AccentBrush}"
+                                       Foreground="{DynamicResource AccentBrush}"
                                        Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Link}"
                                        TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding PreviewText}" FontSize="12.5"
-                                       Foreground="{StaticResource TextBrush}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
                                        TextTrimming="CharacterEllipsis" MaxHeight="76" />
+                            <TextBlock Text="原始内容不可用" FontSize="11.5"
+                                       Foreground="{DynamicResource WarnBrush}" Margin="0,2,0,0"
+                                       Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}, ConverterParameter=invert}" />
                         </StackPanel>
 
                         <!-- Image -->
@@ -115,38 +118,33 @@
                                        AutomationProperties.Name="图片缩略图" />
                             </Border>
                             <TextBlock Text="图片过大，无法生成预览" FontSize="11.5"
-                                       Foreground="{StaticResource WarnBrush}"
+                                       Foreground="{DynamicResource WarnBrush}"
                                        Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}, ConverterParameter=invert}" />
                             <TextBlock Text="{Binding DisplayTitle}" FontSize="10.5"
-                                       Foreground="{StaticResource SubtleTextBrush}" Margin="0,4,0,0" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" Margin="0,4,0,0" />
                         </StackPanel>
 
                         <!-- Files -->
                         <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Files}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding KindGlyph}" FontFamily="Segoe MDL2 Assets"
-                                           FontSize="26" Foreground="{StaticResource AccentBrush}"
+                                           FontSize="26" Foreground="{DynamicResource AccentBrush}"
                                            VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding FileSummary}" FontSize="12.5"
-                                           Foreground="{StaticResource TextBrush}"
+                                           Foreground="{DynamicResource TextBrush}"
                                            Margin="10,0,0,0" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" MaxWidth="180" />
                             </StackPanel>
                             <TextBlock Text="{Binding PreviewText}" FontSize="10.5"
-                                       Foreground="{StaticResource SubtleTextBrush}" Margin="0,6,0,0"
+                                       Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0"
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-
-                        <!-- Unavailable marker (text path) -->
-                        <TextBlock Text="原始内容不可用" FontSize="11.5" Foreground="{StaticResource WarnBrush}"
-                                   Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Text}"
-                                   Margin="0,2,0,0" />
                     </Grid>
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="12,0,12,8">
-                        <TextBlock Text="来源：" FontSize="10.5" Foreground="{StaticResource SubtleTextBrush}" />
+                        <TextBlock Text="来源：" FontSize="10.5" Foreground="{DynamicResource SubtleTextBrush}" />
                         <TextBlock Text="{Binding SourceName}" FontSize="10.5"
-                                   Foreground="{StaticResource SubtleTextBrush}"
+                                   Foreground="{DynamicResource SubtleTextBrush}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="180" />
                     </StackPanel>
                 </Grid>
@@ -158,7 +156,7 @@
           AllowDrop="True" Drop="Root_Drop" DragOver="Root_DragOver">
         <!-- rope -->
         <Canvas Height="30" VerticalAlignment="Top" IsHitTestVisible="False">
-            <Path Stroke="{StaticResource RopeBrush}" StrokeThickness="2.5"
+            <Path Stroke="{DynamicResource RopeBrush}" StrokeThickness="2.5"
                   Data="M 0,14 Q 600,26 1200,14"
                   Canvas.Left="0" Canvas.Top="0" />
         </Canvas>
@@ -171,14 +169,14 @@
 
             <!-- search entry (opens the explicit SearchWindow) -->
             <Border Grid.Row="0" HorizontalAlignment="Right" Margin="0,2,0,0"
-                    Background="#E6FFFFFF" BorderBrush="{StaticResource SurfaceBorderBrush}"
+                    Background="#E6FFFFFF" BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1" CornerRadius="8" Padding="12,4"
                     Cursor="Hand" MouseLeftButtonUp="SearchButton_MouseLeftButtonUp"
                     AutomationProperties.Name="搜索历史">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="\uE721" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text=" 搜索" FontSize="12" Foreground="{StaticResource AccentBrush}"
+                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text=" 搜索" FontSize="12" Foreground="{DynamicResource AccentBrush}"
                                VerticalAlignment="Center" />
                 </StackPanel>
             </Border>

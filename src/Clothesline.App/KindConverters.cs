@@ -5,7 +5,10 @@ using Clothesline.Core;
 
 namespace Clothesline.App;
 
-/// <summary>Shows an element only when the card kind matches ConverterParameter.</summary>
+/// <summary>
+/// Shows an element only when the card kind matches ConverterParameter.
+/// Parameter accepts a pipe-separated list, e.g. "Text|Link".
+/// </summary>
 public sealed class KindToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -15,9 +18,15 @@ public sealed class KindToVisibilityConverter : IValueConverter
             return Visibility.Collapsed;
         }
 
-        return Enum.TryParse<ClipKind>(expected, ignoreCase: true, out var expectedKind) && kind == expectedKind
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        foreach (var part in expected.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (Enum.TryParse<ClipKind>(part, ignoreCase: true, out var expectedKind) && kind == expectedKind)
+            {
+                return Visibility.Visible;
+            }
+        }
+
+        return Visibility.Collapsed;
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

@@ -38,7 +38,10 @@ public sealed class ClotheslineViewModel
         RebuildVisible();
     }
 
-    /// <summary>Moves an existing card to the front or inserts a new one at the front.</summary>
+    /// <summary>
+    /// Moves an existing card to the front of its group or inserts a new one.
+    /// Pinned cards always stay above unpinned ones (FR-009 ordering).
+    /// </summary>
     public void ApplyCaptured(ClipEntry entry)
     {
         var card = CreateCard(entry);
@@ -46,12 +49,10 @@ public sealed class ClotheslineViewModel
         if (existing is not null)
         {
             Cards.Remove(existing);
-            Cards.Insert(0, card);
         }
-        else
-        {
-            Cards.Insert(0, card);
-        }
+
+        var insertIndex = entry.Pinned ? 0 : Cards.Count(c => c.IsPinned);
+        Cards.Insert(Math.Min(insertIndex, Cards.Count), card);
 
         RebuildVisible();
     }

@@ -34,6 +34,21 @@ public static class Win32
     /// <summary>Best-effort foreground restoration for auto-paste (ADR-009).</summary>
     public static bool RestoreForeground(IntPtr hwnd) => NativeMethods.SetForegroundWindow(hwnd);
 
+    /// <summary>
+    /// Brings one of our own windows to the foreground. The shelf is a
+    /// no-activate overlay, so windows it spawns must claim the foreground
+    /// explicitly or they open behind the app the user is working in.
+    /// </summary>
+    public static void BringToForeground(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        NativeMethods.SetForegroundWindow(hwnd);
+    }
+
     /// <summary>Injects Ctrl+V via SendInput; true when the call was accepted.</summary>
     public static bool SendPasteKeys()
     {

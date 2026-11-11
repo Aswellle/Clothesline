@@ -124,6 +124,34 @@ public partial class App : Application
 
         ScheduleE2EQuitIfRequested(e.Args);
         WriteE2EReadyFileIfRequested(e.Args);
+        OpenRequestedWindows(e.Args);
+    }
+
+    /// <summary>
+    /// Automation entry points: --open-search / --open-settings / --show-shelf
+    /// open the corresponding UI right after services start.
+    /// </summary>
+    private void OpenRequestedWindows(string[] args)
+    {
+        if (_e2eHeadless)
+        {
+            return;
+        }
+
+        if (args.Contains("--open-search", StringComparer.OrdinalIgnoreCase))
+        {
+            Dispatcher.BeginInvoke(OpenSearchWindow);
+        }
+
+        if (args.Contains("--open-settings", StringComparer.OrdinalIgnoreCase))
+        {
+            Dispatcher.BeginInvoke(OpenSettingsWindow);
+        }
+
+        if (args.Contains("--show-shelf", StringComparer.OrdinalIgnoreCase))
+        {
+            Dispatcher.BeginInvoke(() => EnsureShelfWindow().ShowShelf());
+        }
     }
 
     /// <summary>Test hook: --e2e-ready &lt;path&gt; marks the moment services are live.</summary>
@@ -363,6 +391,7 @@ public partial class App : Application
             _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
             _shelfWindow.ShelfDropReceived += (_, data) => _ = HandleShelfDropAsync(data);
+            _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme));
             _ = RefreshCardsAsync();
         }
 
@@ -562,6 +591,7 @@ public partial class App : Application
         _searchWindow.Show();
         _searchWindow.Activate();
         _searchWindow.Focus();
+        Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(_searchWindow).Handle);
         _ = _searchWindow.ViewModel.ReloadAsync();
     }
 
@@ -757,6 +787,7 @@ public partial class App : Application
 
         _settingsWindow.Show();
         _settingsWindow.Activate();
+        Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(_settingsWindow).Handle);
     }
 
     private void ShowStatus(string message) => EnsureShelfWindow().ShowStatus(message);
