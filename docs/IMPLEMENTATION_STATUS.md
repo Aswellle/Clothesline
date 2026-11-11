@@ -8,11 +8,17 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 107 / Storage 20 / Windows 15 / Acceptance 1
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 111 / Storage 20 / Windows 16 / Acceptance 34（E2E，需 opt-in）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`0BF4E9055D7B56D0DCF5FD7767B22C72B81208A8AB755121137D984EA062681E`
+  - SHA-256：`7E8B0FEE477D8928463AA77611DB943F2E77B53A12E18EA72A35A45B30A2ECF9`
+
+## E2E 联调记录（2026-11-11）
+
+详见 `docs/E2E_TEST_PLAN.md`。真实剪贴板 E2E 34 项 + 实机 GUI 10 条流程，发现并修复 5 个仅在真实环境暴露的缺陷：
+外部多格式复制被误判 stale 丢弃；搜索窗口初始化崩溃；卡片文字重叠/链接卡空白；深色主题不生效；
+置顶排序被新卡覆盖且子窗口被置顶晾衣绳遮挡。
 
 ## 完全体扩展记录（2026-11-11）
 
@@ -76,6 +82,8 @@
 | 不含开发日志/用户剪贴板/绝对路径/个人信息 | ✅ 日志仅决策码；仓库内无用户数据 |
 | Release ZIP SHA-256 公布 | ✅ 见上 |
 
+| 2026-11-11 | E2E 联调（真实剪贴板 + 真实进程，`CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`） | exit 0，181 通过（Core 111 / Storage 20 / Windows 16 / Acceptance 34） | Win11 23H2 (22631), .NET SDK 10.0.403 |
+| 2026-11-11 | 实机 GUI 走查（computer-use + 截图证据，见 docs/E2E_TEST_PLAN.md §4） | 10 条流程通过；发现并修复 5 个真实缺陷 | 同上（1920×1080 @150%） |
 | 2026-11-11 | `dotnet build -c Release` + `dotnet test -c Release --no-build`（完全体扩展后） | exit 0，147 通过 | Win11 23H2 (22631), .NET SDK 10.0.403 |
 | 2026-11-11 | `dotnet publish` + 发布包 `--smoke-start` | exit 0 | 同上 |
 | 2026-11-11 | ADR-009 自动粘贴真实桌面焦点恢复/注入 | **待用户实机验收** | - | 服务在设置开启后生效；密码框/前台恢复/UWP 场景需实测 |

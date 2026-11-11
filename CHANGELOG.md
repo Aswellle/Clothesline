@@ -5,6 +5,28 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-11 E2E round)
+
+- End-to-end acceptance suite (34 tests) over the shipping app process: real
+  clipboard, isolated data root, real SQLite; opt-in via
+  `CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`. See docs/E2E_TEST_PLAN.md.
+- Test/automation entry points: `--data-root`, `--e2e-headless`, `--e2e-ready`,
+  `--quit-after`, `--show-shelf`, `--open-search`, `--open-settings`.
+
+### Fixed (2026-11-11 E2E round)
+
+- Real multi-format copies (e.g. `Set-Clipboard`) were dropped as stale before
+  capture; the coordinator now follows sequence advances instead of discarding.
+- Search window crashed at load because a filter selection change fired before
+  the view model existed.
+- Card template overlapped the "unavailable" label with the preview text and
+  rendered link cards blank; previews now show for both Text and Link kinds.
+- Card colours used static resources, and the saved theme was never applied at
+  startup; brushes are dynamic and the shelf applies the theme when created.
+- Newly captured cards were inserted above pinned cards; pinned cards stay first.
+- Image preview, search and settings windows opened behind the topmost shelf and
+  could sit partly off-screen; they are now topmost, foregrounded and clamped.
+
 ### Added (2026-11-11 completeness round)
 
 - Opt-in automatic paste: on card click the app restores the recorded foreground
