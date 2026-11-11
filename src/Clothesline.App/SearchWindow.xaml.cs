@@ -146,7 +146,9 @@ public partial class SearchWindow : Window
                 e.Handled = true;
                 break;
 
-            case Key.Delete:
+            // Delete deletes the selected row only when the query box holds no
+            // text; while typing it must keep its normal editing meaning.
+            case Key.Delete when QueryBox.Text.Length == 0:
                 _ = DeleteSelectedAsync();
                 e.Handled = true;
                 break;

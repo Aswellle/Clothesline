@@ -448,10 +448,12 @@ public partial class App : Application
         var text = "确定删除这条历史吗？可在托盘菜单撤销一次。";
         if (_searchWindow is { IsLoaded: true } open && open.Visibility == Visibility.Visible)
         {
-            return MessageBox.Show(open, text, "Clothesline", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            return MessageBox.Show(open, text, "Clothesline", MessageBoxButton.OKCancel,
+                MessageBoxImage.Question, MessageBoxDefaultButton.Button2);
         }
 
-        return MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        return MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel,
+            MessageBoxImage.Question, MessageBoxDefaultButton.Button2);
     }
 
     /// <summary>Deletes one history entry by id after confirmation; returns
@@ -463,11 +465,16 @@ public partial class App : Application
             return false;
         }
 
-        var confirm = ShowDeleteConfirm();
-        if (confirm != MessageBoxResult.OK)
+        // A stale card (deleted elsewhere, shelf not yet refreshed) must not
+        // open a confirm dialog or clobber the pending undo slot.
+        var entry = await Task.Run(() => _repository.GetById(id));
+        if (entry is null)
         {
+            _shelfWindow?.ViewModel.Remove(id);
             return false;
         }
+
+        var confirm = ShowDeleteConfirm();
         if (confirm != MessageBoxResult.OK)
         {
             return false;
@@ -475,7 +482,6 @@ public partial class App : Application
 
         // Keep payload files of the most recent removal for one-level undo;
         // the startup orphan sweep removes them when the app exits without undo.
-        var entry = await Task.Run(() => _repository.GetById(id));
         await Task.Run(() => _repository.Delete(id));
 
         var previous = _lastRemoved;
@@ -858,10 +864,11 @@ public partial class App : Application
     private void ShowStatus(string message, bool sticky = false) =>
         EnsureShelfWindow().ShowStatus(message, sticky);
 
-    /// <summary>Copy-flow statuses other than the two success strings are
-    /// failures and must stay on screen until the user moves on.</summary>
+    /// <summary>Copy-flow statuses other than the success strings are
+    /// failures and must stay on screen until the user moves on. Auto-paste
+    /// reports "已粘贴到 {target}" on success, which must not go sticky.</summary>
     private static bool IsFailureStatus(string status) =>
-        status is not ("已复制到剪贴板" or "已复制为 PNG");
+        !(status is "已复制到剪贴板" or "已复制为 PNG" || status.StartsWith("已粘贴到", StringComparison.Ordinal));
 
     private static void SmokeTrace(string message)
     {

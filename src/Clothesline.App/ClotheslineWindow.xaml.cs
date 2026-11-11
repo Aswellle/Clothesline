@@ -227,10 +227,12 @@ public partial class ClotheslineWindow : Window
         RestartAutoHide();
     }
 
-    /// <summary>Hides the shelf with a quick, softer exit (150ms) than the enter.</summary>
+    /// <summary>Hides the shelf with a quick, softer exit (140ms) than the enter.</summary>
     public void HideShelf()
     {
         _autoHideTimer.Stop();
+        _toastTimer?.Stop();
+        _toastTimer = null;
         _isShown = false;
         StatusToast.Visibility = Visibility.Hidden; // clear any sticky toast
 
@@ -571,10 +573,16 @@ public partial class ClotheslineWindow : Window
     /// <summary>
     /// Shows the status toast. Sticky toasts (failures and dead-end states)
     /// stay until the next status or the shelf hides, so the user can always
-    /// read and act on them; success toasts dismiss themselves.
+    /// read and act on them; success toasts dismiss themselves. One shared
+    /// timer per toast keeps a stale success tick from hiding a newer sticky
+    /// failure.
     /// </summary>
+    private System.Windows.Threading.DispatcherTimer? _toastTimer;
+
     public void ShowStatus(string message, bool sticky = false)
     {
+        _toastTimer?.Stop();
+        _toastTimer = null;
         StatusText.Text = message;
         StatusToast.Visibility = Visibility.Visible;
         if (sticky)
@@ -588,12 +596,24 @@ public partial class ClotheslineWindow : Window
             // that carry an outcome never rely on motion alone.
             Interval = TimeSpan.FromSeconds(2.6),
         };
-        timer.Tick += (_, _) =>
-        {
-            StatusToast.Visibility = Visibility.Hidden;
-            timer.Stop();
-        };
+        timer.Tick += ToastTimer_Tick;
+        _toastTimer = timer;
         timer.Start();
+    }
+
+    private void ToastTimer_Tick(object? sender, EventArgs e)
+    {
+        if (sender is System.Windows.Threading.DispatcherTimer timer)
+        {
+            timer.Stop();
+            timer.Tick -= ToastTimer_Tick;
+        }
+
+        if (ReferenceEquals(_toastTimer, sender))
+        {
+            _toastTimer = null;
+            StatusToast.Visibility = Visibility.Hidden;
+        }
     }
 
     private void Root_DragOver(object sender, DragEventArgs e)
