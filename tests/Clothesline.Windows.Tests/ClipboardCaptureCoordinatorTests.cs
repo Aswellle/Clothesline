@@ -214,6 +214,53 @@ public class ClipboardCaptureCoordinatorTests
         }
     }
 
+    [Fact]
+    public async Task Stale_notification_is_retried_with_the_newer_sequence()
+    {
+        // Real producers bump the sequence while writing several formats; the
+        // notification we received is stale, but the newest generation must
+        // still be captured (registry: PowerShell Set-Clipboard / shell copies).
+        var reader = new SequenceAdvancingReader(stale: 10, fresh: 11);
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink);
+        var listener = new FakeListener();
+        coordinator.Start(listener);
+
+        listener.Emit(10);
+
+        await WaitForCondition(() => sink.Captured.Count == 1);
+        Assert.Equal(11u, sink.Captured[0].Sequence);
+        Assert.Equal(2, reader.ReadCount);
+    }
+
+    /// <summary>Reports RaceDetected for the stale sequence, then accepts the newer one.</summary>
+    private sealed class SequenceAdvancingReader : IClipboardReader
+    {
+        private readonly uint _stale;
+        private readonly uint _fresh;
+
+        public SequenceAdvancingReader(uint stale, uint fresh)
+        {
+            _stale = stale;
+            _fresh = fresh;
+        }
+
+        public int ReadCount { get; private set; }
+
+        public ClipboardReadResult ReadCurrent(uint expectedSequence, CancellationToken cancellationToken)
+        {
+            ReadCount++;
+            if (expectedSequence == _stale)
+            {
+                return new ClipboardReadResult(
+                    ClipboardAdmissionDecision.RaceDetected, _fresh, _fresh,
+                    "source", null, Array.Empty<ClipboardPayload>(), "stale-notification");
+            }
+
+            return AcceptedResult(expectedSequence, "settled");
+        }
+    }
+
     private static async Task WaitForCondition(Func<bool> condition, TimeSpan? timeout = null)
     {
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(5));

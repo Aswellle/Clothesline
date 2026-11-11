@@ -125,6 +125,40 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
         }
     }
 
+    /// <summary>
+    /// Reads the generation, following sequence advances while the clipboard is
+    /// still settling. Real producers (e.g. shells adding several formats) post
+    /// one notification per mutation, so a notification's sequence is often stale
+    /// by the time the worker runs; the documented merge rule is to capture the
+    /// newest stable generation exactly once, not to drop it.
+    /// </summary>
+    private ClipboardReadResult ReadLatest(uint sequence)
+    {
+        const int maxSettleRetries = 4;
+        var target = sequence;
+        var result = _reader.ReadCurrent(target, _cts.Token);
+
+        for (var attempt = 0; attempt < maxSettleRetries; attempt++)
+        {
+            if (result.Decision != ClipboardAdmissionDecision.RaceDetected)
+            {
+                break;
+            }
+
+            var newest = Math.Max(result.SequenceBefore, result.SequenceAfter);
+            if (newest == target)
+            {
+                break; // the clipboard changed again during the read; last attempt wins
+            }
+
+            target = newest;
+            Thread.Sleep(15); // let the producer finish its multi-format write
+            result = _reader.ReadCurrent(target, _cts.Token);
+        }
+
+        return result;
+    }
+
     private void ProcessGeneration(uint sequence)
     {
         try
@@ -143,8 +177,8 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
                 return;
             }
 
-            var result = _reader.ReadCurrent(sequence, _cts.Token);
-            _lastHandledSequence = Math.Max(_lastHandledSequence, result.SequenceBefore);
+            var result = ReadLatest(sequence);
+            _lastHandledSequence = Math.Max(_lastHandledSequence, Math.Max(result.SequenceBefore, result.SequenceAfter));
 
             if (result.Decision != ClipboardAdmissionDecision.Accepted)
             {
