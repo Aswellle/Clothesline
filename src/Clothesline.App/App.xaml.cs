@@ -411,30 +411,33 @@ public partial class App : Application
             return;
         }
 
-        var (pinAllowed, newPinned) = await Task.Run(() =>
+        var (pinAllowed, updated) = await Task.Run(() =>
         {
             var entry = _repository.GetById(id);
             if (entry is null)
             {
-                return (false, false);
+                return (false, (ClipEntry?)null);
             }
 
             if (!entry.Pinned && !RetentionPolicy.CanPin(_repository.GetAll(), new RetentionOptions()))
             {
-                return (false, false);
+                return (false, (ClipEntry?)null);
             }
 
             _repository.SetPinned(id, !entry.Pinned);
-            return (true, !entry.Pinned);
+            entry.Pinned = !entry.Pinned;
+            return (true, entry);
         });
 
-        if (!pinAllowed)
+        if (!pinAllowed || updated is null)
         {
             ShowStatus("置顶数量已达上限", sticky: true);
             return;
         }
 
-        _ = RefreshCardsAsync();
+        // Surgical move: re-project just this card and slide it to the pinned
+        // boundary instead of rebuilding the whole strip (no scroll jump).
+        EnsureShelfWindow().ViewModel.ApplyCaptured(updated);
     }
 
     private ClipEntry? _lastRemoved;
@@ -449,11 +452,11 @@ public partial class App : Application
         if (_searchWindow is { IsLoaded: true } open && open.Visibility == Visibility.Visible)
         {
             return MessageBox.Show(open, text, "Clothesline", MessageBoxButton.OKCancel,
-                MessageBoxImage.Question, MessageBoxDefaultButton.Button2);
+                MessageBoxImage.Question, System.Windows.MessageBoxDefaultButton.Button2);
         }
 
         return MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel,
-            MessageBoxImage.Question, MessageBoxDefaultButton.Button2);
+            MessageBoxImage.Question, System.Windows.MessageBoxDefaultButton.Button2);
     }
 
     /// <summary>Deletes one history entry by id after confirmation; returns

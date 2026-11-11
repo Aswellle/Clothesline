@@ -65,7 +65,7 @@ public sealed class ClipCardViewModel
     /// should fall back to a neutral placeholder instead of an empty area.</summary>
     public bool ShowMediaPlaceholder => Kind == ClipKind.Image && IsAvailable && ThumbnailPath is null;
 
-    /// <summary>Distinct file-type badges (at most three, then a count chip).</summary>
+    /// <summary>Up to three distinct file-type badges for the card's files.</summary>
     private static IReadOnlyList<FileKindInfo.Badge> BuildFileBadges(string? fileListJson)
     {
         if (string.IsNullOrWhiteSpace(fileListJson))

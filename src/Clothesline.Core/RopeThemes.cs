@@ -25,8 +25,10 @@ public static class RopeThemes
         ["graphite"] = (new Palette("#555B63", "#7E8790"), new Palette("#8A9199", "#A6ADB5")),
     };
 
-    /// <summary>Ordered preset keys for the settings combo (default first).</summary>
-    public static IReadOnlyList<string> Keys { get; } = Presets.Keys.ToArray();
+    /// <summary>Ordered preset keys for the settings combo (default first);
+    /// an explicit array so display order is a contract, not dictionary luck.</summary>
+    public static IReadOnlyList<string> Keys { get; } =
+        new[] { "walnut", "indigo", "pine", "wine", "plum", "graphite" };
 
     /// <summary>Resolves the palette; unknown keys fall back to the walnut default.</summary>
     public static Palette Resolve(string? theme, bool dark)

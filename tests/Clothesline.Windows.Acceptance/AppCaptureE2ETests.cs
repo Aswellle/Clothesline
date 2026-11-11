@@ -189,8 +189,7 @@ public class AppCaptureE2ETests
             Assert.Contains(names, n => Path.GetFileName(n) == name);
         }
 
-        // Every recorded file still exists, so the card reports full availability.
-        Assert.DoesNotContain("1 item missing", row.PreviewText ?? string.Empty);
+        // Every recorded file still exists, so the card reports no missing-files warning.
         Assert.DoesNotContain("已不存在", row.PreviewText ?? string.Empty);
     }
 
