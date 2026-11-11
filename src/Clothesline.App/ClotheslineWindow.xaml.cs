@@ -155,8 +155,26 @@ public partial class ClotheslineWindow : Window
             return Win32.MaNoActivate;
         }
 
+        // Touchpad two-finger horizontal swipes arrive as WM_MOUSEHWHEEL;
+        // WPF exposes no routed event for them, so scroll the strip here.
+        if ((uint)msg == WmMouseHWheel)
+        {
+            var delta = unchecked((short)(((long)lParam >> 16) & 0xFFFF));
+            if (CardsScroll.ScrollableWidth > 0)
+            {
+                CardsScroll.ScrollToHorizontalOffset(
+                    Math.Clamp(CardsScroll.HorizontalOffset + delta * 1.4, 0, CardsScroll.ScrollableWidth));
+                UpdateScrollHints();
+            }
+
+            handled = true;
+            return IntPtr.Zero;
+        }
+
         return IntPtr.Zero;
     }
+
+    private const int WmMouseHWheel = 0x020E;
 
     /// <summary>Shows the shelf on the monitor of the current foreground window without stealing focus.</summary>
     /// <summary>
@@ -167,6 +185,16 @@ public partial class ClotheslineWindow : Window
     public void ShowShelf()
     {
         _lastForeground = ForegroundTargetTracker.Capture();
+
+        // A copy that arrives while the shelf is already open must not replay
+        // the entrance or yank the strip back to the newest card — that is the
+        // jitter users see during a burst of copies. Hold the pose instead.
+        if (_isShown)
+        {
+            RestartAutoHide();
+            return;
+        }
+
         PositionOnTargetMonitor(_lastForeground.Window);
 
         _isShown = true;
@@ -178,7 +206,8 @@ public partial class ClotheslineWindow : Window
 
         if (SystemParameters.ClientAreaAnimation)
         {
-            var slide = new System.Windows.Media.TranslateTransform { Y = -14 };
+            const double SlideFrom = -12;
+            var slide = new System.Windows.Media.TranslateTransform { Y = SlideFrom };
             RootContent.RenderTransform = slide;
             RootContent.Opacity = 0;
 
@@ -186,11 +215,11 @@ public partial class ClotheslineWindow : Window
             {
                 EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut,
             };
-            var duration = new Duration(TimeSpan.FromMilliseconds(220));
+            var duration = new Duration(TimeSpan.FromMilliseconds(200));
             slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-                new System.Windows.Media.Animation.DoubleAnimation(-14, 0, duration) { EasingFunction = ease });
+                new System.Windows.Media.Animation.DoubleAnimation(SlideFrom, 0, duration) { EasingFunction = ease });
             RootContent.BeginAnimation(OpacityProperty,
-                new System.Windows.Media.Animation.DoubleAnimation(0, 1, duration));
+                new System.Windows.Media.Animation.DoubleAnimation(0, 1, duration) { EasingFunction = ease });
         }
 
         RestartAutoHide();
@@ -223,7 +252,7 @@ public partial class ClotheslineWindow : Window
         {
             EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn,
         };
-        var duration = new Duration(TimeSpan.FromMilliseconds(150));
+        var duration = new Duration(TimeSpan.FromMilliseconds(140));
         var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, duration) { EasingFunction = ease };
         fade.Completed += (_, _) =>
         {
@@ -238,7 +267,7 @@ public partial class ClotheslineWindow : Window
 
         RootContent.BeginAnimation(OpacityProperty, fade);
         slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-            new System.Windows.Media.Animation.DoubleAnimation(0, -10, duration) { EasingFunction = ease });
+            new System.Windows.Media.Animation.DoubleAnimation(0, -8, duration) { EasingFunction = ease });
     }
 
     private void RootContent_MouseEnter(object sender, MouseEventArgs e)
@@ -290,11 +319,14 @@ public partial class ClotheslineWindow : Window
         SmoothScrollTo(Math.Clamp(target, 0, CardsScroll.ScrollableWidth));
     }
 
+    /// <summary>One card slot (card + its side gutters); the smallest meaningful step.</summary>
+    private const double CardStep = 268;
+
     private void ScrollLeftHint_Click(object sender, RoutedEventArgs e) =>
-        SmoothScrollTo(Math.Max(0, CardsScroll.HorizontalOffset - CardsScroll.ViewportWidth * 0.8));
+        SmoothScrollTo(Math.Max(0, CardsScroll.HorizontalOffset - CardStep));
 
     private void ScrollRightHint_Click(object sender, RoutedEventArgs e) =>
-        SmoothScrollTo(Math.Min(CardsScroll.ScrollableWidth, CardsScroll.HorizontalOffset + CardsScroll.ViewportWidth * 0.8));
+        SmoothScrollTo(Math.Min(CardsScroll.ScrollableWidth, CardsScroll.HorizontalOffset + CardStep));
 
     /// <summary>Eases the horizontal offset toward the target instead of jumping.</summary>
     private int _scrollAnimationId;
