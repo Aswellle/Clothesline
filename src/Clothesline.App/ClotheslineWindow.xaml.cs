@@ -117,6 +117,9 @@ public partial class ClotheslineWindow : Window
     /// <summary>Raised when an image card requests full-size preview.</summary>
     public event EventHandler<ClipCardViewModel>? ImagePreviewRequested;
 
+    /// <summary>Raised when a text/link card requests the full-text view.</summary>
+    public event EventHandler<ClipCardViewModel>? FullTextRequested;
+
     /// <summary>Raised when an image card requests copy-as-PNG.</summary>
     public event EventHandler<ClipCardViewModel>? CopyPngRequested;
 
@@ -458,9 +461,19 @@ public partial class ClotheslineWindow : Window
             }
 
             // Double-click on an image card opens the full-size preview.
-            if (card.Kind == ClipKind.Image && e.ClickCount >= 2)
+            // The first click of the pair must not also copy — schedule the
+            // copy briefly and cancel it when the second click arrives.
+            if (card.Kind == ClipKind.Image)
             {
-                ImagePreviewRequested?.Invoke(this, card);
+                if (e.ClickCount >= 2)
+                {
+                    _pendingImageCopy?.Stop();
+                    _pendingImageCopy = null;
+                    ImagePreviewRequested?.Invoke(this, card);
+                    return;
+                }
+
+                ScheduleImageCopy(card);
                 return;
             }
 
@@ -562,6 +575,15 @@ public partial class ClotheslineWindow : Window
 
             menu.Items.Add(new Separator());
 
+            if (card.Kind is ClipKind.Text or ClipKind.Link)
+            {
+                var fullTextItem = new MenuItem { Header = "查看全文" };
+                System.Windows.Automation.AutomationProperties.SetName(fullTextItem, "查看全文");
+                fullTextItem.Click += (_, _) => FullTextRequested?.Invoke(this, card);
+                menu.Items.Add(fullTextItem);
+                menu.Items.Add(new Separator());
+            }
+
             if (card.Kind == ClipKind.Image)
             {
                 var previewItem = new MenuItem { Header = "查看原图" };
@@ -586,6 +608,30 @@ public partial class ClotheslineWindow : Window
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
             menu.IsOpen = true;
         }
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _pendingImageCopy;
+
+    /// <summary>Delays an image card copy just past the double-click window so
+    /// opening the preview does not silently rewrite the clipboard first.</summary>
+    private void ScheduleImageCopy(ClipCardViewModel card)
+    {
+        _pendingImageCopy?.Stop();
+        var timer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(320), // just past the double-click window
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (ReferenceEquals(_pendingImageCopy, timer))
+            {
+                _pendingImageCopy = null;
+                _ = HandleCopyAsync(card);
+            }
+        };
+        _pendingImageCopy = timer;
+        timer.Start();
     }
 
     private async Task HandleCopyAsync(ClipCardViewModel card)

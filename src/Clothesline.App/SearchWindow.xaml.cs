@@ -211,11 +211,16 @@ public partial class SearchWindow : Window
 
     private async Task RefreshKeepingSelectionAsync()
     {
-        var previous = _viewModel.SelectedIndex;
+        // Keep the ROW, not the index: pin/delete reorders the list, so the
+        // previously selected entry is found by id after the reload.
+        var selectedId = _viewModel.Selected?.Id;
         await _viewModel.ReloadAsync();
-        _viewModel.SelectedIndex = _viewModel.Results.Count > 0
-            ? Math.Clamp(previous, 0, _viewModel.Results.Count - 1)
-            : -1;
+        var index = selectedId is null
+            ? -1
+            : _viewModel.Results.ToList().FindIndex(r => r.Id == selectedId.Value);
+        _viewModel.SelectedIndex = index >= 0
+            ? index
+            : _viewModel.Results.Count > 0 ? Math.Clamp(_viewModel.SelectedIndex, 0, _viewModel.Results.Count - 1) : -1;
         ResultsList.ScrollIntoView(_viewModel.Selected);
     }
 

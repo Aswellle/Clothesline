@@ -394,6 +394,7 @@ public partial class App : Application
             _shelfWindow.DeleteRequested += (_, card) => _ = DeleteCardAsync(card);
             _shelfWindow.ClearRequested += (_, _) => _ = ClearUnpinnedAsync();
             _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
+            _shelfWindow.FullTextRequested += (_, card) => _ = OpenFullTextAsync(card);
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
             _shelfWindow.ShelfDropReceived += (_, data) => _ = HandleShelfDropAsync(data);
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
@@ -670,6 +671,26 @@ public partial class App : Application
         var shelf = EnsureShelfWindow();
         shelf.ShowShelf();
         shelf.ShowStatus(status, sticky: IsFailureStatus(status));
+    }
+
+    private async Task OpenFullTextAsync(ViewModels.ClipCardViewModel card)
+    {
+        var copyService = _copyService;
+        if (copyService is null)
+        {
+            return;
+        }
+
+        var text = await copyService.GetTextAsync(card.Id, CancellationToken.None);
+        if (string.IsNullOrEmpty(text))
+        {
+            ShowStatus("内容不可用", sticky: true);
+            return;
+        }
+
+        var title = card.Kind == ClipKind.Link ? card.DisplayTitle : (card.PreviewText ?? "文本");
+        var viewer = new FullTextWindow(text, title);
+        viewer.Show();
     }
 
     private async Task OpenImagePreviewAsync(ViewModels.ClipCardViewModel card)

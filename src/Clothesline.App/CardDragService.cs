@@ -84,7 +84,7 @@ public sealed class CardDragService
 
     private DataObject? BuildText(ClipEntry entry, CancellationToken cancellationToken)
     {
-        var text = LoadText(entry, cancellationToken);
+        var text = TextPayloadReader.Read(entry, _payloads);
         if (string.IsNullOrEmpty(text))
         {
             return null;
@@ -185,30 +185,6 @@ public sealed class CardDragService
         }
 
         return null;
-    }
-
-    private string? LoadText(ClipEntry entry, CancellationToken cancellationToken)
-    {
-        foreach (var format in entry.Formats)
-        {
-            if (format.FormatId != ClipboardFormats.CfUnicodeText)
-            {
-                continue;
-            }
-
-            if (!_payloads.ValidatePayload(format.RelativePath, format.ByteLength, format.Sha256))
-            {
-                continue;
-            }
-
-            if (PayloadValidators.TryValidateUnicodeText(_payloads.ReadPayload(format.RelativePath), out var text, out _) &&
-                !string.IsNullOrEmpty(text))
-            {
-                return text;
-            }
-        }
-
-        return entry.PreviewText;
     }
 
     /// <summary>Converts a CF_DIB/CF_DIBV5 payload to PNG bytes (shared with copy-as-PNG and preview).</summary>

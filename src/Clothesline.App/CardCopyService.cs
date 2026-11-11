@@ -53,6 +53,15 @@ public sealed class CardCopyService
         return result.Success ? "已复制为 PNG" : "复制失败";
     }
 
+    /// <summary>Returns the stored Unicode text of a text/link card for the
+    /// full-text viewer; null when the entry is gone (preview fallback kept).</summary>
+    public Task<string?> GetTextAsync(Guid clipId, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return TextPayloadReader.Read(_repository.GetById(clipId), _payloads);
+        }, cancellationToken);
+
     /// <summary>Returns the image payload as PNG bytes for preview/copy; null when unavailable.</summary>
     public Task<byte[]?> GetPreviewPngAsync(Guid clipId, CancellationToken cancellationToken) =>
         Task.Run(() =>
