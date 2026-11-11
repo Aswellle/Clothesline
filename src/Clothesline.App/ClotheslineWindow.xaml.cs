@@ -29,6 +29,7 @@ public partial class ClotheslineWindow : Window
     private int _autoHideSeconds;
     private bool _isShown;
     private bool _isAnimatingHide;
+    private bool _pointerOver;
 
     public ClotheslineWindow(
         ClotheslineViewModel viewModel,
@@ -58,7 +59,9 @@ public partial class ClotheslineWindow : Window
     private void RestartAutoHide()
     {
         _autoHideTimer.Stop();
-        if (_autoHideSeconds > 0 && _isShown)
+        // Hovering the shelf means the user is reading or choosing: pause the
+        // countdown entirely instead of yanking the rope away mid-read.
+        if (_autoHideSeconds > 0 && _isShown && !_pointerOver)
         {
             _autoHideTimer.Start();
         }
@@ -169,6 +172,8 @@ public partial class ClotheslineWindow : Window
         _isAnimatingHide = false;
         Visibility = Visibility.Visible;
         RootContent.Opacity = 1;
+        CardsScroll.ScrollToHorizontalOffset(0); // newest card first on every show
+        UpdateScrollHints();
 
         if (SystemParameters.ClientAreaAnimation)
         {
@@ -234,9 +239,96 @@ public partial class ClotheslineWindow : Window
             new System.Windows.Media.Animation.DoubleAnimation(0, -10, duration) { EasingFunction = ease });
     }
 
-    private void RootContent_MouseEnter(object sender, MouseEventArgs e) => RestartAutoHide();
+    private void RootContent_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _pointerOver = true;
+        _autoHideTimer.Stop(); // reading or choosing: hold the rope in place
+    }
+
+    private void RootContent_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _pointerOver = false;
+        RestartAutoHide();
+    }
 
     private void RootContent_MouseMove(object sender, MouseEventArgs e) => RestartAutoHide();
+
+    /// <summary>Shows the left/right chevrons only when cards sit out of view.</summary>
+    private void UpdateScrollHints()
+    {
+        if (CardsScroll is null || double.IsNaN(CardsScroll.ViewportWidth))
+        {
+            return;
+        }
+
+        var offset = CardsScroll.HorizontalOffset;
+        var canLeft = ScrollHints.CanScrollLeft(offset);
+        var canRight = ScrollHints.CanScrollRight(
+            offset, CardsScroll.ViewportWidth, CardsScroll.ScrollableWidth + CardsScroll.ViewportWidth);
+        ScrollLeftHint.Visibility = canLeft ? Visibility.Visible : Visibility.Hidden;
+        ScrollRightHint.Visibility = canRight ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    private void CardsScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateScrollHints();
+
+    private void CardsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateScrollHints();
+
+    /// <summary>Vertical wheel scrolls the card strip horizontally.</summary>
+    private void CardsScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (CardsScroll.ScrollableWidth <= 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var lines = e.Delta / 120.0;
+        var target = CardsScroll.HorizontalOffset - lines * 96 * 2;
+        SmoothScrollTo(Math.Clamp(target, 0, CardsScroll.ScrollableWidth));
+    }
+
+    private void ScrollLeftHint_Click(object sender, RoutedEventArgs e) =>
+        SmoothScrollTo(Math.Max(0, CardsScroll.HorizontalOffset - CardsScroll.ViewportWidth * 0.8));
+
+    private void ScrollRightHint_Click(object sender, RoutedEventArgs e) =>
+        SmoothScrollTo(Math.Min(CardsScroll.ScrollableWidth, CardsScroll.HorizontalOffset + CardsScroll.ViewportWidth * 0.8));
+
+    /// <summary>Eases the horizontal offset toward the target instead of jumping.</summary>
+    private int _scrollAnimationId;
+
+    private void SmoothScrollTo(double target)
+    {
+        var viewer = CardsScroll;
+        var start = viewer.HorizontalOffset;
+        var distance = target - start;
+        if (Math.Abs(distance) < 0.5)
+        {
+            return;
+        }
+
+        var id = ++_scrollAnimationId; // a newer gesture supersedes this run
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        EventHandler? tick = null;
+        tick = (_, _) =>
+        {
+            if (id != _scrollAnimationId)
+            {
+                System.Windows.Media.CompositionTarget.Rendering -= tick;
+                return;
+            }
+
+            const int durationMs = 220;
+            var t = Math.Min(1, watch.Elapsed.TotalMilliseconds / durationMs);
+            var eased = 1 - Math.Pow(1 - t, 3); // cubic ease-out
+            viewer.ScrollToHorizontalOffset(start + distance * eased);
+            if (t >= 1)
+            {
+                _scrollAnimationId++;
+                System.Windows.Media.CompositionTarget.Rendering -= tick;
+            }
+        };
+        System.Windows.Media.CompositionTarget.Rendering += tick;
+    }
 
     /// <summary>Shows or hides the capture-paused banner.</summary>
     public void SetPaused(bool paused)

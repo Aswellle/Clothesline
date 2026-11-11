@@ -34,6 +34,40 @@
         <app:KindToVisibilityConverter x:Key="KindToVisibility" />
         <app:AvailableToVisibilityConverter x:Key="AvailableToVisibility" />
 
+        <!-- Round chip for the overflow chevrons; subtle until hovered. -->
+        <Style x:Key="ScrollHintButton" TargetType="Button">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" CornerRadius="13"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush"
+                                        Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background"
+                                        Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!--
             Card template. The connection ring and the clothespin live INSIDE the
             template bounds (the ScrollViewer clips out-of-bounds decorations):
@@ -267,11 +301,15 @@
         </Canvas>
 
         <!-- Cards scroll horizontally under the rope -->
-        <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+        <ScrollViewer x:Name="CardsScroll" HorizontalScrollBarVisibility="Hidden"
                       VerticalScrollBarVisibility="Disabled"
                       VerticalAlignment="Top"
                       Margin="24,0,104,0"
-                      AutomationProperties.Name="卡片列表">
+                      AutomationProperties.Name="卡片列表"
+                      AutomationProperties.HelpText="滚轮或点击两侧箭头查看更多卡片"
+                      ScrollChanged="CardsScroll_ScrollChanged"
+                      SizeChanged="CardsScroll_SizeChanged"
+                      PreviewMouseWheel="CardsScroll_PreviewMouseWheel">
             <ItemsControl x:Name="CardsHost"
                           ItemsSource="{Binding VisibleCards}"
                           ItemTemplate="{StaticResource ClipCardTemplate}">
@@ -282,6 +320,22 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
         </ScrollViewer>
+
+        <!-- Overflow affordances: edge chevrons reveal cards beyond the strip -->
+        <Button x:Name="ScrollLeftHint" Style="{StaticResource ScrollHintButton}"
+                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="26,96,0,0"
+                Panel.ZIndex="3" Visibility="Hidden"
+                AutomationProperties.Name="向左滚动卡片列表"
+                ToolTip="更早复制的卡片在左边" Click="ScrollLeftHint_Click">
+            <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="13" />
+        </Button>
+        <Button x:Name="ScrollRightHint" Style="{StaticResource ScrollHintButton}"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,96,110,0"
+                Panel.ZIndex="3" Visibility="Hidden"
+                AutomationProperties.Name="向右滚动卡片列表"
+                ToolTip="还有更多卡片，滚轮或点这里查看" Click="ScrollRightHint_Click">
+            <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="13" />
+        </Button>
 
         <!-- Search entry sits inside the layout margins, above the cards -->
         <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
@@ -322,6 +376,9 @@
                            FontSize="13.5" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
                 <TextBlock Text="Ctrl+Alt+V 随时呼出 · 点击卡片即可复制"
                            FontSize="11.5" Margin="0,6,0,0" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource SubtleTextBrush}" />
+                <TextBlock Text="卡片多时用滚轮或两侧箭头查看 · 右键卡片可置顶或删除"
+                           FontSize="11.5" Margin="0,3,0,0" HorizontalAlignment="Center"
                            Foreground="{DynamicResource SubtleTextBrush}" />
             </StackPanel>
         </Border>
