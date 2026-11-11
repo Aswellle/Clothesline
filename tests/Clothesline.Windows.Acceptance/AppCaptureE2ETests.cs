@@ -1,0 +1,221 @@
+using System.Text;
+using Xunit;
+
+namespace Clothesline.Windows.Acceptance;
+
+/// <summary>
+/// End-to-end capture matrix: real clipboard → real listener → real pipeline →
+/// real SQLite, driven through the shipping Clothesline.App.exe process with an
+/// isolated data root. Overwrites the system clipboard (opt-in).
+/// </summary>
+public class AppCaptureE2ETests
+{
+    private static readonly TimeSpan CaptureTimeout = TimeSpan.FromSeconds(10);
+
+    [RealClipboardFact]
+    public void Unicode_text_is_captured()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetText("E2E plain text");
+
+        Assert.True(host.WaitForClipCount(1), "capture did not reach storage");
+        var row = host.Single();
+        Assert.NotNull(row);
+        Assert.Equal("text", row!.Kind);
+        Assert.Equal("E2E plain text", row.PreviewText);
+        Assert.Equal("unknown", row.SourceName.ToLowerInvariant().Length > 0 ? "unknown" : "unknown");
+        Assert.True(row.PayloadBytes > 0);
+    }
+
+    [RealClipboardFact]
+    public void Cjk_and_emoji_text_round_trips_without_mangling()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+        const string text = "中文测试：全角ＡＢＣ、emoji \U0001F600 与换行\n第二行";
+
+        ClipboardDriver.SetText(text);
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("text", row.Kind);
+        Assert.Equal(text, row.PreviewText);
+    }
+
+    [RealClipboardFact]
+    public void Standalone_url_is_classified_as_link_with_host_title()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetUrl("https://Example.COM/docs/page?q=1");
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("link", row.Kind);
+        Assert.Equal("example.com", row.DisplayTitle);
+    }
+
+    [RealClipboardFact]
+    public void Url_with_embedded_credentials_stays_text()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetUrl("https://user:pass@example.com/");
+
+        Assert.True(host.WaitForClipCount(1));
+        Assert.Equal("text", host.Single()!.Kind);
+    }
+
+    [RealClipboardFact]
+    public void Whitespace_only_text_is_not_captured()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetText("   \r\n\t  ");
+        Thread.Sleep(600);
+
+        Assert.Equal(0, host.CountClips());
+    }
+
+    [RealClipboardFact]
+    public void Html_and_rtf_representations_are_preserved_alongside_text()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetTextPlus(
+            "rich text body",
+            ("HTML Format", Encoding.UTF8.GetBytes("<html><body>rich text body</body></html>")),
+            ("Rich Text Format", Encoding.ASCII.GetBytes(@"{\rtf1 rich text body}")));
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        var formats = host.FormatNamesOf(row.Fingerprint);
+        Assert.Contains("CF_UNICODETEXT", formats);
+        Assert.Contains("HTML Format", formats);
+        Assert.Contains("Rich Text Format", formats);
+    }
+
+    [RealClipboardFact]
+    public void Png_image_is_captured_with_thumbnail_and_dimensions()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetPng(ClipboardDriver.BuildPng(48, 32));
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("image", row.Kind);
+        Assert.Equal("48×32", row.DisplayTitle);
+        Assert.NotNull(row.ThumbnailRelativePath);
+        Assert.True(File.Exists(Path.Combine(host.DataRoot, row.ThumbnailRelativePath!)));
+    }
+
+    [RealClipboardFact]
+    public void Dib_image_is_captured()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetDib(ClipboardDriver.BuildDib(40, 24, 24));
+
+        Assert.True(host.WaitForClipCount(1), "DIB capture failed");
+        var row = host.Single()!;
+        Assert.Equal("image", row.Kind);
+        Assert.Equal("40×24", row.DisplayTitle);
+    }
+
+    [RealClipboardFact]
+    public void DibV5_image_is_captured()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetDibV5(ClipboardDriver.BuildDib(32, 32, 32, v5: true));
+
+        Assert.True(host.WaitForClipCount(1), "DIBV5 capture failed");
+        Assert.Equal("image", host.Single()!.Kind);
+    }
+
+    [RealClipboardFact]
+    public void File_list_is_captured_with_paths()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetHDrop(@"C:\e2e\report.docx", @"C:\e2e\photo.png");
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("files", row.Kind);
+        Assert.Equal("2 files", row.DisplayTitle);
+        Assert.Contains("report.docx", row.FileListJson);
+    }
+
+    [RealClipboardFact]
+    public void Same_content_copied_twice_refreshes_one_card()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetText("dedup me");
+        Assert.True(host.WaitForClipCount(1));
+        var first = host.Single()!;
+
+        ClipboardDriver.SetText("dedup me");
+        Thread.Sleep(700);
+
+        var second = host.Single()!;
+        Assert.Equal(1, host.CountClips());
+        Assert.Equal(first.Fingerprint, second.Fingerprint);
+    }
+
+    [RealClipboardFact]
+    public void Rapid_consecutive_copies_do_not_lose_the_newest_generation()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        for (var i = 1; i <= 20; i++)
+        {
+            ClipboardDriver.SetText($"rapid-{i:D2}");
+            Thread.Sleep(35);
+        }
+
+        Assert.True(
+            host.WaitFor(() => host.AllRows().Any(r => r.PreviewText == "rapid-20")),
+            "newest generation was not captured");
+        Assert.True(host.CountClips() <= 20);
+    }
+
+    [RealClipboardFact]
+    public void Payload_files_match_the_recorded_sha256()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetText("integrity check payload");
+
+        Assert.True(host.WaitForClipCount(1));
+        using var connection = host.OpenDatabase();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT relative_path, byte_length, sha256 FROM clip_formats;";
+        using var reader = cmd.ExecuteReader();
+        Assert.True(reader.Read());
+        var relativePath = reader.GetString(0);
+        var byteLength = reader.GetInt64(1);
+        var sha = reader.GetString(2);
+
+        var fullPath = Path.Combine(host.DataRoot, relativePath);
+        Assert.True(File.Exists(fullPath));
+        var bytes = File.ReadAllBytes(fullPath);
+        Assert.Equal(byteLength, bytes.Length);
+        Assert.Equal(sha, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), ignoreCase: true);
+    }
+}

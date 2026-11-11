@@ -13,10 +13,33 @@ namespace Clothesline.App;
 public static class AppDataLocations
 {
     public const string VendorFolderName = "ClotheslineDev";
+    public const string DataRootEnvVar = "CLOTHESLINE_DATA_ROOT";
 
     public static string DefaultRoot => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         VendorFolderName);
+
+    /// <summary>
+    /// Resolves the data root: --data-root argument, then CLOTHESLINE_DATA_ROOT,
+    /// then %LOCALAPPDATA%\ClotheslineDev (portable/test override, no admin).
+    /// </summary>
+    public static string Resolve(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i].Equals("--data-root", StringComparison.OrdinalIgnoreCase))
+            {
+                var value = args[i + 1].Trim().Trim('"');
+                if (value.Length > 0)
+                {
+                    return Path.GetFullPath(value);
+                }
+            }
+        }
+
+        var env = Environment.GetEnvironmentVariable(DataRootEnvVar);
+        return string.IsNullOrWhiteSpace(env) ? DefaultRoot : Path.GetFullPath(env.Trim());
+    }
 }
 
 public partial class App : Application
@@ -38,19 +61,27 @@ public partial class App : Application
     private AppSettings _settings = new();
     private Mutex? _singleInstanceMutex;
     private SafeLog? _log;
+    private string _dataRoot = AppDataLocations.DefaultRoot;
+    private bool _e2eHeadless;
     private bool _paused;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        // Single instance (FR-001).
-        _singleInstanceMutex = new Mutex(initiallyOwned: true, @"Local\Clothesline.SingleInstance.9f3a", out var createdNew);
-        if (!createdNew)
+        _dataRoot = AppDataLocations.Resolve(e.Args);
+        _e2eHeadless = e.Args.Contains("--e2e-headless", StringComparer.OrdinalIgnoreCase);
+
+        // Single instance (FR-001); E2E hosts run isolated data roots side by side.
+        if (!_e2eHeadless)
         {
-            MessageBox.Show("Clothesline 已在运行。", "Clothesline", MessageBoxButton.OK, MessageBoxImage.Information);
-            Shutdown(0);
-            return;
+            _singleInstanceMutex = new Mutex(initiallyOwned: true, @"Local\Clothesline.SingleInstance.9f3a", out var createdNew);
+            if (!createdNew)
+            {
+                MessageBox.Show("Clothesline 已在运行。", "Clothesline", MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown(0);
+                return;
+            }
         }
 
         if (e.Args.Contains("--smoke-exit"))
@@ -90,11 +121,52 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+
+        ScheduleE2EQuitIfRequested(e.Args);
+        WriteE2EReadyFileIfRequested(e.Args);
+    }
+
+    /// <summary>Test hook: --e2e-ready &lt;path&gt; marks the moment services are live.</summary>
+    private static void WriteE2EReadyFileIfRequested(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i].Equals("--e2e-ready", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    File.WriteAllText(args[i + 1], DateTimeOffset.UtcNow.ToString("O"));
+                }
+                catch (IOException)
+                {
+                    // Readiness signalling must never break startup.
+                }
+            }
+        }
+    }
+
+    /// <summary>Test hook: --quit-after &lt;ms&gt; exits cleanly after a bounded run.</summary>
+    private void ScheduleE2EQuitIfRequested(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i].Equals("--quit-after", StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(args[i + 1], out var ms) && ms > 0)
+            {
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+                timer.Tick += (_, _) =>
+                {
+                    timer.Stop();
+                    Shutdown(0);
+                };
+                timer.Start();
+            }
+        }
     }
 
     private void StartServices()
     {
-        var paths = StorageBootstrapper.EnsureDirectories(AppDataLocations.DefaultRoot);
+        var paths = StorageBootstrapper.EnsureDirectories(_dataRoot);
         _log = new SafeLog(paths.Logs);
 
         _database = new SqliteDatabase(paths.DatabaseFile);
@@ -129,6 +201,13 @@ public partial class App : Application
         _coordinator.Diagnostic = code => _log?.Info("capture", code);
         _coordinator.GenerationProcessed += OnGenerationProcessed;
         _coordinator.Start(_listener);
+
+        if (_e2eHeadless)
+        {
+            // Headless capture host: no hotkey, tray or shelf (tests drive the
+            // real listener + pipeline + storage only).
+            return;
+        }
 
         _hotkey = new GlobalHotkeyService();
         _hotkey.Activated += OnHotkeyActivated;
@@ -443,13 +522,13 @@ public partial class App : Application
     {
         try
         {
-            var fullPath = Path.Combine(AppDataLocations.DefaultRoot, relativePath);
+            var fullPath = Path.Combine(_dataRoot, relativePath);
             if (File.Exists(fullPath))
             {
                 File.Delete(fullPath);
                 var dir = Path.GetDirectoryName(fullPath);
                 if (dir is not null && Directory.GetFiles(dir).Length == 0 &&
-                    dir.StartsWith(Path.Combine(AppDataLocations.DefaultRoot, "payloads"), StringComparison.OrdinalIgnoreCase))
+                    dir.StartsWith(Path.Combine(_dataRoot, "payloads"), StringComparison.OrdinalIgnoreCase))
                 {
                     Directory.Delete(dir);
                 }
@@ -614,7 +693,7 @@ public partial class App : Application
             return;
         }
 
-        if (!outcome.UserRelevantFailure)
+        if (!outcome.UserRelevantFailure || _e2eHeadless)
         {
             return; // privacy rejections and pause stay silent by design
         }
@@ -632,9 +711,9 @@ public partial class App : Application
 
     private void OnClipStored(object? sender, ClipEntry entry)
     {
-        if (entry is null)
+        if (entry is null || _e2eHeadless)
         {
-            return;
+            return; // headless capture host has no UI to update
         }
 
         Dispatcher.Invoke(() =>

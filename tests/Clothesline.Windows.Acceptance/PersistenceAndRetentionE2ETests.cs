@@ -1,0 +1,189 @@
+using Clothesline.Core;
+using Clothesline.Storage;
+using Xunit;
+
+namespace Clothesline.Windows.Acceptance;
+
+/// <summary>
+/// Persistence, restart and capacity end-to-end: history survives process
+/// restarts, retention evicts oldest unpinned entries, pinned entries survive.
+/// </summary>
+public class PersistenceAndRetentionE2ETests
+{
+    private static void SeedSettings(string dataRoot, AppSettings settings)
+    {
+        Directory.CreateDirectory(dataRoot);
+        var database = new SqliteDatabase(Path.Combine(dataRoot, "history.sqlite"));
+        database.Initialize();
+        new SettingsStore(database).SaveApp(settings);
+    }
+
+    [RealClipboardFact]
+    public void History_survives_application_restart()
+    {
+        using var temp = new TempDataRoot();
+
+        using (var host = temp.StartHost())
+        {
+            ClipboardDriver.SetText("persist across restart");
+            Assert.True(host.WaitForClipCount(1));
+        }
+
+        using (var restarted = temp.StartHost())
+        {
+            // No clipboard change after restart: the row must come from SQLite.
+            Assert.True(restarted.WaitFor(() => restarted.CountClips() == 1));
+            Assert.Equal("persist across restart", restarted.Single()!.PreviewText);
+        }
+    }
+
+    [RealClipboardFact]
+    public void Restart_does_not_duplicate_existing_history()
+    {
+        using var temp = new TempDataRoot();
+
+        using (var host = temp.StartHost())
+        {
+            ClipboardDriver.SetText("single copy only");
+            Assert.True(host.WaitForClipCount(1));
+        }
+
+        using (var restarted = temp.StartHost())
+        {
+            Thread.Sleep(700);
+            Assert.Equal(1, restarted.CountClips());
+        }
+    }
+
+    [RealClipboardFact]
+    public void Retention_evicts_oldest_unpinned_entries()
+    {
+        using var temp = new TempDataRoot();
+        SeedSettings(temp.Root, new AppSettings { MaxEntries = 3 });
+
+        using var host = temp.StartHost();
+
+        for (var i = 1; i <= 5; i++)
+        {
+            ClipboardDriver.SetText($"retention-{i}");
+            Thread.Sleep(320);
+        }
+
+        Assert.True(
+            host.WaitFor(() =>
+            {
+                var rows = host.AllRows();
+                return rows.Count == 3 &&
+                       rows.Any(r => r.PreviewText == "retention-5") &&
+                       rows.Any(r => r.PreviewText == "retention-3");
+            }),
+            $"unexpected retained set: {string.Join(", ", host.AllRows().Select(r => r.PreviewText))}");
+
+        var previews = host.AllRows().Select(r => r.PreviewText).ToList();
+        Assert.Contains("retention-5", previews);
+        Assert.Contains("retention-4", previews);
+        Assert.Contains("retention-3", previews);
+        Assert.DoesNotContain("retention-1", previews);
+    }
+
+    [RealClipboardFact]
+    public void Pinned_entries_are_exempt_from_retention()
+    {
+        using var temp = new TempDataRoot();
+        SeedSettings(temp.Root, new AppSettings { MaxEntries = 2 });
+
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetText("pinned-entry");
+        Assert.True(host.WaitForClipCount(1));
+
+        using (var connection = host.OpenDatabase())
+        using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = "UPDATE clips SET pinned = 1 WHERE preview_text = 'pinned-entry';";
+            Assert.Equal(1, cmd.ExecuteNonQuery());
+        }
+
+        ClipboardDriver.SetText("after-pin-1");
+        Thread.Sleep(350);
+        ClipboardDriver.SetText("after-pin-2");
+
+        Assert.True(
+            host.WaitFor(() =>
+            {
+                var current = host.AllRows();
+                return current.Count == 2 &&
+                       current.Any(r => r.PreviewText == "after-pin-2") &&
+                       current.Any(r => r.PreviewText == "pinned-entry" && r.Pinned);
+            }),
+            $"unexpected retained set: {string.Join(", ", host.AllRows().Select(r => r.PreviewText))}");
+
+        var rows = host.AllRows();
+        Assert.Contains(rows, r => r.PreviewText == "pinned-entry" && r.Pinned);
+        Assert.Contains(rows, r => r.PreviewText == "after-pin-2");
+        Assert.DoesNotContain(rows, r => r.PreviewText == "after-pin-1");
+    }
+
+    [RealClipboardFact]
+    public void Pinned_state_survives_restart()
+    {
+        using var temp = new TempDataRoot();
+
+        using (var host = temp.StartHost())
+        {
+            ClipboardDriver.SetText("pin me across restart");
+            Assert.True(host.WaitForClipCount(1));
+
+            using var connection = host.OpenDatabase();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "UPDATE clips SET pinned = 1;";
+            cmd.ExecuteNonQuery();
+        }
+
+        using (var restarted = temp.StartHost())
+        {
+            Assert.True(restarted.WaitFor(() => restarted.CountClips() == 1));
+            Assert.True(restarted.Single()!.Pinned);
+        }
+    }
+
+    [RealClipboardFact]
+    public void Corrupt_payload_is_reported_unavailable_while_metadata_survives()
+    {
+        using var temp = new TempDataRoot();
+        string payloadPath;
+        string fingerprint;
+
+        using (var host = temp.StartHost())
+        {
+            ClipboardDriver.SetText("payload will be corrupted");
+            Assert.True(host.WaitForClipCount(1));
+            var row = host.Single()!;
+            fingerprint = row.Fingerprint;
+
+            using var connection = host.OpenDatabase();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT relative_path FROM clip_formats WHERE clip_id = (SELECT id FROM clips LIMIT 1);";
+            payloadPath = Path.Combine(host.DataRoot, (string)cmd.ExecuteScalar()!);
+        }
+
+        File.WriteAllText(payloadPath, "corrupted");
+
+        using (var restarted = temp.StartHost())
+        {
+            Assert.True(restarted.WaitFor(() => restarted.CountClips() == 1));
+            Assert.Equal(fingerprint, restarted.Single()!.Fingerprint);
+
+            // The availability check must now report the payload as unavailable.
+            var store = new PayloadStore(StoragePaths.FromRoot(restarted.DataRoot));
+            using var connection = restarted.OpenDatabase();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT relative_path, byte_length, sha256 FROM clip_formats LIMIT 1;";
+            using var reader = cmd.ExecuteReader();
+            Assert.True(reader.Read());
+            Assert.False(store.ValidatePayload(reader.GetString(0), reader.GetInt64(1), reader.GetString(2)));
+        }
+
+        GC.KeepAlive(temp);
+    }
+}
