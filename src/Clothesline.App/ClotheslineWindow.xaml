@@ -51,18 +51,56 @@
                   MouseRightButtonUp="Card_MouseRightButtonUp"
                   Tag="{Binding}">
 
-                <!-- Connection ring: clamps the card to the rope. -->
-                <Ellipse Width="18" Height="18" VerticalAlignment="Top" HorizontalAlignment="Center"
-                         Margin="0,2,0,0" Stroke="{DynamicResource RingBrush}" StrokeThickness="2.5"
-                         IsHitTestVisible="False" />
-                <Ellipse Width="6" Height="6" VerticalAlignment="Top" HorizontalAlignment="Center"
-                         Margin="0,8,0,0" Fill="{DynamicResource RingHighlightBrush}"
-                         IsHitTestVisible="False" />
+                <!--
+                    Skeuomorphic poster pin: metal dome head with a specular
+                    highlight, collar and needle passing through the rope into
+                    the card — the tactile "pinned to the line" metaphor.
+                -->
+                <Grid Width="40" Height="48" VerticalAlignment="Top" HorizontalAlignment="Center"
+                      IsHitTestVisible="False">
+                    <!-- needle -->
+                    <Path Data="M 20,23 L 20,45" Stroke="#9AA3AE" StrokeThickness="2.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path Data="M 20,23 L 20,45" Stroke="#5B6570" StrokeThickness="1"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
 
-                <!-- Clothespin body between ring and card edge. -->
-                <Border Width="30" Height="14" CornerRadius="3,3,2,2"
-                        Background="{DynamicResource PinBrush}" VerticalAlignment="Top"
-                        HorizontalAlignment="Center" Margin="0,15,0,0" IsHitTestVisible="False" />
+                    <!-- head shadow -->
+                    <Ellipse Width="26" Height="26" VerticalAlignment="Top" HorizontalAlignment="Center"
+                             Margin="0,3,0,0" Opacity="0.9">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush GradientOrigin="0.32,0.28" Center="0.35,0.3"
+                                                 RadiusX="0.78" RadiusY="0.78">
+                                <GradientStop Color="#FBFDFF" Offset="0" />
+                                <GradientStop Color="#DDE4EB" Offset="0.42" />
+                                <GradientStop Color="#9EAAB7" Offset="0.76" />
+                                <GradientStop Color="#6B7683" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                        <Ellipse.Effect>
+                            <DropShadowEffect BlurRadius="6" ShadowDepth="2" Opacity="0.4" Direction="270" />
+                        </Ellipse.Effect>
+                    </Ellipse>
+
+                    <!-- rim -->
+                    <Ellipse Width="26" Height="26" VerticalAlignment="Top" HorizontalAlignment="Center"
+                             Margin="0,3,0,0" Stroke="#55606C" StrokeThickness="1.2" />
+                    <!-- inner bevel -->
+                    <Ellipse Width="18" Height="18" VerticalAlignment="Top" HorizontalAlignment="Center"
+                             Margin="0,7,0,0" Stroke="#66FFFFFF" StrokeThickness="1" />
+                    <!-- specular highlight -->
+                    <Ellipse Width="8" Height="5.5" Fill="#D9FFFFFF" HorizontalAlignment="Center"
+                             VerticalAlignment="Top" Margin="0,9,9,0">
+                        <Ellipse.RenderTransform>
+                            <RotateTransform Angle="-28" CenterX="4" CenterY="2.75" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+
+                    <!-- collar -->
+                    <Ellipse Width="13" Height="6" VerticalAlignment="Top" HorizontalAlignment="Center"
+                             Margin="0,26,0,0" Fill="#78828E" />
+                    <Ellipse Width="13" Height="6" VerticalAlignment="Top" HorizontalAlignment="Center"
+                             Margin="0,26,0,0" Stroke="#4E5862" StrokeThickness="0.7" />
+                </Grid>
 
                 <Border x:Name="CardRoot" Margin="0,28,0,0"
                         CornerRadius="12"
@@ -213,8 +251,11 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid MouseLeftButtonUp="Background_MouseLeftButtonUp"
-          AllowDrop="True" Drop="Root_Drop" DragOver="Root_DragOver">
+    <Grid x:Name="RootContent"
+          MouseLeftButtonUp="Background_MouseLeftButtonUp"
+          AllowDrop="True" Drop="Root_Drop" DragOver="Root_DragOver"
+          MouseEnter="RootContent_MouseEnter"
+          MouseMove="RootContent_MouseMove">
 
         <!-- Rope behind the cards: the ring of each card lands on this line. -->
         <Canvas Height="40" VerticalAlignment="Top" IsHitTestVisible="False">

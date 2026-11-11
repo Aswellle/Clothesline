@@ -25,6 +25,11 @@ public partial class ClotheslineWindow : Window
     private Point _pressPos;
     private bool _dragInProgress;
 
+    private readonly System.Windows.Threading.DispatcherTimer _autoHideTimer = new();
+    private int _autoHideSeconds;
+    private bool _isShown;
+    private bool _isAnimatingHide;
+
     public ClotheslineWindow(
         ClotheslineViewModel viewModel,
         Func<ClipCardViewModel, Task> copyHandler,
@@ -36,6 +41,27 @@ public partial class ClotheslineWindow : Window
         _dragDataBuilder = dragDataBuilder;
         DataContext = _viewModel;
         _viewModel.VisibleChanged += () => UpdateEmptyState();
+        _autoHideTimer.Tick += (_, _) => HideShelf();
+    }
+
+    /// <summary>
+    /// Configures the inactivity auto-hide delay (0 disables it). Called when
+    /// settings change; takes effect on the next show.
+    /// </summary>
+    public void SetAutoHide(int seconds)
+    {
+        _autoHideSeconds = Math.Clamp(seconds, 0, 300);
+        _autoHideTimer.Interval = TimeSpan.FromSeconds(_autoHideSeconds == 0 ? 3600 : _autoHideSeconds);
+        RestartAutoHide();
+    }
+
+    private void RestartAutoHide()
+    {
+        _autoHideTimer.Stop();
+        if (_autoHideSeconds > 0 && _isShown)
+        {
+            _autoHideTimer.Start();
+        }
     }
 
     public ClotheslineViewModel ViewModel => _viewModel;
@@ -129,29 +155,88 @@ public partial class ClotheslineWindow : Window
     }
 
     /// <summary>Shows the shelf on the monitor of the current foreground window without stealing focus.</summary>
+    /// <summary>
+    /// Shows the shelf with a short slide/fade so it feels attached to the
+    /// screen edge rather than popping in. Reduced-motion users get an instant
+    /// appearance; the auto-hide timer restarts on every interaction.
+    /// </summary>
     public void ShowShelf()
     {
         _lastForeground = ForegroundTargetTracker.Capture();
         PositionOnTargetMonitor(_lastForeground.Window);
-        Visibility = Visibility.Visible;
 
-        // Card drop-in animation, skipped when the system asks for reduced motion.
+        _isShown = true;
+        _isAnimatingHide = false;
+        Visibility = Visibility.Visible;
+        RootContent.Opacity = 1;
+
         if (SystemParameters.ClientAreaAnimation)
         {
-            CardsHost.Opacity = 0;
-            var animation = new System.Windows.Media.Animation.DoubleAnimation
+            var slide = new System.Windows.Media.TranslateTransform { Y = -14 };
+            RootContent.RenderTransform = slide;
+            RootContent.Opacity = 0;
+
+            var ease = new System.Windows.Media.Animation.CubicEase
             {
-                From = 0,
-                To = 1,
-                Duration = new Duration(TimeSpan.FromMilliseconds(220)),
+                EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut,
             };
-            CardsHost.BeginAnimation(OpacityProperty, animation);
+            var duration = new Duration(TimeSpan.FromMilliseconds(220));
+            slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(-14, 0, duration) { EasingFunction = ease });
+            RootContent.BeginAnimation(OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, 1, duration));
         }
-        else
-        {
-            CardsHost.Opacity = 1;
-        }
+
+        RestartAutoHide();
     }
+
+    /// <summary>Hides the shelf with a quick, softer exit (150ms) than the enter.</summary>
+    public void HideShelf()
+    {
+        _autoHideTimer.Stop();
+        _isShown = false;
+
+        if (Visibility != Visibility.Visible || _isAnimatingHide)
+        {
+            return;
+        }
+
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            Visibility = Visibility.Hidden;
+            return;
+        }
+
+        _isAnimatingHide = true;
+        var slide = RootContent.RenderTransform as System.Windows.Media.TranslateTransform
+                    ?? new System.Windows.Media.TranslateTransform();
+        RootContent.RenderTransform = slide;
+
+        var ease = new System.Windows.Media.Animation.CubicEase
+        {
+            EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn,
+        };
+        var duration = new Duration(TimeSpan.FromMilliseconds(150));
+        var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, duration) { EasingFunction = ease };
+        fade.Completed += (_, _) =>
+        {
+            if (!_isShown)
+            {
+                Visibility = Visibility.Hidden;
+                RootContent.Opacity = 1;
+            }
+
+            _isAnimatingHide = false;
+        };
+
+        RootContent.BeginAnimation(OpacityProperty, fade);
+        slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(0, -10, duration) { EasingFunction = ease });
+    }
+
+    private void RootContent_MouseEnter(object sender, MouseEventArgs e) => RestartAutoHide();
+
+    private void RootContent_MouseMove(object sender, MouseEventArgs e) => RestartAutoHide();
 
     /// <summary>Shows or hides the capture-paused banner.</summary>
     public void SetPaused(bool paused)
@@ -159,11 +244,9 @@ public partial class ClotheslineWindow : Window
         PausedBanner.Visibility = paused ? Visibility.Visible : Visibility.Hidden;
     }
 
-    public void HideShelf() => Visibility = Visibility.Hidden;
-
     public void ToggleShelf()
     {
-        if (Visibility == Visibility.Visible)
+        if (_isShown)
         {
             HideShelf();
         }
@@ -203,6 +286,7 @@ public partial class ClotheslineWindow : Window
         if (sender is FrameworkElement { Tag: ClipCardViewModel card })
         {
             e.Handled = true;
+            RestartAutoHide();
 
             // A completed drag consumes the click (no copy on drop).
             if (_dragInProgress)
@@ -272,6 +356,7 @@ public partial class ClotheslineWindow : Window
         if (sender is FrameworkElement { Tag: ClipCardViewModel card })
         {
             e.Handled = true;
+            RestartAutoHide();
             var menu = new ContextMenu();
 
             var pinItem = new MenuItem { Header = card.IsPinned ? "取消置顶" : "置顶" };
