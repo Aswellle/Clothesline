@@ -31,6 +31,9 @@ public partial class SearchWindow : Window
         {
             QueryBox.Focus();
             _ = _viewModel.ReloadAsync();
+            Activate();
+            Clothesline.Windows.Win32.BringToForeground(
+                new System.Windows.Interop.WindowInteropHelper(this).Handle);
         };
     }
 
@@ -42,6 +45,13 @@ public partial class SearchWindow : Window
 
     private void Filter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
+        // ComboBoxItem IsSelected="True" fires during XAML initialization,
+        // before the constructor assigned the view model.
+        if (_viewModel is null)
+        {
+            return;
+        }
+
         var kindTag = (KindFilterBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string;
         _viewModel.KindFilter = Enum.TryParse<ClipKind>(kindTag, out var kind) ? kind : null;
 

@@ -4,6 +4,7 @@
         Title="搜索剪贴板历史"
         Width="560" Height="460"
         WindowStartupLocation="CenterScreen"
+        Topmost="True"
         ShowInTaskbar="False"
         Background="#FBFBFD"
         AutomationProperties.Name="搜索窗口">

@@ -4,6 +4,7 @@
         Title="图片预览"
         Width="1000" Height="700"
         WindowStartupLocation="CenterScreen"
+        Topmost="True"
         Background="#1F1F23">
     <Grid>
         <Grid.RowDefinitions>

@@ -4,6 +4,7 @@
         Title="Clothesline 设置"
         Width="480" Height="560"
         WindowStartupLocation="CenterScreen"
+        Topmost="True"
         Background="#FBFBFD">
 
     <Window.Resources>
