@@ -5,6 +5,25 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-12 full-text & polish round)
+
+- Text and link cards gain a "查看全文" action: a read-only window with the
+  complete content, a character count and a copy-all button (Esc closes,
+  Ctrl+C copies the selection). The text loader is shared by copy, drag and
+  the viewer so the three paths cannot drift.
+- The settings window has a "跳转到" section navigator; the image viewer's
+  transform buttons are labelled (左转/右转/横翻/竖翻).
+
+### Fixed (2026-11-12 full-text & polish round)
+
+- Double-clicking an image card no longer copies first and previews second;
+  the copy waits just past the double-click window and is cancelled by the
+  second click.
+- Sticky failures (capture rejected, hotkey registration) now bring the shelf
+  up with the message instead of writing it onto a hidden window, and the
+  empty-state hint follows the configured hotkey.
+- The search window keeps the selected row (by id) after pin/delete refreshes.
+
 ### Fixed (2026-11-12 review round)
 
 - New captures kept disappearing once the visible strip reached its 60-card
