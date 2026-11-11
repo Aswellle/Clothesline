@@ -8,11 +8,21 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 123 / Storage 20 / Windows 16 / Acceptance 34（E2E，需 opt-in），共 193
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 131 / Storage 23 / Windows 16 / Acceptance 34（E2E，需 opt-in），共 204
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`9C23B1277F45953274834963D259C915B2A8DC84CF7B374F353DB4B17D104B55`
+  - SHA-256：`541EE80339F87DADAC7716AC42B6235146816C78F75502C5F5439970CB2810BA`
+
+## 卡片视觉、隐私显示与流畅度记录（2026-11-11 第二轮）
+
+- 修复缩略图从不显示（`thumbnails\<hash>.png` 相对路径解析错误，含 Storage 单测）。
+- 查看器改为「能 1:1 就按物理像素 100% 打开」，避免默认缩放导致发虚。
+- 圆环替换为拟物图钉（金属球头/高光/领口/针尖），并加入滑入淡入与 150ms 收起动画。
+- 新增自动收起（0/3/5/8/15 秒）与隐私显示开关（来源/预览/缩略图/URL 查询参数/文件路径）。
+- 来源识别回退到捕获时前台进程；历史 `Idle` 显示为「未知来源」。
+- 新增 `docs/UX_AUDIT.md`：键盘可达性 HIGH 1 项、MEDIUM 6 项、LOW 4 项，按你的要求留待后续修复。
+- 实机证据：`final-shelf.png`、`viewer-100b.png`、`privacy-masked.png`、`autohide-after.png`。
 
 ## 图片查看器与 UI/UX 优化记录（2026-11-11）
 
@@ -95,7 +105,7 @@
 | 不含开发日志/用户剪贴板/绝对路径/个人信息 | ✅ 日志仅决策码；仓库内无用户数据 |
 | Release ZIP SHA-256 公布 | ✅ 见上 |
 
-| 2026-11-11 | E2E 联调（真实剪贴板 + 真实进程，`CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`） | exit 0，193 通过（Core 123 / Storage 20 / Windows 16 / Acceptance 34） | Win11 23H2 (22631), .NET SDK 10.0.403 |
+| 2026-11-11 | E2E 联调（真实剪贴板 + 真实进程，`CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`） | exit 0，204 通过（Core 131 / Storage 23 / Windows 16 / Acceptance 34） | Win11 23H2 (22631), .NET SDK 10.0.403 |
 | 2026-11-11 | 实机 GUI 走查（computer-use + 截图证据，见 docs/E2E_TEST_PLAN.md §4） | 10 条流程通过；发现并修复 5 个真实缺陷 | 同上（1920×1080 @150%） |
 | 2026-11-11 | `dotnet build -c Release` + `dotnet test -c Release --no-build`（完全体扩展后） | exit 0，147 通过 | Win11 23H2 (22631), .NET SDK 10.0.403 |
 | 2026-11-11 | `dotnet publish` + 发布包 `--smoke-start` | exit 0 | 同上 |

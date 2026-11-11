@@ -5,6 +5,27 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-11 card & privacy round)
+
+- Cards are pinned with a skeuomorphic metal tack (dome, highlight, collar,
+  needle through the rope) instead of a ring.
+- Shelf appearance and dismissal animate (220 ms in, 150 ms out) with a
+  configurable inactivity auto-hide (off/3/5/8/15 s) that defers to reduced motion.
+- Privacy display switches: hide source app, hide text/URL preview, hide image
+  thumbnails, mask URL query/fragment, and hide file paths (count only).
+- The image viewer opens at physical 1:1 when the display can show the whole
+  image, so screenshots stay pixel-sharp.
+
+### Fixed (2026-11-11 card & privacy round)
+
+- Thumbnails never rendered: the resolver accepted only a bare file name while
+  the database stores `thumbnails\<hash>.png`; resolving and deleting now accept
+  the stored form and reject anything outside the thumbnails directory.
+- Clipboard sources showed "Idle" when the clipboard had no owner window; the
+  capture now falls back to the foreground process, and legacy Idle rows render
+  as 未知来源.
+- The settings window could open taller than the work area; it is clamped now.
+
 ### Added (2026-11-11 viewer & UI round)
 
 - Built-in image viewer with physical-pixel 1:1 and fit modes, Ctrl+wheel zoom,

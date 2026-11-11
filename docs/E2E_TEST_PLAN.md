@@ -7,8 +7,8 @@
 
 | 层 | 项目 | 数量 | 触及真实剪贴板 |
 |---|---|---:|---|
-| Core 单元 | `tests/Clothesline.Core.Tests` | 123 | 否 |
-| Storage 集成 | `tests/Clothesline.Storage.Tests` | 20 | 否 |
+| Core 单元 | `tests/Clothesline.Core.Tests` | 131 | 否 |
+| Storage 集成 | `tests/Clothesline.Storage.Tests` | 23 | 否 |
 | Windows 服务 | `tests/Clothesline.Windows.Tests` | 16 | 否（模拟 WM_CLIPBOARDUPDATE） |
 | **E2E 联调** | `tests/Clothesline.Windows.Acceptance` | 34 | **是（opt-in）** |
 | 实机 GUI 走查 | 本文件 §5（computer-use + 截图证据） | 10 流程 | 是 |
@@ -96,6 +96,12 @@ payload 损坏后元数据仍在且可用性检查报告不可用。
 | 查看器复制 PNG（剪贴板出现 PNG + internal marker） | 通过 | 剪贴板格式列表 |
 | 挂接圆环 + 衣夹 + 绳的连接链 | 通过 | `ring-zoom.png` / `ui-v3.png` |
 | 文件卡缺失文件警示 | 通过 | `files-missing.png` |
+| 缩略图渲染（含 32bpp α=0 的 DIB） | 通过（修复后） | `final-shelf.png` |
+| 拟物图钉（金属球头/高光/领口/针） | 通过 | `final-shelf.png` / `ring-zoom.png` |
+| 查看器默认物理像素 1:1 | 通过 | `viewer-100b.png` |
+| 隐私显示开关（隐藏来源/预览） | 通过 | `privacy-masked.png` |
+| 3 秒自动收起 | 通过 | `autohide-after.png` |
+| 来源识别回退（不再 Idle） | 通过 | 数据库 source_name=powershell / ZCode |
 
 说明：晾衣绳是 `WS_EX_NOACTIVATE` + 分层透明窗口，Windows UI Automation / CUA 的
 窗口捕获对其不可见（`capture_app` 返回 no tree），因此该窗口的交互用**屏幕坐标点击 +
