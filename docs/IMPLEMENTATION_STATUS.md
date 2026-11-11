@@ -14,6 +14,28 @@
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
   - SHA-256：`541EE80339F87DADAC7716AC42B6235146816C78F75502C5F5439970CB2810BA`
 
+## 代码审查修复记录（2026-11-12 第七轮，范围 5ce1051..1fa64e1）
+
+双 lane 审查（质量/安全 + 架构反面视角）结论为 REQUEST CHANGES / WATCH，全部 HIGH 与
+MEDIUM 已按序修复，架构 WATCH 项一并落实：
+
+- HIGH 可见窗口（60 张）填满后新采集被"手术式插入"的边界守卫吞掉：改为按 Cards 中的
+  槽位判定可见性并淘汰最旧卡；移除可见卡时提升首张隐藏卡。新增
+  `tests/Clothesline.App.Tests`（7 项 VM 测试，无 WPF 依赖）锁定窗口边界。
+- HIGH 触控板横滑从 lParam 高位字（光标 Y）读取 delta：WM_MOUSEHWHEEL 的 delta 在
+  wParam 高位字，已修正。
+- 自动粘贴成功（"已粘贴到 {target}"）被误判为失败而常驻：成功分类纳入该前缀。
+- 搜索框有文字时 Delete 键只编辑文本，不再误触发行删除；删除确认框默认按钮改为
+  "取消"；陈旧卡片（已被删除）先早退，不再弹确认框或覆盖待撤销槽位。
+- 状态 toast 改为单计时器：陈旧的成功计时器不再隐藏新的常驻失败提示。
+- 托盘"显示晾衣绳"与采集 burst 分离：`ShowShelfHere` 总是重定位到当前显示器；
+  搜索交接等待时长改用共享常量 `ClotheslineWindow.FadeOutMilliseconds`。
+- 置顶切换改为单卡手术式更新（不再整列重建导致滚动跳变）；RopeThemes 预设顺序
+  改为显式数组；拖出导出名参数语义（lastCopiedAtUtcMs）与注释对齐。
+- 架构 WATCH 中记录的方向（ClotheslineWindow/App 拆分、DisplayOptions 投影统一、
+  OLE 拖拽预览图）留待后续轮次；另清理由本轮修复引入的重复确认块。
+- 测试：Core 168 / App 7 / Storage 23 / Windows 16 / Acceptance 35 共 249 项通过。
+
 ## 触控板手势、小步进与稳定性记录（2026-11-12 第六轮）
 
 - 触控板双指左右滑动：WndProc 处理 `WM_MOUSEHWHEEL`（WPF 无对应的路由事件），

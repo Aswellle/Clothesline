@@ -5,6 +5,26 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-12 review round)
+
+- New captures kept disappearing once the visible strip reached its 60-card
+  window; the window now slides (oldest evicted, removal promotes the first
+  hidden card) and is locked by view-model tests in a new App test project.
+- Touchpad swipe panning read the pointer's screen Y as the wheel delta from
+  the wrong message parameter; the delta now comes from wParam.
+- Auto-paste success ("已粘贴到 …") no longer sticks to the screen like a
+  failure; the toast uses a single timer so a stale success tick cannot hide
+  a newer sticky failure.
+- Delete in the search window only deletes a row when the query box is empty,
+  and the delete confirmation defaults to Cancel; deleting an already-gone
+  card no longer opens a dialog or overwrites the pending undo slot.
+- Tray "显示晾衣绳" repositions the shelf to the current monitor even when it
+  is visible elsewhere (capture bursts keep holding the pose), and the search
+  handoff waits on a shared fade-duration constant instead of a magic 170 ms.
+- Pinning a card updates the strip surgically instead of rebuilding it;
+  rope preset order is an explicit contract and the drag export name documents
+  its last-copy semantics.
+
 ### Fixed (2026-11-12 gesture & stability round)
 
 - Copying while the shelf is already open no longer replays the entrance
