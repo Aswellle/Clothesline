@@ -66,68 +66,86 @@ internal static class ClipboardDriver
 
     public static void SetWithOwner(IntPtr owner, params (uint FormatId, byte[] Data)[] formats)
     {
-        if (!OpenClipboardWithRetry(owner))
+        // Another process may briefly hold the clipboard; retry the whole
+        // open/empty/allocate/set sequence a bounded number of times.
+        for (var attempt = 0; attempt < 12; attempt++)
         {
-            throw new InvalidOperationException($"OpenClipboard failed ({Marshal.GetLastWin32Error()}).");
+            if (!OpenClipboardWithRetry(owner))
+            {
+                Thread.Sleep(30 + (attempt * 20));
+                continue;
+            }
+
+            var allocated = new List<IntPtr>();
+            try
+            {
+                if (!EmptyClipboard())
+                {
+                    Thread.Sleep(30 + (attempt * 20));
+                    continue;
+                }
+
+                foreach (var (formatId, data) in formats)
+                {
+                    var handle = GlobalAlloc(GMEM_MOVEABLE, (nuint)Math.Max(data.Length, 1));
+                    if (handle == IntPtr.Zero)
+                    {
+                        throw new InvalidOperationException("GlobalAlloc failed.");
+                    }
+
+                    var ptr = GlobalLock(handle);
+                    if (ptr == IntPtr.Zero)
+                    {
+                        GlobalFree(handle);
+                        throw new InvalidOperationException("GlobalLock failed.");
+                    }
+
+                    try
+                    {
+                        Marshal.Copy(data, 0, ptr, data.Length);
+                    }
+                    finally
+                    {
+                        GlobalUnlock(handle);
+                    }
+
+                    allocated.Add(handle);
+                }
+
+                var allSet = true;
+                for (var i = 0; i < formats.Length; i++)
+                {
+                    if (SetClipboardData(formats[i].FormatId, allocated[i]) == IntPtr.Zero)
+                    {
+                        allSet = false;
+                        break;
+                    }
+
+                    allocated[i] = IntPtr.Zero; // system owns it now
+                }
+
+                if (allSet)
+                {
+                    return;
+                }
+
+                Thread.Sleep(30 + (attempt * 20));
+            }
+            finally
+            {
+                foreach (var handle in allocated)
+                {
+                    if (handle != IntPtr.Zero)
+                    {
+                        GlobalFree(handle);
+                    }
+                }
+
+                CloseClipboard();
+            }
         }
 
-        var allocated = new List<IntPtr>();
-        try
-        {
-            foreach (var (formatId, data) in formats)
-            {
-                var handle = GlobalAlloc(GMEM_MOVEABLE, (nuint)Math.Max(data.Length, 1));
-                if (handle == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException("GlobalAlloc failed.");
-                }
-
-                var ptr = GlobalLock(handle);
-                if (ptr == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException("GlobalLock failed.");
-                }
-
-                try
-                {
-                    Marshal.Copy(data, 0, ptr, data.Length);
-                }
-                finally
-                {
-                    GlobalUnlock(handle);
-                }
-
-                allocated.Add(handle);
-            }
-
-            if (!EmptyClipboard())
-            {
-                throw new InvalidOperationException("EmptyClipboard failed.");
-            }
-
-            for (var i = 0; i < formats.Length; i++)
-            {
-                if (SetClipboardData(formats[i].FormatId, allocated[i]) == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException(
-                        $"SetClipboardData failed for format {formats[i].FormatId} ({Marshal.GetLastWin32Error()}).");
-                }
-
-                allocated[i] = IntPtr.Zero; // system owns it now
-            }
-        }
-        finally
-        {
-            foreach (var handle in allocated)
-            {
-                if (handle != IntPtr.Zero)
-                {
-                    GlobalFree(handle);
-                }
-            }
-
-            CloseClipboard();
-        }
+        throw new InvalidOperationException("Could not place test content on the clipboard after retries.");
     }
 
     public static void SetText(string text) =>
