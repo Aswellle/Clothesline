@@ -151,17 +151,45 @@ public sealed class CardDragService
 
             var dir = Path.Combine(Path.GetTempPath(), DragDirectoryName);
             Directory.CreateDirectory(dir);
-            var tempFile = Path.Combine(dir, $"{entry.Id:N}.png");
-            File.WriteAllBytes(tempFile, pngBytes);
+            var tempFile = Path.Combine(dir, BuildImageFileName(entry.LastCopiedAtUtcMs, entry.Id));
+            // Reuse an existing export when the bytes have not changed so a
+            // repeated drag does not rewrite the file under a chat upload.
+            if (!File.Exists(tempFile) || new FileInfo(tempFile).Length != pngBytes.Length)
+            {
+                File.WriteAllBytes(tempFile, pngBytes);
+            }
 
-            var list = new StringCollection { tempFile };
             var drop = new DataObject();
+            // File drop list: chat windows and file managers accept the image
+            // as a media file; the bitmap format covers paste-style targets
+            // such as Paint or rich editors that want pixels, not files.
+            var list = new StringCollection { tempFile };
             drop.SetFileDropList(list);
+            try
+            {
+                var image = new BitmapImage();
+                using var stream = new MemoryStream(pngBytes);
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.StreamSource = stream;
+                image.EndInit();
+                image.Freeze();
+                drop.SetImage(image);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or NotSupportedException)
+            {
+                // File drop alone stays available when the bitmap decode fails.
+            }
+
             return drop;
         }
 
         return null;
     }
+
+    /// <summary>Friendly export name: 图片_yyyyMMdd_HHmmss.png (id disambiguates).</summary>
+    public static string BuildImageFileName(long capturedAtUtcMs, Guid id) =>
+        $"图片_{DateTimeOffset.FromUnixTimeMilliseconds(capturedAtUtcMs).ToLocalTime():yyyyMMdd_HHmmss}_{id.ToString("N")[..4]}.png";
 
     private string? LoadText(ClipEntry entry, CancellationToken cancellationToken)
     {

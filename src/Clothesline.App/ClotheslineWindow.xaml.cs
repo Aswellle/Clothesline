@@ -428,8 +428,16 @@ public partial class ClotheslineWindow : Window
 
         _dragInProgress = true;
         var card = _pressCard;
+        var liftedCard = FindCardRoot(sender as DependencyObject);
         try
         {
+            // Lift the dragged card so the grab reads as "picked off the rope".
+            if (liftedCard is not null)
+            {
+                liftedCard.Opacity = 0.82;
+                liftedCard.RenderTransform = new System.Windows.Media.ScaleTransform(0.97, 0.97);
+            }
+
             var data = await _dragDataBuilder(card);
             if (data is not null)
             {
@@ -442,8 +450,30 @@ public partial class ClotheslineWindow : Window
         }
         finally
         {
+            if (liftedCard is not null)
+            {
+                liftedCard.Opacity = 1;
+                liftedCard.RenderTransform = System.Windows.Media.Transform.Identity;
+            }
+
             _pressCard = null;
         }
+    }
+
+    /// <summary>Finds the pressed card's visual root for the drag lift effect.</summary>
+    private static System.Windows.Controls.Border? FindCardRoot(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is System.Windows.Controls.Border border && border.Name == "CardRoot")
+            {
+                return border;
+            }
+
+            source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+        }
+
+        return null;
     }
 
     private void Card_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
