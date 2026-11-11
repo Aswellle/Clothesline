@@ -157,9 +157,11 @@ public partial class ClotheslineWindow : Window
 
         // Touchpad two-finger horizontal swipes arrive as WM_MOUSEHWHEEL;
         // WPF exposes no routed event for them, so scroll the strip here.
+        // The delta travels in the high word of wParam; lParam carries the
+        // pointer's screen position, which must never be read as a delta.
         if ((uint)msg == WmMouseHWheel)
         {
-            var delta = unchecked((short)(((long)lParam >> 16) & 0xFFFF));
+            var delta = unchecked((short)(((long)wParam >> 16) & 0xFFFF));
             if (CardsScroll.ScrollableWidth > 0)
             {
                 CardsScroll.ScrollToHorizontalOffset(
