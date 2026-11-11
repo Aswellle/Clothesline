@@ -2,23 +2,171 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="图片预览"
-        Width="1000" Height="700"
+        Width="1120" Height="780"
+        MinWidth="520" MinHeight="380"
         WindowStartupLocation="CenterScreen"
         Topmost="True"
-        Background="#1F1F23">
+        Background="#17181B"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="BarBrush" Color="#222428" />
+        <SolidColorBrush x:Key="BarBorderBrush" Color="#33363C" />
+        <SolidColorBrush x:Key="ToolTextBrush" Color="#E9EAEE" />
+        <SolidColorBrush x:Key="ToolMutedBrush" Color="#A7ABB4" />
+        <SolidColorBrush x:Key="ToolHoverBrush" Color="#33363C" />
+        <SolidColorBrush x:Key="ToolPressedBrush" Color="#3E424A" />
+
+        <!-- Neutral checkerboard so transparent screenshots read as transparent. -->
+        <DrawingBrush x:Key="CheckerBrush" TileMode="Tile"
+                      Viewport="0,0,16,16" ViewportUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#1E2024">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,16,16" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#25272C">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <RectangleGeometry Rect="0,0,8,8" />
+                                <RectangleGeometry Rect="8,8,8,8" />
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource ToolTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ToolHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ToolPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SeparatorLine" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Margin" Value="8,6" />
+            <Setter Property="Background" Value="{DynamicResource BarBorderBrush}" />
+        </Style>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="InfoText" Foreground="#DDDDDD" FontSize="12" Margin="10,6,10,4" />
+        <!-- Toolbar: zoom, transform, output -->
+        <Border Grid.Row="0" Background="{DynamicResource BarBrush}"
+                BorderBrush="{DynamicResource BarBorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="True" Margin="10,6">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button x:Name="FitButton" Style="{StaticResource ToolButton}" Content="适应窗口"
+                            Click="Fit_Click" AutomationProperties.Name="适应窗口"
+                            ToolTip="缩放到完整可见（0）" />
+                    <Button x:Name="ActualButton" Style="{StaticResource ToolButton}" Content="100%"
+                            Click="Actual_Click" AutomationProperties.Name="实际大小 100%"
+                            ToolTip="1:1 显示（1）" />
+                    <Border Style="{StaticResource SeparatorLine}" />
+                    <Button Style="{StaticResource ToolButton}" Content="&#xE949;" FontFamily="Segoe MDL2 Assets"
+                            Click="ZoomOut_Click" AutomationProperties.Name="缩小"
+                            ToolTip="缩小（Ctrl+-）" />
+                    <TextBlock x:Name="ZoomText" Text="100%" MinWidth="46" TextAlignment="Center"
+                               VerticalAlignment="Center" Foreground="{DynamicResource ToolMutedBrush}"
+                               FontSize="12" AutomationProperties.Name="当前缩放比例" />
+                    <Button Style="{StaticResource ToolButton}" Content="&#xE948;" FontFamily="Segoe MDL2 Assets"
+                            Click="ZoomIn_Click" AutomationProperties.Name="放大"
+                            ToolTip="放大（Ctrl++）" />
+                    <Border Style="{StaticResource SeparatorLine}" />
+                    <Button Style="{StaticResource ToolButton}" Content="&#xE7AD;" FontFamily="Segoe MDL2 Assets"
+                            Click="RotateLeft_Click" AutomationProperties.Name="逆时针旋转 90 度"
+                            ToolTip="逆时针旋转（Shift+R）" />
+                    <Button Style="{StaticResource ToolButton}" Content="&#xE7AD;" FontFamily="Segoe MDL2 Assets"
+                            Click="RotateRight_Click" AutomationProperties.Name="顺时针旋转 90 度"
+                            ToolTip="顺时针旋转（R）" RenderTransformOrigin="0.5,0.5">
+                        <Button.RenderTransform>
+                            <ScaleTransform ScaleX="-1" />
+                        </Button.RenderTransform>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" Content="&#xE8AB;" FontFamily="Segoe MDL2 Assets"
+                            Click="FlipHorizontal_Click" AutomationProperties.Name="水平翻转"
+                            ToolTip="水平翻转" />
+                    <Button Style="{StaticResource ToolButton}" Content="&#xE8AC;" FontFamily="Segoe MDL2 Assets"
+                            Click="FlipVertical_Click" AutomationProperties.Name="垂直翻转"
+                            ToolTip="垂直翻转" />
+                    <Button Style="{StaticResource ToolButton}" Content="重置"
+                            Click="Reset_Click" AutomationProperties.Name="重置变换" />
+                </StackPanel>
 
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
-                      VerticalScrollBarVisibility="Auto" Padding="8">
-            <Image x:Name="Preview" Stretch="None"
-                   HorizontalAlignment="Left" VerticalAlignment="Top"
-                   AutomationProperties.Name="原图预览" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource ToolButton}" Content="复制 PNG" Click="Copy_Click"
+                            AutomationProperties.Name="复制为 PNG" ToolTip="复制当前图像（Ctrl+C）" />
+                    <Button Style="{StaticResource ToolButton}" Content="另存为…" Click="Save_Click"
+                            AutomationProperties.Name="另存为 PNG" ToolTip="保存为 PNG（Ctrl+S）" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Canvas -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="1"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalContentAlignment="Center"
+                      VerticalContentAlignment="Center"
+                      Background="{StaticResource CheckerBrush}"
+                      PreviewMouseWheel="Scroller_PreviewMouseWheel"
+                      PreviewMouseLeftButtonDown="Scroller_PreviewMouseLeftButtonDown"
+                      PreviewMouseMove="Scroller_PreviewMouseMove"
+                      PreviewMouseLeftButtonUp="Scroller_PreviewMouseLeftButtonUp"
+                      AutomationProperties.Name="图像画布">
+            <Border x:Name="ImageFrame" BorderBrush="#66FFFFFF" BorderThickness="1"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Image x:Name="Preview" Stretch="None"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       AutomationProperties.Name="原图预览" />
+            </Border>
         </ScrollViewer>
+
+        <!-- Status bar -->
+        <Border Grid.Row="2" Background="{DynamicResource BarBrush}"
+                BorderBrush="{DynamicResource BarBorderBrush}" BorderThickness="0,1,0,0">
+            <Grid Margin="12,6">
+                <TextBlock x:Name="InfoText" Foreground="{DynamicResource ToolMutedBrush}" FontSize="11.5"
+                           AutomationProperties.Name="图像信息" />
+                <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource ToolMutedBrush}" FontSize="11.5"
+                           Text="拖拽平移 · Ctrl+滚轮缩放 · 0 适应 · 1 实际 · R 旋转 · Esc 关闭" />
+            </Grid>
+        </Border>
     </Grid>
 </Window>
