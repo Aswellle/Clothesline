@@ -46,6 +46,33 @@ public class FileKindInfoTests
     }
 }
 
+public class DragExportNamesTests
+{
+    [Fact]
+    public void ImageFileName_uses_a_local_timestamp_and_id_prefix()
+    {
+        var id = Guid.Parse("0123456789abcdef4231987654321001");
+        var utc = new DateTimeOffset(2026, 11, 12, 5, 30, 15, TimeSpan.Zero);
+
+        var name = DragExportNames.ImageFileName(utc.ToUnixTimeMilliseconds(), id);
+
+        Assert.StartsWith("图片_", name);
+        Assert.EndsWith(".png", name);
+        Assert.Contains("0123", name);
+        Assert.Matches(@"^图片_\d{8}_\d{6}_0123\.png$", name);
+    }
+
+    [Fact]
+    public void ImageFileName_distinguishes_copies_of_the_same_moment()
+    {
+        var utc = new DateTimeOffset(2026, 11, 12, 5, 30, 15, TimeSpan.Zero);
+        var ms = utc.ToUnixTimeMilliseconds();
+        Assert.NotEqual(
+            DragExportNames.ImageFileName(ms, Guid.NewGuid()),
+            DragExportNames.ImageFileName(ms, Guid.NewGuid()));
+    }
+}
+
 public class RopeThemesTests
 {
     [Fact]

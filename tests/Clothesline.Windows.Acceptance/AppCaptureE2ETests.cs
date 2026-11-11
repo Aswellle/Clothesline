@@ -159,6 +159,42 @@ public class AppCaptureE2ETests
     }
 
     [RealClipboardFact]
+    public void Mixed_media_file_list_is_captured_with_every_name()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        // Real files on disk covering the badge groups: video, document, archive.
+        var dir = Path.Combine(temp.Root, "media-mix");
+        Directory.CreateDirectory(dir);
+        var video = Path.Combine(dir, "宣传片.mp4");
+        var doc = Path.Combine(dir, "需求说明.docx");
+        var archive = Path.Combine(dir, "素材包.zip");
+        File.WriteAllBytes(video, new byte[] { 0x00, 0x01, 0x02, 0x03 });
+        File.WriteAllBytes(doc, new byte[] { 0x50, 0x4B, 0x03, 0x04 });
+        File.WriteAllBytes(archive, new byte[] { 0x50, 0x4B, 0x05, 0x06 });
+
+        ClipboardDriver.SetHDrop(video, doc, archive);
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("files", row.Kind);
+        Assert.NotNull(row.FileListJson);
+
+        // The JSON escapes non-ASCII, so compare by parsed file names.
+        var names = System.Text.Json.JsonSerializer.Deserialize<string[]>(row.FileListJson!)
+            ?? Array.Empty<string>();
+        foreach (var name in new[] { "宣传片.mp4", "需求说明.docx", "素材包.zip" })
+        {
+            Assert.Contains(names, n => Path.GetFileName(n) == name);
+        }
+
+        // Every recorded file still exists, so the card reports full availability.
+        Assert.DoesNotContain("1 item missing", row.PreviewText ?? string.Empty);
+        Assert.DoesNotContain("已不存在", row.PreviewText ?? string.Empty);
+    }
+
+    [RealClipboardFact]
     public void Same_content_copied_twice_refreshes_one_card()
     {
         using var temp = new TempDataRoot();

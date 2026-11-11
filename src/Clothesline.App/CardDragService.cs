@@ -151,7 +151,7 @@ public sealed class CardDragService
 
             var dir = Path.Combine(Path.GetTempPath(), DragDirectoryName);
             Directory.CreateDirectory(dir);
-            var tempFile = Path.Combine(dir, BuildImageFileName(entry.LastCopiedAtUtcMs, entry.Id));
+            var tempFile = Path.Combine(dir, DragExportNames.ImageFileName(entry.LastCopiedAtUtcMs, entry.Id));
             // Reuse an existing export when the bytes have not changed so a
             // repeated drag does not rewrite the file under a chat upload.
             if (!File.Exists(tempFile) || new FileInfo(tempFile).Length != pngBytes.Length)
@@ -186,10 +186,6 @@ public sealed class CardDragService
 
         return null;
     }
-
-    /// <summary>Friendly export name: 图片_yyyyMMdd_HHmmss.png (id disambiguates).</summary>
-    public static string BuildImageFileName(long capturedAtUtcMs, Guid id) =>
-        $"图片_{DateTimeOffset.FromUnixTimeMilliseconds(capturedAtUtcMs).ToLocalTime():yyyyMMdd_HHmmss}_{id.ToString("N")[..4]}.png";
 
     private string? LoadText(ClipEntry entry, CancellationToken cancellationToken)
     {
