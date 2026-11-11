@@ -5,6 +5,12 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-12 demo round)
+
+- Deleting a card no longer deletes its payload files immediately, so the tray's
+  one-level undo restores the content instead of a content-less row; older
+  removals are still purged by the next removal and the startup orphan sweep.
+
 ### Added (2026-11-11 card & privacy round)
 
 - Cards are pinned with a skeuomorphic metal tack (dome, highlight, collar,
