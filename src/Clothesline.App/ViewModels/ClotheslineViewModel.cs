@@ -73,17 +73,27 @@ public sealed class ClotheslineViewModel
             return;
         }
 
+        var wasVisible = VisibleCards.Contains(card);
         Cards.Remove(card);
-        var visible = VisibleCards.FirstOrDefault(c => c.Id == id);
-        if (visible is not null)
+        VisibleCards.Remove(card);
+        if (wasVisible)
         {
-            VisibleCards.Remove(visible);
+            // Keep the strip exactly mirroring the Cards prefix: promote the
+            // first card that was hidden beyond the window, if one exists.
+            if (VisibleCards.Count < Math.Min(Cards.Count, MaxVisibleCards))
+            {
+                VisibleCards.Insert(VisibleCards.Count, Cards[VisibleCards.Count]);
+            }
         }
 
         VisibleChanged?.Invoke();
     }
 
-    /// <summary>Inserts or moves one card inside the visible strip.</summary>
+    /// <summary>Inserts or moves one card inside the visible strip. The card's
+    /// slot in <see cref="Cards"/> decides visibility: within the first
+    /// MaxVisibleCards slots it belongs on the rope (inserted, with the oldest
+    /// visible card evicted); beyond the window it stays hidden until a
+    /// removal promotes it.</summary>
     private void UpdateVisibleFor(ClipCardViewModel card)
     {
         var existing = VisibleCards.FirstOrDefault(c => c.Id == card.Id);
@@ -92,9 +102,9 @@ public sealed class ClotheslineViewModel
             VisibleCards.Remove(existing);
         }
 
-        if (existing is null && VisibleCards.Count >= MaxVisibleCards && !card.IsPinned)
+        var cardsIndex = Cards.IndexOf(card);
+        if (cardsIndex < 0 || cardsIndex >= MaxVisibleCards)
         {
-            // The card lands beyond the visible window; nothing to show.
             VisibleChanged?.Invoke();
             return;
         }
