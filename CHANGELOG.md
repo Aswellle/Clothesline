@@ -5,6 +5,20 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-12 media & colour round)
+
+- Media cards drag straight into chat windows and file managers: image cards
+  export a friendly-named PNG (图片_yyyyMMdd_HHmmss_xxxx.png) carrying both
+  CF_HDROP and bitmap formats; video and other files drag as their original
+  paths. The dragged card dims and shrinks slightly while held.
+- Image cards can show a neutral "媒体预览已隐藏" placeholder instead of the
+  real thumbnail when the privacy switch is off (copy and drag still use the
+  original data).
+- Six low-saturation rope colour presets (walnut default, indigo, pine, wine,
+  plum, graphite) selectable in settings, applied live and per light/dark.
+- File cards badge their content by extension (PDF, 文档, 表格, 演示, 图片,
+  音视频, 压缩包, 安装包, 代码) with a generic fallback for unknown types.
+
 ### Added (2026-11-12 interaction round)
 
 - The shelf reveals off-screen cards: edge chevrons appear only when content
