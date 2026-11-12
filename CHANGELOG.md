@@ -5,6 +5,24 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-12 e2e round)
+
+- Capture failures (oversize content, unreadable clipboard) wrote their sticky
+  toast onto the hidden shelf window, so the user never saw the reason; the
+  failure path now goes through the app wrapper and brings the shelf on screen
+  first. Found by live testing, covered by the expanded E2E matrix.
+- A card whose payload is unavailable no longer renders the "内容已模糊"
+  redaction bars — it only shows the unavailable warning, since promising a
+  blurred original would be false.
+
+### Added (2026-11-12 e2e round)
+
+- Seven new real-clipboard E2E cases: text+PNG and text+HDROP classification
+  priority, >1 MiB text rejection, empty file-drop rejection, a 30-file list
+  keeping every path, file-list deduplication, and a CF_DIB writer round trip.
+- New unit/integration tests: settings persistence round trips, `MaskUrl` and
+  hidden-content-style parsing edges, and redaction boundary cases.
+
 ### Changed (2026-11-12 settings & privacy round)
 
 - The settings form scrolls in 30-DIP eased steps instead of the platform's

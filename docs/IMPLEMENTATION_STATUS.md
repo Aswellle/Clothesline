@@ -8,11 +8,32 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 179 / App 51 / Storage 23 / Windows 16 / Acceptance 35（E2E，需 opt-in），共 304
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 189 / App 55 / Storage 26 / Windows 16 / Acceptance 42（E2E，需 opt-in），共 328
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`65B8F42E7797045E472CBA3E44392809936ED8361E99BA6A4533E5E6CF7B5D2F`（2026-11-12 重新发布）
+  - SHA-256：`D09F7D125F0CF40253DF5A369E8FD01C69516187EC0E04D57C5F940A38292B35`（2026-11-12 重新发布）
+
+## E2E 补充与实机回归（2026-11-12 第十二轮）
+
+按要求完成一轮全量 E2E 与联调，并补齐未覆盖的场景与边界用例：
+
+- 新增 E2E 7 项（Acceptance 35 → 42）：文本+PNG / 文本+文件列表同时存在时的
+  分类优先级、超 1 MiB 文本拒绝且 0 卡片、空 CF_HDROP 拒绝、30 个文件列表
+  完整保留路径、同一文件列表去重、CF_DIB 写回字节原样。
+- 新增单元/集成测试：`SettingsStore` 持久化往返/缺省/覆盖（Storage 23 → 26）；
+  `MaskUrl` 边界（空串、仅 `?`、仅 `#`）与 `HiddenContentStyle` 宽松解析
+  （Core 179 → 189）；脱敏边界用例（App 51 → 55）。
+- 实机发现并修复真实缺陷：采集失败提示绕过了"sticky 先上屏"包装器，写在
+  隐藏窗口上（超限文本被拒后用户看不到原因）。现在所有采集失败统一走
+  `App.ShowStatus`；实机复测晾衣绳自动带出并显示"有一条内容过大，未采集"。
+- 修复脱敏呈现边界：载荷不可用时不再显示"内容已模糊"色块（避免承诺一个
+  模糊原文，实际却不可复制），只显示不可用警示与已脱敏徽章。
+- 实机走查（证据 `artifacts/evidence/e2e-check/`）：排除列表文本框保留自己的
+  滚轮（UIA 实测文本框 48 / 页面 0）；隐藏文件名 + 缺失文件只显示数量与
+  "文件已不存在"，不泄露文件名与类型；30 个文件卡片数量汇总与类型徽章正确。
+- 验收：Debug/Release 全量 286 项非 opt-in 测试 + 42 项真实剪贴板 E2E 全部
+  通过（共 328）。
 
 ## 设置滚动与隐私边界（2026-11-12 第十一轮）
 

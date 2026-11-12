@@ -7,10 +7,11 @@
 
 | 层 | 项目 | 数量 | 触及真实剪贴板 |
 |---|---|---:|---|
-| Core 单元 | `tests/Clothesline.Core.Tests` | 131 | 否 |
-| Storage 集成 | `tests/Clothesline.Storage.Tests` | 23 | 否 |
+| Core 单元 | `tests/Clothesline.Core.Tests` | 189 | 否 |
+| App 投影/服务单元 | `tests/Clothesline.App.Tests` | 55 | 否 |
+| Storage 集成 | `tests/Clothesline.Storage.Tests` | 26 | 否 |
 | Windows 服务 | `tests/Clothesline.Windows.Tests` | 16 | 否（模拟 WM_CLIPBOARDUPDATE） |
-| **E2E 联调** | `tests/Clothesline.Windows.Acceptance` | 34 | **是（opt-in）** |
+| **E2E 联调** | `tests/Clothesline.Windows.Acceptance` | 42 | **是（opt-in）** |
 | 实机 GUI 走查 | 本文件 §5（computer-use + 截图证据） | 10 流程 | 是 |
 
 ```powershell
@@ -39,9 +40,9 @@ dotnet test -c Debug tests/Clothesline.Windows.Acceptance
 
 GUI 走查额外使用 `--show-shelf` / `--open-search` / `--open-settings` 打开对应窗口。
 
-## 3. 场景覆盖矩阵（E2E 34 项）
+## 3. 场景覆盖矩阵（E2E 42 项）
 
-### 3.1 采集矩阵（`AppCaptureE2ETests`，15 项）
+### 3.1 采集矩阵（`AppCaptureE2ETests`，21 项）
 
 | 场景 | 断言 |
 |---|---|
@@ -55,6 +56,12 @@ GUI 走查额外使用 `--show-shelf` / `--open-search` / `--open-settings` 打�
 | CF_DIB 图片 | kind=image、尺寸正确 |
 | CF_DIBV5 图片 | kind=image |
 | CF_HDROP 两个文件 | kind=files、`2 files`、路径 JSON |
+| 文本 + PNG 同时存在 | 分类优先级：kind=image（Files > Image > Text） |
+| 文本 + CF_HDROP 同时存在 | 分类优先级：kind=files |
+| 超 1 MiB 文本 | 0 卡片（RejectedTooLarge），不崩溃 |
+| 空 CF_HDROP（0 个路径） | 0 卡片（解析拒绝） |
+| 30 个文件的列表 | kind=files、`30 files`、JSON 保留全部路径（超过汇总探测上限） |
+| 同一文件列表复制两次 | 仅 1 张卡、fingerprint 不变 |
 | 同内容复制两次 | 仅 1 张卡、fingerprint 不变 |
 | 快速连续 20 次复制 | 最新一代必定入库、数量 ≤20、不崩溃 |
 | payload 完整性 | 文件长度与 SHA-256 = 数据库记录 |
@@ -71,10 +78,10 @@ GUI 走查额外使用 `--show-shelf` / `--open-search` / `--open-settings` 打�
 | 内部写回标记 `Clothesline.Internal.v1` | 0 卡片（不自我采集） |
 | 格式名含 `PasswordField` | 0 卡片 |
 
-### 3.3 读写器契约（`ClipboardWriterReaderAcceptanceTests`，10 项）
+### 3.3 读写器契约（`ClipboardWriterReaderAcceptanceTests`，11 项）
 
 writer：Unicode 文本往返 + 写入内部标记、覆盖旧内容不混写、CF_HDROP 往返、
-PNG 字节原样、空快照拒绝且不动剪贴板。
+PNG 字节原样、CF_DIB 字节原样、空快照拒绝且不动剪贴板。
 reader：当前代采集、陈旧序列 → RaceDetected、私密代 → 无 payload、超 1 MiB → RejectedTooLarge。
 
 ### 3.4 持久化与容量（`PersistenceAndRetentionE2ETests`，6 项）
@@ -106,12 +113,20 @@ payload 损坏后元数据仍在且可用性检查报告不可用。
 | 隐私显示开关（隐藏来源/预览） | 通过 | `privacy-masked.png` |
 | 3 秒自动收起 | 通过 | `autohide-after.png` |
 | 来源识别回退（不再 Idle） | 通过 | 数据库 source_name=powershell / ZCode |
+| 隐私脱敏：模糊遮罩 / 完全移除 / 按卡片类型徽章 | 通过 | `privacy-check/05–08b` |
+| 文件卡类型封面（含多文件叠板、隐藏名称中性封面） | 通过 | `privacy-check/05` / `e2e-check/06` |
+| 超 1 MiB 文本 → 失败提示自动上屏（修复后） | 通过（修复后） | `e2e-check/02` |
+| 隐藏文件名 + 缺失文件：只保留数量与警示 | 通过 | `e2e-check/03` |
+| 30 个文件列表：数量汇总、类型徽章、叠板封面 | 通过 | `e2e-check/06` |
+| 设置面板滚轮一格 30 DIP（UIA 实测偏移 459→429） | 通过 | `privacy-check/03` |
+| 滚轮悬停下拉框只滚页面不改值 | 通过 | `privacy-check/03b` |
+| 排除列表文本框保留自己的滚轮（UIA 实测 48 vs 页面 0） | 通过 | `e2e-check/05` |
 
 说明：晾衣绳是 `WS_EX_NOACTIVATE` + 分层透明窗口，Windows UI Automation / CUA 的
 窗口捕获对其不可见（`capture_app` 返回 no tree），因此该窗口的交互用**屏幕坐标点击 +
 全屏截图**验证；搜索、设置、预览等普通窗口由 computer-use 直接驱动（元素级点击/输入）。
 
-## 5. 实机联调发现并修复的缺陷（5 项，均有提交）
+## 5. 实机联调发现并修复的缺陷（6 项，均有提交）
 
 1. **采集丢失**：外部程序（PowerShell `Set-Clipboard`）多格式写入时最后一次通知到达即 stale，
    整代被丢弃（日志 `RaceDetected stale-notification`，clips=0）。
@@ -127,6 +142,11 @@ payload 损坏后元数据仍在且可用性检查报告不可用。
 5. **置顶顺序与窗口遮挡**：新卡片插到置顶卡之上；预览/搜索/设置窗口被置顶的晾衣绳遮挡、
    顶部越出工作区。
    修复：按置顶分组插入；子窗口 Topmost + 前台化 + 夹取到工作区。
+6. **采集失败提示写在隐藏窗口上**：`OnGenerationProcessed` 直接调用窗口的 `ShowStatus`，
+   绕过了"sticky 先上屏"的 App 包装器——超限文本被拒绝后用户永远看不到原因
+   （日志有 `RejectedTooLarge`，屏幕无提示）。
+   修复：统一走 `App.ShowStatus`，失败提示先 `ShowShelf` 再显示；实机复测
+   `e2e-check/02` 确认晾衣绳自动带出。
 
 ## 6. 未自动化 / 待实机确认
 
