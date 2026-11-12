@@ -3,25 +3,26 @@ using System.IO;
 using System.Windows;
 using Clothesline.App.ViewModels;
 using Clothesline.Core;
-using Clothesline.Storage;
 using System.Windows.Media.Imaging;
 
 namespace Clothesline.App;
 
 /// <summary>
 /// Builds OLE drag data objects for card drag-out (docs/00 §5.2 P1):
-/// text/link → UnicodeText; files → CF_HDROP of existing paths (text fallback
-/// when none exist); images → temporary PNG file in the app's drag directory.
+/// text/link/colour → UnicodeText; files → CF_HDROP of existing paths (text
+/// fallback when none exist); images → temporary PNG file in the app's drag
+/// directory. Storage is consumed through its contracts so every card kind's
+/// drag payload can be unit-tested without a live clipboard.
 /// </summary>
 public sealed class CardDragService
 {
     private const string DragDirectoryName = "ClotheslineDrag";
     private static readonly TimeSpan DragFileMaxAge = TimeSpan.FromHours(24);
 
-    private readonly ClipRepository _repository;
-    private readonly PayloadStore _payloads;
+    private readonly IClipRepository _repository;
+    private readonly IPayloadStore _payloads;
 
-    public CardDragService(ClipRepository repository, PayloadStore payloads)
+    public CardDragService(IClipRepository repository, IPayloadStore payloads)
     {
         _repository = repository;
         _payloads = payloads;
@@ -70,7 +71,7 @@ public sealed class CardDragService
         {
             return card.Kind switch
             {
-                ClipKind.Text or ClipKind.Link => BuildText(entry, cancellationToken),
+                ClipKind.Text or ClipKind.Link or ClipKind.Color => BuildText(entry, cancellationToken),
                 ClipKind.Files => BuildFiles(entry, cancellationToken),
                 ClipKind.Image => BuildImage(entry, cancellationToken),
                 _ => null,
