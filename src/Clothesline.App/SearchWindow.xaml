@@ -59,6 +59,7 @@
                     <ComboBoxItem Content="链接" Tag="Link" />
                     <ComboBoxItem Content="图片" Tag="Image" />
                     <ComboBoxItem Content="文件" Tag="Files" />
+                    <ComboBoxItem Content="颜色" Tag="Color" />
                 </ComboBox>
                 <ComboBox x:Name="TimeFilterBox" Width="104" FontSize="11.5" Margin="8,0,0,0"
                           SelectionChanged="Filter_SelectionChanged"

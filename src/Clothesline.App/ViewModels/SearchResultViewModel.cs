@@ -46,6 +46,7 @@ public sealed class SearchResultViewModel
         ClipKind.Link => "链接",
         ClipKind.Image => "图片",
         ClipKind.Files => "文件",
+        ClipKind.Color => "颜色",
         _ => string.Empty,
     };
 
@@ -55,6 +56,7 @@ public sealed class SearchResultViewModel
         ClipKind.Link => "\uE71B",
         ClipKind.Image => "\uEB9F",
         ClipKind.Files => "\uE8B7",
+        ClipKind.Color => "\uE790",
         _ => "\uE7C3",
     };
 

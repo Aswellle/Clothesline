@@ -175,6 +175,32 @@ public class CapturePipelineTests
     }
 
     [Fact]
+    public async Task Standalone_colour_token_captures_as_color_kind()
+    {
+        var (pipeline, repo, _, _) = Create();
+
+        var entry = await pipeline.CaptureAsync(Gen(TextPayload("#2F6299")), CancellationToken.None);
+
+        Assert.NotNull(entry);
+        Assert.Equal(ClipKind.Color, entry!.Kind);
+        Assert.Equal("#2F6299", entry.DisplayTitle);
+        Assert.Equal("#2F6299", entry.PreviewText);
+    }
+
+    [Fact]
+    public async Task Colour_and_text_payloads_are_separate_cards()
+    {
+        var (pipeline, repo, _, _) = Create();
+
+        await pipeline.CaptureAsync(Gen(TextPayload("#2F6299")), CancellationToken.None);
+        await pipeline.CaptureAsync(Gen(TextPayload("just a hex string #2F6299")), CancellationToken.None);
+
+        Assert.Equal(2, repo.Entries.Count);
+        Assert.Contains(repo.Entries, e => e.Kind == ClipKind.Color);
+        Assert.Contains(repo.Entries, e => e.Kind == ClipKind.Text);
+    }
+
+    [Fact]
     public async Task File_list_captures_as_files_kind()
     {
         var (pipeline, _, _, _) = Create();

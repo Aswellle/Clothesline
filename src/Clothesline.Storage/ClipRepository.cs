@@ -412,6 +412,7 @@ public sealed class ClipRepository : IClipRepository
         "link" => ClipKind.Link,
         "image" => ClipKind.Image,
         "files" => ClipKind.Files,
+        "color" => ClipKind.Color,
         _ => ClipKind.Text,
     };
 

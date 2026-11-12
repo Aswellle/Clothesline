@@ -196,9 +196,15 @@ public sealed class CapturePipeline : IClipHistorySink
             Fingerprint = fingerprint,
             Kind = kind,
             PreviewText = preview,
-            DisplayTitle = kind == ClipKind.Link && Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri)
-                ? ClipClassifier.BuildLinkTitle(uri)
-                : null,
+            DisplayTitle = kind switch
+            {
+                ClipKind.Link when Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri)
+                    => ClipClassifier.BuildLinkTitle(uri),
+                // The canonical colour form identifies the card without exposing
+                // more of the payload than the value itself.
+                ClipKind.Color when ColorToken.TryParse(text, out var colour) => colour.Canonical,
+                _ => null,
+            },
             SourceName = generation.SourceName,
             SourceExecutable = generation.SourceExecutable,
             CopiedAtUtcMs = generation.CopiedAtUtcMs,

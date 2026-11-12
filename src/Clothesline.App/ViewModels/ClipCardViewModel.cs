@@ -39,6 +39,8 @@ public sealed class ClipCardViewModel
         HasMissingFiles = projection.HasMissingFiles;
         FileBadges = projection.FileBadges;
         ShowMediaPlaceholder = projection.ShowMediaPlaceholder;
+        ShowColorSwatch = projection.ShowColorSwatch;
+        ColorValue = projection.ColorValue;
 
         AccessibleName = BuildAccessibleName(options);
     }
@@ -76,12 +78,18 @@ public sealed class ClipCardViewModel
     /// should fall back to a neutral placeholder instead of an empty area.</summary>
     public bool ShowMediaPlaceholder { get; }
 
+    public bool ShowColorSwatch { get; }
+
+    /// <summary>Canonical "#RRGGBB[AA]" for colour cards; null when redacted so the swatch stays neutral.</summary>
+    public string? ColorValue { get; }
+
     public string KindLabel => Kind switch
     {
         ClipKind.Text => "文本",
         ClipKind.Link => "链接",
         ClipKind.Image => "图片",
         ClipKind.Files => "文件",
+        ClipKind.Color => "颜色",
         _ => string.Empty,
     };
 
@@ -91,6 +99,7 @@ public sealed class ClipCardViewModel
         ClipKind.Link => "\uE71B", // link
         ClipKind.Image => "\uEB9F", // picture
         ClipKind.Files => "\uE8B7", // folder
+        ClipKind.Color => "\uE790", // colour palette
         _ => "\uE7C3",
     };
 

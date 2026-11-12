@@ -15,6 +15,15 @@ public class ClipClassifierTests
     }
 
     [Theory]
+    [InlineData("#2F6299")]
+    [InlineData("rgb(1, 2, 3)")]
+    [InlineData("coral")]
+    public void Standalone_colour_tokens_classify_as_color(string text)
+    {
+        Assert.Equal(ClipKind.Color, ClipClassifier.ClassifyText(text));
+    }
+
+    [Theory]
     [InlineData("see https://example.com for details")]
     [InlineData("https://example.com\nhttps://example.org")]
     [InlineData("javascript:alert(1)")]
@@ -23,6 +32,8 @@ public class ClipClassifierTests
     [InlineData("https://user:pass@example.com")]
     [InlineData("https://user@example.com")]
     [InlineData("just some text")]
+    [InlineData("#12345")]
+    [InlineData("coral fish")]
     public void Mixed_or_unsafe_content_stays_text(string text)
     {
         Assert.Equal(ClipKind.Text, ClipClassifier.ClassifyText(text));

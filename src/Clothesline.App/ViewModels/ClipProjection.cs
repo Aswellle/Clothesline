@@ -38,6 +38,8 @@ public sealed record ClipProjection
     public required bool HasMissingFiles { get; init; }
     public required IReadOnlyList<FileKindInfo.Badge> FileBadges { get; init; }
     public required bool ShowMediaPlaceholder { get; init; }
+    public required bool ShowColorSwatch { get; init; }
+    public required string? ColorValue { get; init; }
 
     /// <summary>Badges are content metadata: in the discreet mode (file paths
     /// hidden) the card must not advertise "PDF/音视频" either.</summary>
@@ -105,6 +107,7 @@ public sealed record ClipProjection
             ClipKind.Files => fileNamesHidden,
             ClipKind.Image => !options.ShowImageThumbnails,
             ClipKind.Link => !previewVisible || options.MaskUrlQuery,
+            ClipKind.Color => !previewVisible,
             ClipKind.Text => !previewVisible,
             _ => false,
         };
@@ -145,6 +148,13 @@ public sealed record ClipProjection
             HasMissingFiles = hasMissing,
             FileBadges = badges,
             ShowMediaPlaceholder = entry.Kind == ClipKind.Image && isAvailable && thumbnail is null,
+            // The swatch IS the content: when the preview is hidden the colour
+            // must not leak through it, so the swatch falls back to neutral.
+            ShowColorSwatch = entry.Kind == ClipKind.Color,
+            ColorValue = entry.Kind == ClipKind.Color && previewVisible &&
+                         ColorToken.TryParse(preview, out var colour)
+                ? colour.Canonical
+                : null,
         };
     }
 

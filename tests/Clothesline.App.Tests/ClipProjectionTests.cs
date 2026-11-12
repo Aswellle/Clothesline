@@ -48,6 +48,16 @@ public class ClipProjectionTests
         LastCopiedAtUtcMs = 1_700_000_000_000,
     };
 
+    private static ClipEntry Color(string token) => new()
+    {
+        Fingerprint = Guid.NewGuid().ToString("N"),
+        Kind = ClipKind.Color,
+        PreviewText = token,
+        DisplayTitle = token,
+        SourceName = "PowerToys",
+        LastCopiedAtUtcMs = 1_700_000_000_000,
+    };
+
     private static ClipProjection Project(ClipEntry entry, DisplayOptions? options = null, string? thumb = null, bool available = true, Func<string, bool>? exists = null) =>
         ClipProjection.Create(entry, thumb, available, options ?? DisplayOptions.Default, exists ?? (_ => true));
 
@@ -195,6 +205,37 @@ public class ClipProjectionTests
         Assert.True(visible.ShowRichText);
         Assert.True(redacted.HasRichText);
         Assert.False(redacted.ShowRichText);
+    }
+
+    [Fact]
+    public void Colour_card_exposes_the_canonical_swatch_and_token()
+    {
+        var card = new ClipCardViewModel(Color("#2f6299"), null, true);
+
+        Assert.True(card.ShowColorSwatch);
+        Assert.Equal("#2F6299", card.ColorValue);
+        Assert.Equal("颜色", card.KindLabel);
+        Assert.False(card.HasRedactedContent);
+    }
+
+    [Fact]
+    public void Redacted_colour_card_hides_the_swatch_value()
+    {
+        var card = new ClipCardViewModel(Color("#2f6299"), null, true, new DisplayOptions { ShowPreviewText = false });
+
+        Assert.Null(card.ColorValue);
+        Assert.True(card.ShowColorSwatch);
+        Assert.True(card.HasRedactedContent);
+        Assert.Equal("内容已隐藏", card.PreviewText);
+    }
+
+    [Fact]
+    public void Search_row_primary_text_uses_the_colour_token()
+    {
+        var row = new SearchResultViewModel(Color("rgb(1, 2, 3)"), null, true);
+
+        Assert.Equal("rgb(1, 2, 3)", row.PrimaryText);
+        Assert.Equal("颜色", row.KindLabel);
     }
 
     [Fact]

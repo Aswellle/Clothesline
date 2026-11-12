@@ -170,6 +170,21 @@ public class ClipRepositoryTests
     }
 
     [Fact]
+    public void Color_kind_round_trips_through_storage()
+    {
+        var (storage, repo) = Create();
+        using var _ = storage;
+
+        var entry = TextEntry("#2F6299");
+        entry.Kind = ClipKind.Color;
+        repo.InsertWithFormats(entry);
+
+        var loaded = repo.GetById(entry.Id)!;
+
+        Assert.Equal(ClipKind.Color, loaded.Kind);
+    }
+
+    [Fact]
     public void Pin_toggle_persists()
     {
         var (storage, repo) = Create();

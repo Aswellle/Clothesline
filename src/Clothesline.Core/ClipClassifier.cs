@@ -6,13 +6,18 @@ namespace Clothesline.Core;
 public static class ClipClassifier
 {
     /// <summary>
-    /// Classifies Unicode text content. Files &gt; Image &gt; Link &gt; Text priority is
-    /// applied by the caller when combining formats; this method decides between
-    /// Text and Link for text payloads.
+    /// Classifies Unicode text content. Files &gt; Image &gt; Link &gt; Color &gt; Text
+    /// priority is applied by the caller when combining formats; this method decides
+    /// between Link, Color and Text for text payloads.
     /// </summary>
     public static ClipKind ClassifyText(string text)
     {
-        return IsStandaloneUrl(text) ? ClipKind.Link : ClipKind.Text;
+        if (IsStandaloneUrl(text))
+        {
+            return ClipKind.Link;
+        }
+
+        return ColorToken.TryParse(text, out _) ? ClipKind.Color : ClipKind.Text;
     }
 
     /// <summary>

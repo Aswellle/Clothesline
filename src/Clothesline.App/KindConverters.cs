@@ -64,6 +64,35 @@ public sealed class FileBadgesToVisibilityConverter : IValueConverter
 }
 
 /// <summary>
+/// Brush for a colour card swatch. Null or unparseable input (redacted card)
+/// yields a neutral grey so a hidden colour cannot leak through the swatch.
+/// </summary>
+public sealed class ColorTokenBrushConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is string canonical &&
+            canonical.StartsWith('#') &&
+            System.Windows.Media.ColorConverter.ConvertFromString(canonical) is System.Windows.Media.Color color)
+        {
+            return Freeze(color);
+        }
+
+        return Freeze(System.Windows.Media.Color.FromRgb(0xAE, 0xB6, 0xC2));
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+
+    private static System.Windows.Media.SolidColorBrush Freeze(System.Windows.Media.Color color)
+    {
+        var brush = new System.Windows.Media.SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+}
+
+/// <summary>
 /// Low-saturation accent or tint for a file-kind badge, so the cover tile
 /// hints at the document type without needing a real preview. Converter
 /// parameter "soft" selects the background tint; anything else is the accent.

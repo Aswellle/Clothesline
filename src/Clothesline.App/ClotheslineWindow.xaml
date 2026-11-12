@@ -35,6 +35,7 @@
         <app:AvailableToVisibilityConverter x:Key="AvailableToVisibility" />
         <app:FileBadgesToVisibilityConverter x:Key="FileBadgesToVisibility" />
         <app:FileBadgeBrushConverter x:Key="FileBadgeBrush" />
+        <app:ColorTokenBrushConverter x:Key="ColorTokenBrush" />
 
         <!-- Round chip for the overflow chevrons; subtle until hovered. -->
         <Style x:Key="ScrollHintButton" TargetType="Button">
@@ -327,6 +328,21 @@
                                            Foreground="{DynamicResource WarnBrush}"
                                            Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}, ConverterParameter=invert}" />
                             </Grid>
+
+                            <!-- Color: swatch IS the value; neutral when redacted -->
+                            <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Color}">
+                                <Border Width="216" Height="60" CornerRadius="8" HorizontalAlignment="Left"
+                                        Background="{Binding ColorValue, Converter={StaticResource ColorTokenBrush}}"
+                                        BorderBrush="{DynamicResource ImageOutlineBrush}" BorderThickness="1"
+                                        ToolTip="整段内容是一个颜色值，点击即可复制" />
+                                <TextBlock Text="{Binding DisplayTitle}" FontSize="13" FontWeight="SemiBold"
+                                           Margin="0,6,0,0" Foreground="{DynamicResource TextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding ShowPreviewContent, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="颜色已脱敏" FontSize="10.5" Margin="0,6,0,0"
+                                           Foreground="{DynamicResource SubtleTextBrush}"
+                                           Visibility="{Binding PreviewRemoved, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
 
                             <!-- Files: representative cover, name, count, missing warning -->
                             <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Files}">
