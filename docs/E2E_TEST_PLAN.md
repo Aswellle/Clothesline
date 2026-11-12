@@ -7,11 +7,11 @@
 
 | 层 | 项目 | 数量 | 触及真实剪贴板 |
 |---|---|---:|---|
-| Core 单元 | `tests/Clothesline.Core.Tests` | 244 | 否 |
-| App 投影/服务单元 | `tests/Clothesline.App.Tests` | 60 | 否 |
+| Core 单元 | `tests/Clothesline.Core.Tests` | 270 | 否 |
+| App 投影/服务单元 | `tests/Clothesline.App.Tests` | 72 | 否 |
 | Storage 集成 | `tests/Clothesline.Storage.Tests` | 27 | 否 |
 | Windows 服务 | `tests/Clothesline.Windows.Tests` | 19 | 否（模拟 WM_CLIPBOARDUPDATE） |
-| **E2E 联调** | `tests/Clothesline.Windows.Acceptance` | 42 | **是（opt-in）** |
+| **E2E 联调** | `tests/Clothesline.Windows.Acceptance` | 47 | **是（opt-in）** |
 | 实机 GUI 走查 | 本文件 §5（computer-use + 截图证据） | 10 流程 | 是 |
 
 ```powershell
@@ -42,7 +42,7 @@ GUI 走查额外使用 `--show-shelf` / `--open-search` / `--open-settings` 打�
 
 ## 3. 场景覆盖矩阵（E2E 42 项）
 
-### 3.1 采集矩阵（`AppCaptureE2ETests`，21 项）
+### 3.1 采集矩阵（`AppCaptureE2ETests`，26 项）
 
 | 场景 | 断言 |
 |---|---|
@@ -58,6 +58,11 @@ GUI 走查额外使用 `--show-shelf` / `--open-search` / `--open-settings` 打�
 | CF_HDROP 两个文件 | kind=files、`2 files`、路径 JSON |
 | 文本 + PNG 同时存在 | 分类优先级：kind=image（Files > Image > Text） |
 | 文本 + CF_HDROP 同时存在 | 分类优先级：kind=files |
+| 文本 + PNG + CF_HDROP 三者同时存在 | 分类优先级：kind=files |
+| 整段文本为颜色值（#FF7F50） | kind=color、display_title=规范形式 |
+| 文件夹路径的 HDROP | kind=files、路径 JSON 保留文件夹 |
+| 100 个文件的列表（上限） | kind=files、`100 files`、JSON 保留全部路径 |
+| 101 个文件的列表（超限） | 0 卡片（解析拒绝），不崩溃 |
 | 超 1 MiB 文本 | 0 卡片（RejectedTooLarge），不崩溃 |
 | 空 CF_HDROP（0 个路径） | 0 卡片（解析拒绝） |
 | 30 个文件的列表 | kind=files、`30 files`、JSON 保留全部路径（超过汇总探测上限） |
@@ -123,6 +128,11 @@ payload 损坏后元数据仍在且可用性检查报告不可用。
 | 排除列表文本框保留自己的滚轮（UIA 实测 48 vs 页面 0） | 通过 | `e2e-check/05` |
 | 颜色卡：hex/rgba/命名颜色 → 色块 + 规范形式 | 通过 | `p2-check/01` |
 | 代码卡：C#/JSON 徽章 + 等宽预览 | 通过 | `p2-check/01–02` |
+| 16 种类型文件列表：徽章、封面、路径显示 | 通过 | `ft-check/01` |
+| 新组封面实机（3D/电子书/镜像） | 通过 | `ft-check/02` |
+| 颜色卡右键菜单（仅基础项） | 通过 | `ft-check/03` |
+| 颜色卡点击 → 剪贴板还原原始 token | 通过 | `ft-check/04` |
+| 搜索"颜色"类型筛选 → 仅颜色卡 | 通过 | `ft-check/05–06` |
 
 说明：晾衣绳是 `WS_EX_NOACTIVATE` + 分层透明窗口，Windows UI Automation / CUA 的
 窗口捕获对其不可见（`capture_app` 返回 no tree），因此该窗口的交互用**屏幕坐标点击 +

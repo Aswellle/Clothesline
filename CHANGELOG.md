@@ -5,6 +5,23 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-13 file-type coverage round)
+
+- File-kind badges now cover 15 families and 130+ extensions (new groups:
+  电子书, 设计, 字体, 数据, 镜像, 3D; plus log/toml/avif/nef/m4v/opus/tgz/
+  zst/jar/deb/php/swift/gradle/ipynb/bat and friends), each with its own
+  cover colour locked by tests.
+- File lists with more than three distinct types show a "…更多" overflow
+  marker instead of silently dropping the remaining type information.
+- Colour cards can now be dragged out as their original token; drag payloads
+  for every card kind are covered by contract tests over fake storage.
+
+### Added (2026-11-13 e2e round)
+
+- Five new real-clipboard E2E cases: whole-text colour capture, text+PNG+HDROP
+  priority, folder paths in a file drop, and the 100-path file-list limit in
+  both directions (captured at 100, rejected at 101).
+
 ### Added (2026-11-12 P2 first batch)
 
 - Colour cards (docs/01 §5 P2): a whole-text colour token (`#RGB/#RGBA/

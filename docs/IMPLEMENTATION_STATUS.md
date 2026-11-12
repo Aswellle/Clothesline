@@ -8,11 +8,34 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 244 / App 60 / Storage 27 / Windows 19 / Acceptance 42（E2E，需 opt-in），共 392
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 270 / App 72 / Storage 27 / Windows 19 / Acceptance 47（E2E，需 opt-in），共 435
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`B80232F82C8877E0448B1031E0461C88A62258E3084B9C0AC38FCE4EAA71DBC1`（2026-11-12 重新发布）
+  - SHA-256：`F2BE5EE533204A9ED722E1A86631D76F3703F99FF78340EA500E1C1E08AD8D83`（2026-11-13 重新发布）
+
+## 文件类型覆盖与联调扩充（2026-11-13 第十四轮）
+
+针对"用例/场景不够全面、文件类型未完全覆盖、不同类型在不同操作下的展示需补全"
+的反馈，本轮完成：
+
+- **文件类型覆盖扩展**：`FileKindInfo` 从 9 组 60+ 扩展名扩展到 15 组 130+
+  扩展名（新增电子书/设计/字体/数据/镜像/3D 六组，补齐 log/toml/avif/nef/
+  m4v/opus/tgz/zst/jar/deb/php/swift/gradle/ipynb/bat 等常见类型）；封面
+  调色板同步 15 组专属配色，并有"每组配色存在且互异"的测试锁定。
+- **溢出徽章**：文件列表超过 3 种类型时显示"…更多"标记（16 类列表实测），
+  不再静默丢弃其余类型信息。
+- **拖拽按类型补全**：`CardDragService` 改为依赖存储契约并补齐每类型单测
+  （文本/颜色/文件/图片/缺失/载荷损坏/降级路径）；颜色卡现在可以拖拽为
+  文本（此前不可拖）。
+- **E2E 扩充 5 项**（42 → 47）：整段颜色值采集、文本+PNG+文件三者同时存在
+  的优先级、文件夹路径 HDROP、100 文件上限采集、101 文件超限拒绝。
+- **实机联调流程**（证据 `artifacts/evidence/ft-check/01–06`）：16 种真实
+  类型文件列表的徽章/封面/路径；3D/电子书/镜像新封面实机；颜色卡右键菜单
+  （仅基础项）；颜色卡点击还原原始 token（剪贴板校验）；搜索"颜色"筛选
+  精确到 1 条结果。
+- 验收：Debug/Release 全量 388 项非 opt-in 测试 + 47 项真实剪贴板 E2E 全部
+  通过（共 435）。
 
 ## P2 实施第一批（2026-11-12 第十三轮）
 
