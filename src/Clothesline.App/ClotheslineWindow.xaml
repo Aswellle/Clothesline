@@ -36,6 +36,8 @@
         <app:FileBadgesToVisibilityConverter x:Key="FileBadgesToVisibility" />
         <app:FileBadgeBrushConverter x:Key="FileBadgeBrush" />
         <app:ColorTokenBrushConverter x:Key="ColorTokenBrush" />
+        <app:NullToVisibilityConverter x:Key="NullToVisibility" />
+        <app:NullToBoolConverter x:Key="NullToBool" />
 
         <!-- Round chip for the overflow chevrons; subtle until hovered. -->
         <Style x:Key="ScrollHintButton" TargetType="Button">
@@ -188,6 +190,14 @@
                                     </StackPanel>
                                 </Border>
 
+                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5"
+                                        Padding="5,2" Margin="6,0,0,0"
+                                        Visibility="{Binding CodeLanguage, Converter={StaticResource NullToVisibility}}"
+                                        ToolTip="识别为源代码片段">
+                                    <TextBlock Text="{Binding CodeLanguage, StringFormat='代码 · {0}'}" FontSize="10"
+                                               Foreground="{DynamicResource AccentBrush}" />
+                                </Border>
+
                                 <Border Background="{DynamicResource WarnSoftBrush}" CornerRadius="5"
                                         Padding="5,2" Margin="6,0,0,0"
                                         ToolTip="部分内容已按隐私设置隐藏"
@@ -227,12 +237,25 @@
                                            Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,4"
                                            TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding ShowLinkTitle, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock Text="{Binding PreviewText}" FontSize="12.5" LineHeight="18"
+                                <TextBlock Text="{Binding PreviewText}" LineHeight="18"
                                            LineStackingStrategy="BlockLineHeight"
                                            Foreground="{DynamicResource TextBrush}"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="72"
                                            TextOptions.TextFormattingMode="Display"
-                                           Visibility="{Binding ShowPreviewContent, Converter={StaticResource BoolToVisibility}}" />
+                                           Visibility="{Binding ShowPreviewContent, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontSize" Value="12.5" />
+                                            <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CodeLanguage, Converter={StaticResource NullToBool}}" Value="True">
+                                                    <Setter Property="FontFamily" Value="Consolas, Microsoft YaHei UI" />
+                                                    <Setter Property="FontSize" Value="11.5" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
 
                                 <!--
                                     Hidden text: decorative bars only. The real

@@ -40,6 +40,7 @@ public sealed record ClipProjection
     public required bool ShowMediaPlaceholder { get; init; }
     public required bool ShowColorSwatch { get; init; }
     public required string? ColorValue { get; init; }
+    public required string? CodeLanguage { get; init; }
 
     /// <summary>Badges are content metadata: in the discreet mode (file paths
     /// hidden) the card must not advertise "PDF/音视频" either.</summary>
@@ -154,6 +155,11 @@ public sealed record ClipProjection
             ColorValue = entry.Kind == ClipKind.Color && previewVisible &&
                          ColorToken.TryParse(preview, out var colour)
                 ? colour.Canonical
+                : null,
+            // The language label is content metadata: hidden previews must not
+            // advertise "this was C#" through it.
+            CodeLanguage = entry.Kind == ClipKind.Text && previewVisible
+                ? CodeSnippet.GuessLanguage(entry.PreviewText)
                 : null,
         };
     }

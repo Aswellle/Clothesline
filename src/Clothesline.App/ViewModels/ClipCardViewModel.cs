@@ -41,6 +41,7 @@ public sealed class ClipCardViewModel
         ShowMediaPlaceholder = projection.ShowMediaPlaceholder;
         ShowColorSwatch = projection.ShowColorSwatch;
         ColorValue = projection.ColorValue;
+        CodeLanguage = projection.CodeLanguage;
 
         AccessibleName = BuildAccessibleName(options);
     }
@@ -82,6 +83,9 @@ public sealed class ClipCardViewModel
 
     /// <summary>Canonical "#RRGGBB[AA]" for colour cards; null when redacted so the swatch stays neutral.</summary>
     public string? ColorValue { get; }
+
+    /// <summary>Language label for code-like text cards; null for prose and redacted cards.</summary>
+    public string? CodeLanguage { get; }
 
     public string KindLabel => Kind switch
     {

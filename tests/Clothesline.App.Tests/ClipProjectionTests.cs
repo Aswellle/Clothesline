@@ -239,6 +239,30 @@ public class ClipProjectionTests
     }
 
     [Fact]
+    public void Code_like_text_gets_a_language_label_and_prose_does_not()
+    {
+        const string json = "{\n    \"name\": \"clothesline\",\n    \"port\": 8080\n}";
+
+        var code = Project(Text(json));
+        var prose = Project(Text("这是一段普通中文说明，讲的是今天的会议安排和后续计划，没有任何代码结构。"));
+
+        Assert.Equal("JSON", code.CodeLanguage);
+        Assert.Null(prose.CodeLanguage);
+    }
+
+    [Fact]
+    public void Redacted_text_card_does_not_advertise_its_language()
+    {
+        const string csharp = "using System;\nnamespace Demo {\n    public class Greeter { }\n}";
+
+        var visible = Project(Text(csharp));
+        var redacted = Project(Text(csharp), new DisplayOptions { ShowPreviewText = false });
+
+        Assert.Equal("C#", visible.CodeLanguage);
+        Assert.Null(redacted.CodeLanguage);
+    }
+
+    [Fact]
     public void Hidden_link_preview_also_hides_the_host_title()
     {
         var p = Project(Link("https://example.com/page"), new DisplayOptions { ShowPreviewText = false });

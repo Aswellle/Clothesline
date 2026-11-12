@@ -21,6 +21,7 @@ public sealed class SearchResultViewModel
         ThumbnailPath = projection.ThumbnailPath;
         IsAvailable = projection.IsAvailable;
         IsPinned = projection.IsPinned;
+        CodeLanguage = projection.CodeLanguage;
         FileSummary = projection.FileSummaryText;
         MissingFilesLabel = projection.MissingFilesLabel;
         HasMissingFiles = projection.HasMissingFiles;
@@ -37,6 +38,7 @@ public sealed class SearchResultViewModel
     public string? ThumbnailPath { get; }
     public bool IsAvailable { get; }
     public string FileSummary { get; }
+    public string? CodeLanguage { get; }
     public string MissingFilesLabel { get; }
     public bool HasMissingFiles { get; }
 
