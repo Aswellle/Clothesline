@@ -24,6 +24,7 @@ public class ImageOcrWorkerTests
     {
         public ClipEntry? Entry { get; set; }
         public string? StoredOcr { get; private set; }
+        public List<ClipEntry> All { get; } = new();
 
         public ClipEntry? GetById(Guid id) => Entry;
 
@@ -41,7 +42,7 @@ public class ImageOcrWorkerTests
         public Guid UpsertByFingerprint(ClipEntry entry) => throw new NotSupportedException();
         public ClipEntry? FindByFingerprint(string fingerprint) => throw new NotSupportedException();
         public IReadOnlyList<ClipEntry> GetRecent(int limit) => throw new NotSupportedException();
-        public IReadOnlyList<ClipEntry> GetAll() => throw new NotSupportedException();
+        public IReadOnlyList<ClipEntry> GetAll() => All;
         public void SetPinned(Guid id, bool pinned) => throw new NotSupportedException();
         public (IReadOnlyList<string> Paths, string? ThumbnailPath) Delete(Guid id) => throw new NotSupportedException();
         public (int Count, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned() => throw new NotSupportedException();
@@ -155,6 +156,28 @@ public class ImageOcrWorkerTests
 
         Assert.Equal(0, ocr.Calls);
         Assert.Null(repo.StoredOcr);
+    }
+
+    [Fact]
+    public async Task Backfill_queues_every_image_card_without_text()
+    {
+        var ocr = new FakeOcr();
+        var repo = new FakeRepository
+        {
+            Entry = ImageEntry(), // GetAll returns the shared list below
+        };
+        var first = ImageEntry();
+        var second = ImageEntry();
+        second.OcrText = "already";
+        var textEntry = new ClipEntry { Fingerprint = "t", Kind = ClipKind.Text, PreviewText = "x" };
+        repo.All.AddRange(new[] { first, second, textEntry });
+
+        var worker = new ImageOcrWorker(ocr, repo, new FakePayloadStore(), () => new AppSettings { OcrSearchEnabled = true });
+        var queued = worker.Backfill();
+
+        Assert.Equal(1, queued);
+        await Wait(() => repo.StoredOcr is not null);
+        Assert.Equal(1, ocr.Calls);
     }
 
     [Fact]
