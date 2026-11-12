@@ -48,6 +48,12 @@ public partial class ClotheslineWindow : Window
         _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint);
         _toast.Dismissed += (_, _) => RestartAutoHide();
         _autoHideTimer.Tick += (_, _) => HideShelf();
+
+        // An open card context menu holds the user's attention; the popup steals
+        // pointer-over from the shelf, so hold the countdown until it closes or
+        // the shelf would vanish out from under the menu.
+        ContextMenuOpening += (_, _) => _autoHideTimer.Stop();
+        ContextMenuClosing += (_, _) => RestartAutoHide();
     }
 
     /// <summary>
