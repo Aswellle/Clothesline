@@ -347,9 +347,7 @@
                       VerticalAlignment="Top"
                       Margin="24,0,104,0"
                       AutomationProperties.Name="卡片列表"
-                      AutomationProperties.HelpText="滚轮或点击两侧箭头查看更多卡片"
-                      ScrollChanged="CardsScroll_ScrollChanged"
-                      SizeChanged="CardsScroll_SizeChanged">
+                      AutomationProperties.HelpText="滚轮或点击两侧箭头查看更多卡片">
             <ItemsControl x:Name="CardsHost"
                           ItemsSource="{Binding VisibleCards}"
                           ItemTemplate="{StaticResource ClipCardTemplate}">
@@ -366,14 +364,14 @@
                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="26,96,0,0"
                 Panel.ZIndex="3" Visibility="Hidden"
                 AutomationProperties.Name="向左滚动卡片列表"
-                ToolTip="更早复制的卡片在左边" Click="ScrollLeftHint_Click">
+                ToolTip="更早复制的卡片在左边">
             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="13" />
         </Button>
         <Button x:Name="ScrollRightHint" Style="{StaticResource ScrollHintButton}"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,96,110,0"
                 Panel.ZIndex="3" Visibility="Hidden"
                 AutomationProperties.Name="向右滚动卡片列表"
-                ToolTip="还有更多卡片，滚轮或点这里查看" Click="ScrollRightHint_Click">
+                ToolTip="还有更多卡片，滚轮或点这里查看">
             <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="13" />
         </Button>
 

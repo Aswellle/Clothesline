@@ -25,6 +25,7 @@ public partial class ClotheslineWindow : Window
     private Point _pressPos;
     private bool _dragInProgress;
 
+    private readonly ShelfScrollController _scroll;
     private readonly System.Windows.Threading.DispatcherTimer _autoHideTimer = new();
     private int _autoHideSeconds;
     private bool _isShown;
@@ -42,6 +43,7 @@ public partial class ClotheslineWindow : Window
         _dragDataBuilder = dragDataBuilder;
         DataContext = _viewModel;
         _viewModel.VisibleChanged += () => UpdateEmptyState();
+        _scroll = new ShelfScrollController(CardsScroll, CardsHost, ScrollLeftHint, ScrollRightHint);
         _autoHideTimer.Tick += (_, _) => HideShelf();
     }
 
@@ -165,13 +167,7 @@ public partial class ClotheslineWindow : Window
         if ((uint)msg == WmMouseHWheel)
         {
             var delta = unchecked((short)(((long)wParam >> 16) & 0xFFFF));
-            if (CardsScroll.ScrollableWidth > 0)
-            {
-                CardsScroll.ScrollToHorizontalOffset(
-                    Math.Clamp(CardsScroll.HorizontalOffset + delta * 1.4, 0, CardsScroll.ScrollableWidth));
-                UpdateScrollHints();
-            }
-
+            _scroll.HandleHorizontalWheel(delta);
             handled = true;
             return IntPtr.Zero;
         }
@@ -214,8 +210,7 @@ public partial class ClotheslineWindow : Window
         _isAnimatingHide = false;
         Visibility = Visibility.Visible;
         RootContent.Opacity = 1;
-        CardsScroll.ScrollToHorizontalOffset(0); // newest card first on every show
-        UpdateScrollHints();
+        _scroll.Reset(); // newest card first on every show
 
         if (SystemParameters.ClientAreaAnimation)
         {
@@ -247,7 +242,7 @@ public partial class ClotheslineWindow : Window
         {
             _lastForeground = ForegroundTargetTracker.Capture();
             PositionOnTargetMonitor(_lastForeground.Window);
-            UpdateScrollHints();
+            _scroll.UpdateHints();
             RestartAutoHide();
             return;
         }
@@ -316,85 +311,13 @@ public partial class ClotheslineWindow : Window
 
     private void RootContent_MouseMove(object sender, MouseEventArgs e) => RestartAutoHide();
 
-    /// <summary>Shows the left/right chevrons only when cards sit out of view.</summary>
-    private void UpdateScrollHints()
-    {
-        if (CardsScroll is null || double.IsNaN(CardsScroll.ViewportWidth))
-        {
-            return;
-        }
-
-        var offset = CardsScroll.HorizontalOffset;
-        var canLeft = ScrollHints.CanScrollLeft(offset);
-        var canRight = ScrollHints.CanScrollRight(
-            offset, CardsScroll.ViewportWidth, CardsScroll.ScrollableWidth + CardsScroll.ViewportWidth);
-        ScrollLeftHint.Visibility = canLeft ? Visibility.Visible : Visibility.Hidden;
-        ScrollRightHint.Visibility = canRight ? Visibility.Visible : Visibility.Hidden;
-    }
-
-    private void CardsScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateScrollHints();
-
-    private void CardsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateScrollHints();
-
-    /// <summary>Vertical wheel anywhere over the shelf scrolls the card strip
-    /// horizontally, so hidden cards stay reachable without hunting for the strip.</summary>
+    /// <summary>Vertical wheel anywhere over the shelf pans the card strip.</summary>
     private void RootContent_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (CardsScroll.ScrollableWidth <= 0)
+        if (_scroll.HandleVerticalWheel(e.Delta))
         {
-            return;
+            e.Handled = true;
         }
-
-        e.Handled = true;
-        var lines = e.Delta / 120.0;
-        var target = CardsScroll.HorizontalOffset - lines * 96 * 2;
-        SmoothScrollTo(Math.Clamp(target, 0, CardsScroll.ScrollableWidth));
-    }
-
-    /// <summary>One card slot (card + its side gutters); the smallest meaningful step.</summary>
-    private const double CardStep = 268;
-
-    private void ScrollLeftHint_Click(object sender, RoutedEventArgs e) =>
-        SmoothScrollTo(Math.Max(0, CardsScroll.HorizontalOffset - CardStep));
-
-    private void ScrollRightHint_Click(object sender, RoutedEventArgs e) =>
-        SmoothScrollTo(Math.Min(CardsScroll.ScrollableWidth, CardsScroll.HorizontalOffset + CardStep));
-
-    /// <summary>Eases the horizontal offset toward the target instead of jumping.</summary>
-    private int _scrollAnimationId;
-
-    private void SmoothScrollTo(double target)
-    {
-        var viewer = CardsScroll;
-        var start = viewer.HorizontalOffset;
-        var distance = target - start;
-        if (Math.Abs(distance) < 0.5)
-        {
-            return;
-        }
-
-        var id = ++_scrollAnimationId; // a newer gesture supersedes this run
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        EventHandler? tick = null;
-        tick = (_, _) =>
-        {
-            if (id != _scrollAnimationId)
-            {
-                System.Windows.Media.CompositionTarget.Rendering -= tick;
-                return;
-            }
-
-            const int durationMs = 220;
-            var t = Math.Min(1, watch.Elapsed.TotalMilliseconds / durationMs);
-            var eased = 1 - Math.Pow(1 - t, 3); // cubic ease-out
-            viewer.ScrollToHorizontalOffset(start + distance * eased);
-            if (t >= 1)
-            {
-                _scrollAnimationId++;
-                System.Windows.Media.CompositionTarget.Rendering -= tick;
-            }
-        };
-        System.Windows.Media.CompositionTarget.Rendering += tick;
     }
 
     /// <summary>Keeps the empty-state hint honest when the user rebinds the
