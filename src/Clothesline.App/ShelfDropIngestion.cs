@@ -12,9 +12,9 @@ namespace Clothesline.App;
 public sealed class ShelfDropIngestion
 {
     private readonly IClipHistorySink _sink;
-    private readonly Action<string, bool> _showStatus;
+    private readonly Action<string, ToastCategory, bool> _showStatus;
 
-    public ShelfDropIngestion(IClipHistorySink sink, Action<string, bool> showStatus)
+    public ShelfDropIngestion(IClipHistorySink sink, Action<string, ToastCategory, bool> showStatus)
     {
         _sink = sink;
         _showStatus = showStatus;
@@ -25,7 +25,7 @@ public sealed class ShelfDropIngestion
         var payloads = await Task.Run(() => ShelfDropPayloads.Build(data), cancellationToken);
         if (payloads.Count == 0)
         {
-            _showStatus("没有可识别的拖入内容", true);
+            _showStatus("没有可识别的拖入内容", ToastCategory.Warning, true);
             return;
         }
 
@@ -54,7 +54,7 @@ public sealed class ShelfDropIngestion
 
         if (entry is null)
         {
-            _showStatus("拖入内容未采集", true);
+            _showStatus("拖入内容未采集", ToastCategory.Failure, true);
         }
     }
 }
