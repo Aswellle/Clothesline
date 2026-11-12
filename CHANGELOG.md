@@ -12,11 +12,11 @@ Format based on Keep a Changelog; versioning follows SemVer.
   (copies the recognised text); enabling OCR in settings backfills existing
   image cards (bounded to 200).
 - The status toast has a real lifecycle: severity categories (success/info/
-  warning/failure) with tuned durations, a coloured severity strip, click-to-
-  dismiss on every toast, and a "点击关闭" hint on persistent failures — which
-  now hold the shelf for at most 30 seconds instead of indefinitely.
-
-Unreleased]
+  warning/failure) with tuned durations, click-to-dismiss on every toast, and
+  a "点击关闭" hint on persistent failures — which now hold the shelf for at
+  most 30 seconds instead of indefinitely. The toast is a plain strip of text
+  with no severity colour bar, and an open card context menu keeps the shelf
+  on screen until it closes.
 
 ### Added (2026-11-13 ocr round)
 
