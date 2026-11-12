@@ -12,7 +12,7 @@
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`C837EAD3158370FBE2AD3D2EC17BA7295EA6F143D95FA99E6692B5AE232BA0A7`（2026-11-12 重新发布）
+  - SHA-256：`65B8F42E7797045E472CBA3E44392809936ED8361E99BA6A4533E5E6CF7B5D2F`（2026-11-12 重新发布）
 
 ## 设置滚动与隐私边界（2026-11-12 第十一轮）
 
