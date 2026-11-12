@@ -174,6 +174,13 @@ internal static class ClipboardDriver
             (CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + "\0")),
             (CF_HDROP, BuildHDrop(new List<string>(paths))));
 
+    /// <summary>Places text, an image and a file drop together — the richest clipboard some editors produce.</summary>
+    public static void SetTextPngAndHDrop(string text, byte[] png, params string[] paths) =>
+        Set(
+            (CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + "\0")),
+            (RegisterFormat("PNG"), png),
+            (CF_HDROP, BuildHDrop(new List<string>(paths))));
+
     public static void SetPng(byte[] png) =>
         Set((RegisterFormat("PNG"), png));
 

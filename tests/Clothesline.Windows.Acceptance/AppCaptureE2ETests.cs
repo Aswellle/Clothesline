@@ -330,6 +330,89 @@ public class AppCaptureE2ETests
     }
 
     [RealClipboardFact]
+    public void Whole_text_colour_token_captures_as_color()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetText("#FF7F50");
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("color", row.Kind);
+        Assert.Equal("#FF7F50", row.DisplayTitle);
+        Assert.Equal("#FF7F50", row.PreviewText);
+    }
+
+    [RealClipboardFact]
+    public void Text_png_and_files_together_capture_as_files()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        // Priority is Files > Image > Text; the card must be the file list.
+        ClipboardDriver.SetTextPngAndHDrop(
+            "caption", ClipboardDriver.BuildPng(32, 32), @"C:\e2e\a.txt", @"C:\e2e\b.png");
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("files", row.Kind);
+        Assert.Equal("2 files", row.DisplayTitle);
+    }
+
+    [RealClipboardFact]
+    public void Folder_path_in_a_file_drop_is_captured()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        // Explorer drops of folders produce HDROP entries that are directories.
+        ClipboardDriver.SetHDrop(@"C:\e2e\素材文件夹");
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("files", row.Kind);
+        var stored = System.Text.Json.JsonSerializer.Deserialize<string[]>(row.FileListJson!)
+            ?? Array.Empty<string>();
+        Assert.Equal(new[] { @"C:\e2e\素材文件夹" }, stored);
+    }
+
+    [RealClipboardFact]
+    public void File_list_at_the_100_path_limit_is_captured()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        var paths = Enumerable.Range(1, 100)
+            .Select(i => $@"C:\e2e\limit\file-{i:D3}.txt")
+            .ToArray();
+        ClipboardDriver.SetHDrop(paths);
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("files", row.Kind);
+        Assert.Equal("100 files", row.DisplayTitle);
+        var stored = System.Text.Json.JsonSerializer.Deserialize<string[]>(row.FileListJson!)
+            ?? Array.Empty<string>();
+        Assert.Equal(100, stored.Length);
+    }
+
+    [RealClipboardFact]
+    public void File_list_over_the_100_path_limit_is_rejected()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        var paths = Enumerable.Range(1, 101)
+            .Select(i => $@"C:\e2e\limit\file-{i:D3}.txt")
+            .ToArray();
+        ClipboardDriver.SetHDrop(paths);
+        Thread.Sleep(1500);
+
+        Assert.Equal(0, host.CountClips());
+    }
+
+    [RealClipboardFact]
     public void Payload_files_match_the_recorded_sha256()
     {
         using var temp = new TempDataRoot();
