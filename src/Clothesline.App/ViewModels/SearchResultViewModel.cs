@@ -9,33 +9,20 @@ public sealed class SearchResultViewModel
     public SearchResultViewModel(ClipEntry entry, string? thumbnailPath, bool isAvailable, DisplayOptions? display = null)
     {
         var options = display ?? DisplayOptions.Default;
+        var projection = ClipProjection.Create(entry, thumbnailPath, isAvailable, options, File.Exists);
 
-        Id = entry.Id;
-        Kind = entry.Kind;
-        DisplayTitle = entry.DisplayTitle ?? string.Empty;
-        IsPinned = entry.Pinned;
-        SourceName = options.ShowSourceName ? NormalizeSource(entry.SourceName) : "来源已隐藏";
-        TimeText = SearchQuery.FormatTimestamp(entry.LastCopiedAtUtcMs);
-        ThumbnailPath = options.ShowImageThumbnails ? thumbnailPath : null;
-        IsAvailable = isAvailable;
-
-        var preview = entry.PreviewText ?? string.Empty;
-        if (entry.Kind == ClipKind.Link && options.MaskUrlQuery)
-        {
-            preview = DisplayOptions.MaskUrl(preview);
-            DisplayTitle = DisplayOptions.MaskUrl(DisplayTitle);
-        }
-
-        if (entry.Kind == ClipKind.Files)
-        {
-            var summary = FileListSummary.FromJson(entry.FileListJson, File.Exists, probeLimit: 5);
-            FileSummary = options.HideFilePaths ? $"{summary.Count} 个文件" : summary.FileSummary;
-            MissingFilesLabel = summary.ExistenceLabel;
-            HasMissingFiles = summary.HasMissing;
-            preview = options.HideFilePaths ? string.Empty : preview;
-        }
-
-        PreviewText = options.ShowPreviewText ? preview : "内容已隐藏";
+        Id = projection.Id;
+        Kind = projection.Kind;
+        DisplayTitle = projection.DisplayTitle;
+        SourceName = projection.SourceName;
+        TimeText = projection.TimeText;
+        PreviewText = projection.PreviewText;
+        ThumbnailPath = projection.ThumbnailPath;
+        IsAvailable = projection.IsAvailable;
+        IsPinned = projection.IsPinned;
+        FileSummary = projection.FileSummaryText;
+        MissingFilesLabel = projection.MissingFilesLabel;
+        HasMissingFiles = projection.HasMissingFiles;
     }
 
     public Guid Id { get; }
@@ -47,8 +34,8 @@ public sealed class SearchResultViewModel
     public string TimeText { get; }
     public string? ThumbnailPath { get; }
     public bool IsAvailable { get; }
-    public string FileSummary { get; } = string.Empty;
-    public string MissingFilesLabel { get; } = string.Empty;
+    public string FileSummary { get; }
+    public string MissingFilesLabel { get; }
     public bool HasMissingFiles { get; }
 
     public string KindLabel => Kind switch
@@ -77,8 +64,4 @@ public sealed class SearchResultViewModel
         ClipKind.Link or ClipKind.Text => PreviewText.ReplaceLineEndings(" "),
         _ => PreviewText,
     };
-
-    /// <summary>Legacy rows may carry the system Idle process; show Unknown instead.</summary>
-    private static string NormalizeSource(string source) =>
-        string.Equals(source, "Idle", StringComparison.OrdinalIgnoreCase) ? "未知来源" : source;
 }
