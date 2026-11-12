@@ -1,6 +1,5 @@
 using System.IO;
 using Clothesline.Core;
-using Clothesline.Storage;
 
 namespace Clothesline.App;
 
@@ -11,7 +10,7 @@ namespace Clothesline.App;
 /// </summary>
 public static class TextPayloadReader
 {
-    public static string? Read(ClipEntry? entry, PayloadStore payloads)
+    public static string? Read(ClipEntry? entry, IPayloadStore payloads)
     {
         if (entry is null)
         {

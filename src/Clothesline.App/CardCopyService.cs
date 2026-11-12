@@ -1,6 +1,5 @@
 using Clothesline.Core;
 using System.IO;
-using Clothesline.Storage;
 using Clothesline.Windows;
 
 namespace Clothesline.App;
@@ -9,14 +8,16 @@ namespace Clothesline.App;
 /// Copies a stored card back to the system clipboard. Payloads are validated
 /// (length + SHA-256) before the write; corrupt payloads are skipped and never
 /// written back. All repository and file work runs off the UI thread.
+/// Storage is consumed through its contracts so copy outcomes can be tested
+/// against fakes instead of a live database.
 /// </summary>
 public sealed class CardCopyService
 {
-    private readonly ClipRepository _repository;
-    private readonly PayloadStore _payloads;
+    private readonly IClipRepository _repository;
+    private readonly IPayloadStore _payloads;
     private readonly IClipboardWriter _writer;
 
-    public CardCopyService(ClipRepository repository, PayloadStore payloads, IClipboardWriter writer)
+    public CardCopyService(IClipRepository repository, IPayloadStore payloads, IClipboardWriter writer)
     {
         _repository = repository;
         _payloads = payloads;
@@ -78,13 +79,22 @@ public sealed class CardCopyService
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
+                // Only image representations qualify: an entry that also keeps
+                // text or other formats must never be exported as PNG bytes.
+                var isDib = format.FormatId is ClipboardFormats.CfDib or ClipboardFormats.CfDibV5;
+                var isPng = format.FormatName.Equals(ClipboardFormats.PngFormatName, StringComparison.OrdinalIgnoreCase);
+                if (!isDib && !isPng)
+                {
+                    continue;
+                }
+
                 if (!_payloads.ValidatePayload(format.RelativePath, format.ByteLength, format.Sha256))
                 {
                     continue;
                 }
 
                 var bytes = _payloads.ReadPayload(format.RelativePath);
-                if (format.FormatId is ClipboardFormats.CfDib or ClipboardFormats.CfDibV5)
+                if (isDib)
                 {
                     var converted = CardDragService.ConvertDibToPng(bytes);
                     if (converted is not null)
