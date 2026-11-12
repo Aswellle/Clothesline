@@ -7,10 +7,10 @@
 
 | 层 | 项目 | 数量 | 触及真实剪贴板 |
 |---|---|---:|---|
-| Core 单元 | `tests/Clothesline.Core.Tests` | 189 | 否 |
-| App 投影/服务单元 | `tests/Clothesline.App.Tests` | 55 | 否 |
-| Storage 集成 | `tests/Clothesline.Storage.Tests` | 26 | 否 |
-| Windows 服务 | `tests/Clothesline.Windows.Tests` | 16 | 否（模拟 WM_CLIPBOARDUPDATE） |
+| Core 单元 | `tests/Clothesline.Core.Tests` | 244 | 否 |
+| App 投影/服务单元 | `tests/Clothesline.App.Tests` | 60 | 否 |
+| Storage 集成 | `tests/Clothesline.Storage.Tests` | 27 | 否 |
+| Windows 服务 | `tests/Clothesline.Windows.Tests` | 19 | 否（模拟 WM_CLIPBOARDUPDATE） |
 | **E2E 联调** | `tests/Clothesline.Windows.Acceptance` | 42 | **是（opt-in）** |
 | 实机 GUI 走查 | 本文件 §5（computer-use + 截图证据） | 10 流程 | 是 |
 
@@ -121,6 +121,8 @@ payload 损坏后元数据仍在且可用性检查报告不可用。
 | 设置面板滚轮一格 30 DIP（UIA 实测偏移 459→429） | 通过 | `privacy-check/03` |
 | 滚轮悬停下拉框只滚页面不改值 | 通过 | `privacy-check/03b` |
 | 排除列表文本框保留自己的滚轮（UIA 实测 48 vs 页面 0） | 通过 | `e2e-check/05` |
+| 颜色卡：hex/rgba/命名颜色 → 色块 + 规范形式 | 通过 | `p2-check/01` |
+| 代码卡：C#/JSON 徽章 + 等宽预览 | 通过 | `p2-check/01–02` |
 
 说明：晾衣绳是 `WS_EX_NOACTIVATE` + 分层透明窗口，Windows UI Automation / CUA 的
 窗口捕获对其不可见（`capture_app` 返回 no tree），因此该窗口的交互用**屏幕坐标点击 +

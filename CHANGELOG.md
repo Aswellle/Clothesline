@@ -5,6 +5,23 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-12 P2 first batch)
+
+- Colour cards (docs/01 §5 P2): a whole-text colour token (`#RGB/#RGBA/
+  #RRGGBB/#RRGGBBAA`, `rgb()/rgba()/hsl()/hsla()`, 27 common CSS names,
+  `transparent`) is captured as a new `ClipKind.Color` card with the canonical
+  form as its title and a real colour swatch on the card. Hiding the preview
+  turns the swatch neutral — the colour cannot leak through it. Search gains a
+  "颜色" type filter.
+- Code presentation: a two-signal heuristic recognises code-like text (JSON,
+  HTML/XML, SQL, C#, Python, JavaScript, CSS, Shell) and labels the card
+  "代码 · 语言" with a monospace preview. Presentation only — the stored kind
+  stays Text, and hiding the preview also hides the language label.
+- Monitor layout memory: the tray's "显示晾衣绳" remembers the display it was
+  asked onto (persisted in settings) and returns there on the next manual
+  show; capture-triggered shows keep following the foreground window, and an
+  unplugged display falls back gracefully.
+
 ### Fixed (2026-11-12 e2e round)
 
 - Capture failures (oversize content, unreadable clipboard) wrote their sticky

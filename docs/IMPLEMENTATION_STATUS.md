@@ -4,15 +4,40 @@
 
 ## 当前状态
 
-- Current milestone: 完全体扩展完成（ADR-009 自动粘贴、OLE 拖出、撤销移除、搜索筛选、图片预览/复制为 PNG、全屏防护，见 CHANGELOG Unreleased）；P2 项按 ADR-010 暂缓；真实桌面验收项待用户实机执行
+- Current milestone: MVP 与 P1 完全体完成；P2 开始实施（颜色卡片、代码分类呈现、显示器布局记忆，见第十三轮），OCR/图片标注/标签板/每屏独立绳线按 ADR-011 继续暂缓；真实桌面验收项待用户实机执行
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 189 / App 55 / Storage 26 / Windows 16 / Acceptance 42（E2E，需 opt-in），共 328
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 244 / App 60 / Storage 27 / Windows 19 / Acceptance 42（E2E，需 opt-in），共 392
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`D09F7D125F0CF40253DF5A369E8FD01C69516187EC0E04D57C5F940A38292B35`（2026-11-12 重新发布）
+  - SHA-256：`B80232F82C8877E0448B1031E0461C88A62258E3084B9C0AC38FCE4EAA71DBC1`（2026-11-12 重新发布）
+
+## P2 实施第一批（2026-11-12 第十三轮）
+
+对照 PRD（docs/01 §5）与 ADR-010：MVP 与 P1 已全部落地；应用户"继续实施开发
+计划"的指示，P2 中可行、可验证的三项本轮完成，其余保持暂缓并更新决策记录。
+
+- **颜色卡片**（新 `ClipKind.Color`）：整段文本是单一颜色值（`#RGB/#RGBA/
+  #RRGGBB/#RRGGBBAA`、`rgb()/rgba()`、`hsl()/hsla()`、27 个常见 CSS 颜色名、
+  transparent）时采集为颜色卡，`DisplayTitle` 存规范形式（`#RRGGBB[AA]`）。
+  卡片显示真实色块；隐私上色块即内容——隐藏预览时色块退为中性灰，不泄露
+  颜色。点击复制原始文本，搜索筛选新增"颜色"。
+- **代码分类呈现**：`CodeSnippet` 双信号启发式（括号/分号/关键字/标签/箭头/
+  注释/SQL/缩进，另加开头花括号与 shebang 强信号）识别代码片段并猜测语言
+  （JSON/HTML/XML/SQL/C#/Python/JavaScript/CSS/Shell），文本卡显示"代码 ·
+  语言"徽章与等宽字体预览。仅影响呈现，存储仍是 Text；隐藏预览时语言徽章
+  一并隐藏（不泄露"这是 C#"）。
+- **显示器布局记忆**：托盘"显示晾衣绳"记录用户选择的显示器设备名到
+  `LastManualMonitor`（持久化），下次手动呼出优先回到该显示器；显示器拔除
+  时回退跟随前台。复制触发的显示仍跟随前台。
+- 暂缓并记录理由（ADR-011）：OCR 搜索需 WinRT/TFM 表面变更；图片标注与
+  标签板/收藏板为大型 UI 且需求未验证；每屏独立晾衣绳涉及窗口模型重构。
+- 验证：Debug/Release 全量 350 项非 opt-in 测试 + 42 项真实剪贴板 E2E 全部
+  通过（共 392）；实机截图 `artifacts/evidence/p2-check/01–02`（三种颜色卡
+  色块、C#/JSON 代码徽章与等宽预览）。多显示器记忆行为与 OCR 语言包依赖
+  需用户实机验收。
 
 ## E2E 补充与实机回归（2026-11-12 第十二轮）
 
