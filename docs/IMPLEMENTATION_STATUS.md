@@ -34,8 +34,8 @@
   735→658 行；纯数学抽为 Core `ShelfScrollMath`，6 项单测。
 - 常驻提示契约：sticky 状态会暂停自动收起（直到下一次状态或手动收起），
   并统一经 App 包装器先上屏再提示——用户不会在 3 秒自动收起时错过失败原因。
-- 验收：全量单元 380+（Core 176 / App 26 / Storage 23 / Windows 16）与真实剪贴板
-  E2E 35 项全部通过；App.Tests 已加入解决方案，根目录 `dotnet test` 一次跑全。
+- 验收：全量单元 241（Core 176 / App 26 / Storage 23 / Windows 16）与真实剪贴板
+  E2E 35 项全部通过（共 276）；App.Tests 已加入解决方案，根目录 `dotnet test` 一次跑全。
 - 仍留待后续（已记录、本轮有意不做）：`ClotheslineWindow`/`App` 的进一步拆分
   （Toast presenter、右键菜单移入 XAML）；`ExtractDropPayloads` 已拆出但拖入
   管线本身仍留在 App；`CardCopyService` 仍依赖具体仓库类型，缺直接单测。
