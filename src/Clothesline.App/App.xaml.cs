@@ -737,7 +737,7 @@ public partial class App : Application
             return;
         }
 
-        var payloads = await Task.Run(() => ExtractDropPayloads(data));
+        var payloads = await Task.Run(() => ShelfDropPayloads.Build(data));
         if (payloads.Count == 0)
         {
             ShowStatus("没有可识别的拖入内容", sticky: true);
@@ -756,48 +756,6 @@ public partial class App : Application
         {
             ShowStatus("拖入内容未采集", sticky: true);
         }
-    }
-
-    private static List<ClipboardPayload> ExtractDropPayloads(System.Windows.IDataObject data)
-    {
-        var payloads = new List<ClipboardPayload>();
-
-        try
-        {
-            if (data.GetDataPresent(DataFormats.FileDrop, true) &&
-                data.GetData(DataFormats.FileDrop, true) is string[] files &&
-                files.Length > 0)
-            {
-                payloads.Add(new ClipboardPayload(
-                    ClipboardFormats.CfHDrop, "CF_HDROP", FileDropParser.BuildHDrop(files)));
-            }
-
-            if (data.GetDataPresent(DataFormats.UnicodeText) &&
-                data.GetData(DataFormats.UnicodeText) is string text &&
-                text.Length > 0)
-            {
-                var bytes = System.Text.Encoding.Unicode.GetBytes(text + "\0");
-                payloads.Add(new ClipboardPayload(ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", bytes));
-            }
-
-            if (payloads.Count == 0 && data.GetDataPresent(DataFormats.Bitmap))
-            {
-                if (data.GetData(DataFormats.Bitmap) is BitmapSource source)
-                {
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(source));
-                    using var output = new MemoryStream();
-                    encoder.Save(output);
-                    payloads.Add(new ClipboardPayload(0, "PNG", output.ToArray()));
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
-        {
-            // Partial extraction is fine; validated pipeline handles the rest.
-        }
-
-        return payloads;
     }
 
     private async Task RefreshCardsAsync()
