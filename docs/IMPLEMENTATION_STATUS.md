@@ -8,11 +8,36 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 131 / Storage 23 / Windows 16 / Acceptance 34（E2E，需 opt-in），共 204
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 176 / App 40 / Storage 23 / Windows 16 / Acceptance 35（E2E，需 opt-in），共 290
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`541EE80339F87DADAC7716AC42B6235146816C78F75502C5F5439970CB2810BA`
+  - SHA-256：`D3941101FBE25F09E424FA3640D17406F7EF2B15E1AAE8B6A8F038B2309781EA`（2026-11-12 重新发布）
+
+## 架构 WATCH 收尾（2026-11-12 第十轮）
+
+第九轮记录的四项遗留已全部完成，仍按"小切片、可回退、先测试后提交"处理：
+
+- `CardCopyService` 改为依赖 `IClipRepository`/`IPayloadStore` 契约，新增
+  `CardCopyServiceTests` 9 项：有效/损坏载荷、删除卡片、写入失败、PNG 导出、
+  文本读取与预览回退。`TextPayloadReader` 同步改用 `IPayloadStore`。
+  `GetPreviewPngAsync` 现在只接受 PNG 或 DIB/DIBV5，文本等其它格式不会再被
+  当成 PNG 字节导出。
+- 新增 `ShelfToastPresenter` 持有提示文本、可见性、单一计时器与 sticky 标志；
+  窗口只负责"提示后重新计算自动收起"，`_toastTimer`/`_stickyStatus` 从窗口移除。
+- 卡片右键菜单移入 `Window.Resources`（`x:Shared="False"`），菜单项用稳定的
+  Tag 分组，文本卡显示"查看全文"，图片卡显示"查看原图/复制为 PNG"，置顶标题
+  随状态翻转；窗口代码只负责设置 DataContext 与显隐。
+- 新增 `ShelfDropIngestion`：空拖入、采集拒绝、存储异常都落到 sticky 提示，
+  取消不误报为失败；App 只负责构造与事件接线。新增 5 项单测（用假
+  `IClipHistorySink`，不碰真实剪贴板/数据库）。
+- 验证：Debug 与 Release 全量 255 项非 opt-in 测试 + 35 项真实剪贴板 E2E
+  全部通过（共 290）；实机截图 `artifacts/evidence/watch-check/01–14` 覆盖
+  三类卡片菜单、置顶标题翻转、成功提示自动消失、失败提示在 8 秒自动收起
+  阈值后仍保持晾衣绳可见。拖入的真实鼠标拖放路径沿用此前实机验证，本轮
+  以单测锁定逻辑。
+- 至此第九轮记录的"仍留待后续"清单已清空；剩余待办仅为用户实机验收项
+  （自动粘贴焦点/提权窗口、具体聊天软件拖入、托盘鼠标交互、混合 DPI）。
 
 ## 架构 WATCH 清理记录（2026-11-12 第九轮）
 
@@ -36,9 +61,9 @@
   并统一经 App 包装器先上屏再提示——用户不会在 3 秒自动收起时错过失败原因。
 - 验收：全量单元 241（Core 176 / App 26 / Storage 23 / Windows 16）与真实剪贴板
   E2E 35 项全部通过（共 276）；App.Tests 已加入解决方案，根目录 `dotnet test` 一次跑全。
-- 仍留待后续（已记录、本轮有意不做）：`ClotheslineWindow`/`App` 的进一步拆分
-  （Toast presenter、右键菜单移入 XAML）；`ExtractDropPayloads` 已拆出但拖入
-  管线本身仍留在 App；`CardCopyService` 仍依赖具体仓库类型，缺直接单测。
+- 当时留待后续、已在第十轮补齐：`ClotheslineWindow`/`App` 的进一步拆分
+  （Toast presenter、右键菜单移入 XAML）；拖入管线独立为 `ShelfDropIngestion`；
+  `CardCopyService` 改依赖存储契约并补齐直接单测。
 
 ## UX 补全轮记录（2026-11-12 第八轮）
 

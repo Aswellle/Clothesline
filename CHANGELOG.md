@@ -5,6 +5,26 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Changed (2026-11-12 architecture watch close-out)
+
+- `CardCopyService` now consumes `IClipRepository`/`IPayloadStore` instead of
+  concrete storage types, and its nine unit tests cover valid, corrupt,
+  deleted, writer-failure, PNG-export and text-fallback outcomes.
+- The shelf status toast moved into `ShelfToastPresenter`, which owns the text,
+  visibility, single dismissal timer and sticky flag; the window only decides
+  when to recompute auto-hide.
+- The card context menu is defined in window resources (`x:Shared="False"`)
+  with tag-based groups for text-only and image-only entries; code-behind only
+  supplies the card and toggles visibility, and the pin header flips in place.
+- Drop ingestion moved into `ShelfDropIngestion` (five tests with a fake
+  history sink): empty drops, rejections and storage exceptions produce a
+  sticky status, while cancellation is not reported as a failure.
+
+### Fixed (2026-11-12 architecture watch close-out)
+
+- "复制为 PNG" selected any stored format that was not DIB/DIBV5 as PNG bytes;
+  it now exports only PNG or DIB/DIBV5 representations.
+
 ### Changed (2026-11-12 architecture cleanup round)
 
 - Cards and search rows now share one privacy projection (`ClipProjection`), so
