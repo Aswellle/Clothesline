@@ -45,7 +45,7 @@ public partial class ClotheslineWindow : Window
         DataContext = _viewModel;
         _viewModel.VisibleChanged += () => UpdateEmptyState();
         _scroll = new ShelfScrollController(CardsScroll, CardsHost, ScrollLeftHint, ScrollRightHint);
-        _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint, ToastStrip);
+        _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint);
         _toast.Dismissed += (_, _) => RestartAutoHide();
         _autoHideTimer.Tick += (_, _) => HideShelf();
     }

@@ -6,8 +6,8 @@ using System.Windows.Threading;
 namespace Clothesline.App;
 
 /// <summary>
-/// Owns the shelf's status toast: text, severity strip, dismissal hint, one
-/// timer and the sticky flag. Lifecycle rules live in <see cref="ToastPolicy"/>:
+/// Owns the shelf's status toast: text, dismissal hint, one timer and the
+/// sticky flag. Lifecycle rules live in <see cref="ToastPolicy"/>:
 /// success/info/warning dismiss themselves at category-tuned durations;
 /// failures persist until the user clicks the toast or a newer status arrives,
 /// capped at <see cref="ToastPolicy.StickyCapSeconds"/> so a dead toast can
@@ -19,16 +19,14 @@ public sealed class ShelfToastPresenter
     private readonly Border _toast;
     private readonly TextBlock _text;
     private readonly TextBlock _hint;
-    private readonly Border _strip;
     private DispatcherTimer? _timer;
     private string? _message;
 
-    public ShelfToastPresenter(Border toast, TextBlock text, TextBlock hint, Border strip)
+    public ShelfToastPresenter(Border toast, TextBlock text, TextBlock hint)
     {
         _toast = toast;
         _text = text;
         _hint = hint;
-        _strip = strip;
         toast.MouseLeftButtonUp += OnToastClick;
         toast.Cursor = Cursors.Hand;
     }
@@ -110,26 +108,5 @@ public sealed class ShelfToastPresenter
     {
         _hint.Text = ToastPolicy.Hint(category, sticky: true) ?? string.Empty;
         _hint.Visibility = string.IsNullOrEmpty(_hint.Text) ? Visibility.Collapsed : Visibility.Visible;
-        _strip.Background = category switch
-        {
-            ToastCategory.Success => TryFindBrush("ToastSuccessBrush", "#3FA76C"),
-            ToastCategory.Info => TryFindBrush("ToastInfoBrush", "#4E8FBF"),
-            ToastCategory.Warning => TryFindBrush("ToastWarnBrush", "#C98A2B"),
-            ToastCategory.Failure => TryFindBrush("ToastErrorBrush", "#C25146"),
-            _ => TryFindBrush("ToastInfoBrush", "#4E8FBF"),
-        };
-    }
-
-    private static System.Windows.Media.Brush TryFindBrush(string key, string fallbackHex)
-    {
-        if (System.Windows.Application.Current?.TryFindResource(key) is System.Windows.Media.Brush brush)
-        {
-            return brush;
-        }
-
-        var fallback = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(fallbackHex));
-        fallback.Freeze();
-        return fallback;
     }
 }

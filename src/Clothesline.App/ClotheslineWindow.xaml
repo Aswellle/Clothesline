@@ -581,21 +581,17 @@
             </StackPanel>
         </Border>
 
-        <!-- status toast: click to dismiss; strip colour = severity -->
+        <!-- status toast: click to dismiss; severity lives in duration and the hint -->
         <Border x:Name="StatusToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                 Background="#E61B1D22" CornerRadius="8" Margin="0,0,0,10"
                 Visibility="Hidden" AutomationProperties.LiveSetting="Assertive"
                 Focusable="False">
-            <Grid>
-                <Border x:Name="ToastStrip" Width="4" HorizontalAlignment="Left"
-                        Background="#4E8FBF" CornerRadius="8,0,0,8" />
-                <StackPanel Orientation="Horizontal" Margin="14,8,14,8">
-                    <TextBlock x:Name="StatusText" Foreground="White" FontSize="12"
-                               MaxWidth="560" TextWrapping="Wrap" VerticalAlignment="Center" />
-                    <TextBlock x:Name="ToastHint" Text="点击关闭" FontSize="11" Margin="12,0,0,0"
-                               Foreground="#A6FFFFFF" VerticalAlignment="Center" Visibility="Collapsed" />
-                </StackPanel>
-            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="14,8,14,8">
+                <TextBlock x:Name="StatusText" Foreground="White" FontSize="12"
+                           MaxWidth="560" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock x:Name="ToastHint" Text="点击关闭" FontSize="11" Margin="12,0,0,0"
+                           Foreground="#A6FFFFFF" VerticalAlignment="Center" Visibility="Collapsed" />
+            </StackPanel>
         </Border>
 
         <!-- paused state -->
