@@ -322,6 +322,36 @@
                 </Border>
             </Grid>
         </DataTemplate>
+
+        <!--
+            Card right-click menu. Items tagged "only-text"/"only-image" are
+            toggled per card kind in code-behind; the pin header flips between
+            置顶 and 取消置顶. A fresh instance is returned for every open so
+            no state leaks between cards.
+        -->
+        <ContextMenu x:Key="CardContextMenu" x:Shared="False">
+            <MenuItem Tag="pin" Header="置顶"
+                      AutomationProperties.Name="置顶"
+                      Click="CardMenu_Pin_Click" />
+            <MenuItem Tag="delete" Header="删除"
+                      AutomationProperties.Name="删除"
+                      Click="CardMenu_Delete_Click" />
+            <Separator Tag="separator-base" />
+            <MenuItem Tag="only-text" Header="查看全文"
+                      AutomationProperties.Name="查看全文"
+                      Click="CardMenu_FullText_Click" />
+            <Separator Tag="only-text" />
+            <MenuItem Tag="only-image" Header="查看原图"
+                      AutomationProperties.Name="查看原图"
+                      Click="CardMenu_ImagePreview_Click" />
+            <MenuItem Tag="only-image" Header="复制为 PNG"
+                      AutomationProperties.Name="复制为 PNG"
+                      Click="CardMenu_CopyPng_Click" />
+            <Separator Tag="only-image" />
+            <MenuItem Tag="clear" Header="清空未置顶历史"
+                      AutomationProperties.Name="清空未置顶历史"
+                      Click="CardMenu_Clear_Click" />
+        </ContextMenu>
     </Window.Resources>
 
     <Grid x:Name="RootContent"

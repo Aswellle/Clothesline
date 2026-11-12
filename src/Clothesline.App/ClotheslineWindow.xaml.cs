@@ -481,56 +481,74 @@ public partial class ClotheslineWindow : Window
 
     private void Card_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ClipCardViewModel card })
+        if (sender is not FrameworkElement { Tag: ClipCardViewModel card })
         {
-            e.Handled = true;
-            RestartAutoHide();
-            var menu = new ContextMenu();
+            return;
+        }
 
-            var pinItem = new MenuItem { Header = card.IsPinned ? "取消置顶" : "置顶" };
-            System.Windows.Automation.AutomationProperties.SetName(pinItem, pinItem.Header as string ?? string.Empty);
-            pinItem.Click += (_, _) => PinRequested?.Invoke(this, card);
-            menu.Items.Add(pinItem);
+        e.Handled = true;
+        RestartAutoHide();
 
-            var deleteItem = new MenuItem { Header = "删除" };
-            System.Windows.Automation.AutomationProperties.SetName(deleteItem, "删除");
-            deleteItem.Click += (_, _) => DeleteRequested?.Invoke(this, card);
-            menu.Items.Add(deleteItem);
+        if (TryFindResource("CardContextMenu") is not ContextMenu menu)
+        {
+            return;
+        }
 
-            menu.Items.Add(new Separator());
+        menu.DataContext = card;
+        SetMenuGroupVisible(menu, "only-text", card.Kind is ClipKind.Text or ClipKind.Link);
+        SetMenuGroupVisible(menu, "only-image", card.Kind == ClipKind.Image);
 
-            if (card.Kind is ClipKind.Text or ClipKind.Link)
+        if (FindMenuElement(menu, "pin") is MenuItem pin)
+        {
+            pin.Header = card.IsPinned ? "取消置顶" : "置顶";
+            System.Windows.Automation.AutomationProperties.SetName(pin, pin.Header as string ?? string.Empty);
+        }
+
+        menu.PlacementTarget = sender as UIElement;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Menu entries carry stable tags because names inside a resource
+    /// dictionary do not generate fields.</summary>
+    private static FrameworkElement? FindMenuElement(ItemsControl menu, string tag) =>
+        menu.Items.OfType<FrameworkElement>().FirstOrDefault(
+            item => string.Equals(item.Tag as string, tag, StringComparison.Ordinal));
+
+    private static void SetMenuGroupVisible(ItemsControl menu, string tag, bool visible)
+    {
+        foreach (var item in menu.Items.OfType<FrameworkElement>())
+        {
+            if (string.Equals(item.Tag as string, tag, StringComparison.Ordinal))
             {
-                var fullTextItem = new MenuItem { Header = "查看全文" };
-                System.Windows.Automation.AutomationProperties.SetName(fullTextItem, "查看全文");
-                fullTextItem.Click += (_, _) => FullTextRequested?.Invoke(this, card);
-                menu.Items.Add(fullTextItem);
-                menu.Items.Add(new Separator());
+                item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             }
+        }
+    }
 
-            if (card.Kind == ClipKind.Image)
-            {
-                var previewItem = new MenuItem { Header = "查看原图" };
-                System.Windows.Automation.AutomationProperties.SetName(previewItem, "查看原图");
-                previewItem.Click += (_, _) => ImagePreviewRequested?.Invoke(this, card);
-                menu.Items.Add(previewItem);
+    private void CardMenu_Pin_Click(object sender, RoutedEventArgs e) =>
+        RaiseForCard(sender, PinRequested);
 
-                var pngItem = new MenuItem { Header = "复制为 PNG" };
-                System.Windows.Automation.AutomationProperties.SetName(pngItem, "复制为 PNG");
-                pngItem.Click += (_, _) => CopyPngRequested?.Invoke(this, card);
-                menu.Items.Add(pngItem);
+    private void CardMenu_Delete_Click(object sender, RoutedEventArgs e) =>
+        RaiseForCard(sender, DeleteRequested);
 
-                menu.Items.Add(new Separator());
-            }
+    private void CardMenu_FullText_Click(object sender, RoutedEventArgs e) =>
+        RaiseForCard(sender, FullTextRequested);
 
-            var clearItem = new MenuItem { Header = "清空未置顶历史" };
-            System.Windows.Automation.AutomationProperties.SetName(clearItem, "清空未置顶历史");
-            clearItem.Click += (_, _) => ClearRequested?.Invoke(this, EventArgs.Empty);
-            menu.Items.Add(clearItem);
+    private void CardMenu_ImagePreview_Click(object sender, RoutedEventArgs e) =>
+        RaiseForCard(sender, ImagePreviewRequested);
 
-            menu.PlacementTarget = sender as UIElement;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            menu.IsOpen = true;
+    private void CardMenu_CopyPng_Click(object sender, RoutedEventArgs e) =>
+        RaiseForCard(sender, CopyPngRequested);
+
+    private void CardMenu_Clear_Click(object sender, RoutedEventArgs e) =>
+        ClearRequested?.Invoke(this, EventArgs.Empty);
+
+    private void RaiseForCard(object sender, EventHandler<ClipCardViewModel>? handler)
+    {
+        if (sender is FrameworkElement { DataContext: ClipCardViewModel card })
+        {
+            handler?.Invoke(this, card);
         }
     }
 
