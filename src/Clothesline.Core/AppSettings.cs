@@ -15,6 +15,10 @@ public sealed record AppSettings
     public bool AutoStart { get; init; }
     public bool AutoPaste { get; init; }
 
+    /// <summary>Local OCR of image cards for search (docs/00 §5.2 P2). Off by
+    /// default; runs on-device only and never sends pixels anywhere.</summary>
+    public bool OcrSearchEnabled { get; init; }
+
     // Privacy display switches (what a card may reveal).
     public bool ShowSourceName { get; init; } = true;
     public bool ShowPreviewText { get; init; } = true;

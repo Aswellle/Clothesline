@@ -68,47 +68,7 @@ public sealed class CardCopyService
         Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            var entry = _repository.GetById(clipId);
-            if (entry is null)
-            {
-                return null;
-            }
-
-            foreach (var format in entry.Formats)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                // Only image representations qualify: an entry that also keeps
-                // text or other formats must never be exported as PNG bytes.
-                var isDib = format.FormatId is ClipboardFormats.CfDib or ClipboardFormats.CfDibV5;
-                var isPng = format.FormatName.Equals(ClipboardFormats.PngFormatName, StringComparison.OrdinalIgnoreCase);
-                if (!isDib && !isPng)
-                {
-                    continue;
-                }
-
-                if (!_payloads.ValidatePayload(format.RelativePath, format.ByteLength, format.Sha256))
-                {
-                    continue;
-                }
-
-                var bytes = _payloads.ReadPayload(format.RelativePath);
-                if (isDib)
-                {
-                    var converted = CardDragService.ConvertDibToPng(bytes);
-                    if (converted is not null)
-                    {
-                        return converted;
-                    }
-                }
-                else
-                {
-                    return bytes; // PNG payload passes through
-                }
-            }
-
-            return null;
+            return ImagePayloadReader.TryReadPng(_repository.GetById(clipId), _payloads, cancellationToken);
         }, cancellationToken);
 
     private (bool Success, string Status, List<ClipboardPayload>? Payloads) PrepareSnapshot(Guid clipId, CancellationToken cancellationToken)

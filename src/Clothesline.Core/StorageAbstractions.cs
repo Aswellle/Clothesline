@@ -21,6 +21,9 @@ public interface IClipRepository
     IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths, string? ThumbnailPath)> ApplyRetention(RetentionOptions options);
     IReadOnlySet<Guid> GetAllIds();
     long GetTotalPayloadBytes();
+
+    /// <summary>Stores (or clears) locally recognised OCR text of an image card.</summary>
+    void SetOcrText(Guid id, string? ocrText);
 }
 
 /// <summary>Payload file store contract (implemented by the storage layer).</summary>

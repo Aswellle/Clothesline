@@ -57,6 +57,8 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private CardCopyService? _copyService;
     private CardDragService? _dragService;
+    private PaddleOcrProvider? _ocrProvider;
+    private ImageOcrWorker? _ocrWorker;
     private SettingsStore? _settingsStore;
     private AppSettings _settings = new();
     private Mutex? _singleInstanceMutex;
@@ -223,6 +225,10 @@ public partial class App : Application
         // Writes are owned by the hidden listener window (docs/03 §5).
         _copyService = new CardCopyService(_repository, _payloads, new NativeClipboardWriter(() => _listener?.WindowHandle ?? IntPtr.Zero));
         _dragService = new CardDragService(_repository, _payloads);
+        _ocrProvider = new PaddleOcrProvider();
+        _ocrWorker = new ImageOcrWorker(
+            _ocrProvider, _repository, _payloads, () => _settings,
+            msg => _log?.Info("ocr", msg)); // timings and counts only, never content
         CardDragService.CleanupDragDirectory();
 
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
@@ -773,7 +779,19 @@ public partial class App : Application
 
     private void OnClipStored(object? sender, ClipEntry entry)
     {
-        if (entry is null || _e2eHeadless)
+        if (entry is null)
+        {
+            return;
+        }
+
+        // OCR runs in the background even for headless capture hosts, so the
+        // E2E suite can exercise the whole recognise → store → search chain.
+        if (entry.Kind == ClipKind.Image)
+        {
+            _ocrWorker?.Enqueue(entry.Id);
+        }
+
+        if (_e2eHeadless)
         {
             return; // headless capture host has no UI to update
         }

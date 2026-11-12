@@ -139,6 +139,7 @@ public partial class SettingsWindow : Window
         CaptureTextCheck.IsChecked = s.CaptureText;
         CaptureImageCheck.IsChecked = s.CaptureImage;
         CaptureFilesCheck.IsChecked = s.CaptureFiles;
+        OcrSearchCheck.IsChecked = s.OcrSearchEnabled;
         AutoShowCheck.IsChecked = s.AutoShowOnCopy;
         AutoStartCheck.IsChecked = s.AutoStart;
         AutoPasteCheck.IsChecked = s.AutoPaste;
@@ -195,6 +196,7 @@ public partial class SettingsWindow : Window
             CaptureText = CaptureTextCheck.IsChecked == true,
             CaptureImage = CaptureImageCheck.IsChecked == true,
             CaptureFiles = CaptureFilesCheck.IsChecked == true,
+            OcrSearchEnabled = OcrSearchCheck.IsChecked == true,
             AutoShowOnCopy = AutoShowCheck.IsChecked == true,
             AutoStart = AutoStartCheck.IsChecked == true,
             AutoPaste = AutoPasteCheck.IsChecked == true,

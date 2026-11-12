@@ -124,6 +124,12 @@
                           AutomationProperties.Name="捕获图片" />
                 <CheckBox x:Name="CaptureFilesCheck" Content="捕获文件列表" Style="{StaticResource OptionCheck}"
                           AutomationProperties.Name="捕获文件列表" />
+                <CheckBox x:Name="OcrSearchCheck" Content="图片文字识别（本地 OCR，供搜索使用）"
+                          Style="{StaticResource OptionCheck}"
+                          AutomationProperties.Name="图片文字识别"
+                          AutomationProperties.HelpText="仅在本机运行内置开源 PaddleOCR 模型；识别文本只保存在本地历史并参与搜索" />
+                <TextBlock Style="{StaticResource HelpText}" Margin="0,0,0,0"
+                           Text="OCR 默认关闭；仅本机推理，识别文本只写入本地历史供搜索使用。首次使用需加载模型（数秒），若本机初始化失败该功能自动停用，不影响采集。" />
                 <TextBlock Style="{StaticResource HelpText}"
                            Text="密码、瞬态、隐藏内容等公开隐私标记始终不会被采集；未知自定义格式不会被读取。" />
 

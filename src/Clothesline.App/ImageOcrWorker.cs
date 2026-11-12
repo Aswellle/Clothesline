@@ -1,0 +1,140 @@
+using System.Diagnostics;
+using Clothesline.Core;
+
+namespace Clothesline.App;
+
+/// <summary>
+/// Background queue that runs local OCR for newly captured image cards
+/// (docs/00 §5.2 P2: 独立本地 worker，不阻塞采集链). Gated by the
+/// OcrSearchEnabled setting; results land in clips.ocr_text and participate
+/// in search. Logs carry timings and counts only — never recognised content.
+/// </summary>
+public sealed class ImageOcrWorker
+{
+    private readonly IOcrProvider _provider;
+    private readonly IClipRepository _repository;
+    private readonly IPayloadStore _payloads;
+    private readonly Func<AppSettings> _settings;
+    private readonly Action<string>? _log;
+    private readonly object _lock = new();
+    private readonly Queue<Guid> _queue = new();
+    private bool _running;
+
+    public ImageOcrWorker(
+        IOcrProvider provider,
+        IClipRepository repository,
+        IPayloadStore payloads,
+        Func<AppSettings> settings,
+        Action<string>? log = null)
+    {
+        _provider = provider;
+        _repository = repository;
+        _payloads = payloads;
+        _settings = settings;
+        _log = log;
+    }
+
+    private readonly HashSet<Guid> _pending = new();
+
+    public void Enqueue(Guid clipId)
+    {
+        lock (_lock)
+        {
+            // Dedup protects against double storage events for one capture
+            // and keeps the set small: only unprocessed ids stay in it.
+            if (!_pending.Add(clipId))
+            {
+                return;
+            }
+
+            _queue.Enqueue(clipId);
+            if (_running)
+            {
+                return;
+            }
+
+            _running = true;
+        }
+
+        _ = RunAsync();
+    }
+
+    private async Task RunAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                Guid clipId;
+                lock (_lock)
+                {
+                    if (!_queue.TryDequeue(out clipId))
+                    {
+                        _pending.Clear();
+                        _running = false;
+                        return;
+                    }
+
+                    // The id stays in _pending until processed, so an enqueue
+                    // racing with the in-flight recognition cannot re-queue it.
+                }
+
+                try
+                {
+                    await ProcessAsync(clipId).ConfigureAwait(false);
+                }
+                finally
+                {
+                    lock (_lock)
+                    {
+                        _pending.Remove(clipId);
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            _running = false; // the loop itself must never take the app down
+        }
+    }
+
+    private async Task ProcessAsync(Guid clipId)
+    {
+        try
+        {
+            if (!_settings().OcrSearchEnabled)
+            {
+                return;
+            }
+
+            var entry = _repository.GetById(clipId);
+            if (entry is null || entry.Kind != ClipKind.Image || entry.OcrText is not null)
+            {
+                return;
+            }
+
+            var png = ImagePayloadReader.TryReadPng(entry, _payloads, CancellationToken.None);
+            if (png is null)
+            {
+                return;
+            }
+
+            var start = Stopwatch.StartNew();
+            var recognition = await _provider.RecognizeAsync(png, CancellationToken.None).ConfigureAwait(false);
+            start.Stop();
+
+            if (recognition is null || string.IsNullOrWhiteSpace(recognition.Text))
+            {
+                _log?.Invoke("skip: engine unavailable or nothing read");
+                return;
+            }
+
+            _repository.SetOcrText(clipId, recognition.Text);
+            _log?.Invoke($"done chars={recognition.Text.Length} elapsed={start.ElapsedMilliseconds}ms lang={recognition.LanguageTag}");
+        }
+        catch (Exception ex)
+        {
+            _log?.Invoke($"failed {ex.GetType().Name}");
+        }
+    }
+}

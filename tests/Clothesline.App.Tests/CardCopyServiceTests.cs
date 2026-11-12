@@ -197,7 +197,9 @@ public class CardCopyServiceTests
 
         public IReadOnlySet<Guid> GetAllIds() => throw new NotSupportedException();
 
-        public long GetTotalPayloadBytes() => throw new NotSupportedException();
+                public long GetTotalPayloadBytes() => throw new NotSupportedException();
+
+        public void SetOcrText(Guid id, string? ocrText) => throw new NotSupportedException();
     }
 
     private sealed class FakePayloadStore : IPayloadStore

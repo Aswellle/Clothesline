@@ -15,4 +15,8 @@
     <ProjectReference Include="..\Clothesline.Windows\Clothesline.Windows.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="PaddleOCRSharp" Version="6.2.0" />
+  </ItemGroup>
+
 </Project>

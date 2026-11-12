@@ -68,7 +68,16 @@ public class CapturePipelineTests
 
         public IReadOnlySet<Guid> GetAllIds() => Entries.Select(e => e.Id).ToHashSet();
 
-        public long GetTotalPayloadBytes() => Entries.Sum(e => e.PayloadBytes);
+                public long GetTotalPayloadBytes() => Entries.Sum(e => e.PayloadBytes);
+
+        public void SetOcrText(Guid id, string? ocrText)
+        {
+            var entry = Entries.FirstOrDefault(e => e.Id == id);
+            if (entry is not null)
+            {
+                entry.OcrText = ocrText;
+            }
+        }
     }
 
     private sealed class FakePayloadStore : IPayloadStore
