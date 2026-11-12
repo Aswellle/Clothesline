@@ -15,6 +15,7 @@ public class DisplayOptionsTests
         Assert.True(options.ShowImageThumbnails);
         Assert.False(options.MaskUrlQuery);
         Assert.False(options.HideFilePaths);
+        Assert.Equal(RedactionStyle.Blur, options.HiddenContentStyle);
     }
 
     [Fact]
@@ -27,6 +28,7 @@ public class DisplayOptionsTests
         Assert.False(options.ShowImageThumbnails);
         Assert.True(options.MaskUrlQuery);
         Assert.True(options.HideFilePaths);
+        Assert.Equal(RedactionStyle.Remove, options.HiddenContentStyle);
     }
 
     [Theory]
@@ -49,6 +51,7 @@ public class DisplayOptionsTests
             ShowImageThumbnails = false,
             MaskUrlQuery = true,
             HideFilePaths = true,
+            HiddenContentStyle = "remove",
             AutoHideSeconds = 3,
         };
 
@@ -59,15 +62,17 @@ public class DisplayOptionsTests
         Assert.False(restored.ShowImageThumbnails);
         Assert.True(restored.MaskUrlQuery);
         Assert.True(restored.HideFilePaths);
+        Assert.Equal("remove", restored.HiddenContentStyle);
         Assert.Equal(3, restored.AutoHideSeconds);
 
         var display = restored.ToDisplayOptions();
         Assert.False(display.ShowSourceName);
         Assert.True(display.MaskUrlQuery);
+        Assert.Equal(RedactionStyle.Remove, display.HiddenContentStyle);
     }
 
     [Fact]
-    public void Legacy_settings_json_defaults_to_visible_content()
+    public void Legacy_settings_json_defaults_to_visible_content_and_blurred_redaction()
     {
         var legacy = """{"AutoShowOnCopy":true,"Theme":"dark"}""";
 
@@ -76,6 +81,8 @@ public class DisplayOptionsTests
         Assert.True(settings.ShowSourceName);
         Assert.True(settings.ShowPreviewText);
         Assert.True(settings.ShowImageThumbnails);
+        Assert.Equal("blur", settings.HiddenContentStyle);
+        Assert.Equal(RedactionStyle.Blur, settings.ToDisplayOptions().HiddenContentStyle);
         Assert.Equal(8, settings.AutoHideSeconds);
     }
 }

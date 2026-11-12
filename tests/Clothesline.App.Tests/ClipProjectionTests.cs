@@ -57,6 +57,9 @@ public class ClipProjectionTests
         var p = Project(Text("hello"));
         Assert.Equal("hello", p.PreviewText);
         Assert.Equal("Notepad", p.SourceName);
+        Assert.True(p.ShowSource);
+        Assert.True(p.ShowPreviewContent);
+        Assert.False(p.HasRedactedContent);
         Assert.True(p.IsAvailable);
     }
 
@@ -72,11 +75,91 @@ public class ClipProjectionTests
         var entry = Files(@"C:\a\video.mp4", @"C:\a\report.pdf");
         var p = Project(entry, DisplayOptions.Discreet, thumb: @"C:\thumbs\1.png");
 
-        Assert.Equal("来源已隐藏", p.SourceName);
+        Assert.Equal(string.Empty, p.SourceName);
+        Assert.False(p.ShowSource);
         Assert.Equal("内容已隐藏", p.PreviewText);
         Assert.Null(p.ThumbnailPath);
         Assert.Empty(p.FileBadges);
         Assert.Equal("2 个文件", p.FileSummaryText);
+        Assert.True(p.FileNamesHidden);
+        Assert.False(p.ShowFilePathPreview);
+        Assert.Equal("文件", p.FilePrimaryBadge.Label);
+        Assert.True(p.PreviewRemoved);
+        Assert.False(p.PreviewBlurred);
+        Assert.True(p.HasRedactedContent);
+    }
+
+    [Fact]
+    public void Hidden_preview_defaults_to_a_blurred_placeholder_without_the_original_text()
+    {
+        var p = Project(Text("secret text"), new DisplayOptions { ShowPreviewText = false });
+
+        Assert.Equal("内容已隐藏", p.PreviewText);
+        Assert.False(p.ShowPreviewContent);
+        Assert.True(p.PreviewBlurred);
+        Assert.False(p.PreviewRemoved);
+        Assert.DoesNotContain("secret", p.PreviewText);
+    }
+
+    [Fact]
+    public void Remove_style_leaves_no_preview_content_or_placeholder()
+    {
+        var p = Project(Text("secret text"), new DisplayOptions
+        {
+            ShowPreviewText = false,
+            HiddenContentStyle = RedactionStyle.Remove,
+        });
+
+        Assert.Equal("内容已隐藏", p.PreviewText);
+        Assert.True(p.PreviewRemoved);
+        Assert.False(p.PreviewBlurred);
+        Assert.True(p.HasRedactedContent);
+    }
+
+    [Fact]
+    public void Hidden_link_preview_also_hides_the_host_title()
+    {
+        var p = Project(Link("https://example.com/page"), new DisplayOptions { ShowPreviewText = false });
+
+        Assert.Equal(string.Empty, p.DisplayTitle);
+        Assert.False(p.ShowLinkTitle);
+    }
+
+    [Fact]
+    public void Visible_link_keeps_the_host_title()
+    {
+        var p = Project(Link("https://example.com/page"));
+
+        Assert.Equal("example.com", p.DisplayTitle);
+        Assert.True(p.ShowLinkTitle);
+    }
+
+    [Fact]
+    public void File_projection_chooses_the_first_visible_kind_for_the_cover()
+    {
+        var p = Project(Files(@"C:\a\report.pdf", @"C:\a\clip.mp4"));
+
+        Assert.Equal("PDF", p.FilePrimaryBadge.Label);
+        Assert.Equal(2, p.FileCount);
+        Assert.True(p.ShowFilePathPreview);
+        Assert.Contains("report.pdf", p.FilePathPreview);
+        Assert.Equal(new[] { "PDF", "音视频" }, p.FileBadges.Select(b => b.Label));
+    }
+
+    [Fact]
+    public void Hidden_file_names_keep_the_count_but_not_the_names_or_kind()
+    {
+        var p = Project(
+            Files(@"C:\a\report.pdf"),
+            new DisplayOptions { HideFilePaths = true });
+
+        Assert.Equal("1 个文件", p.FileSummaryText);
+        Assert.Empty(p.FileBadges);
+        Assert.Equal("文件", p.FilePrimaryBadge.Label);
+        Assert.True(p.FileNamesHidden);
+        Assert.False(p.ShowFilePathPreview);
+        Assert.DoesNotContain("report", p.FilePathPreview);
+        Assert.True(p.HasRedactedContent);
     }
 
     [Fact]

@@ -14,13 +14,25 @@ public sealed record ClipProjection
     public required ClipKind Kind { get; init; }
     public required string DisplayTitle { get; init; }
     public required string SourceName { get; init; }
+    public required bool ShowSource { get; init; }
     public required string TimeText { get; init; }
     public required string PreviewText { get; init; }
+    public required bool ShowPreviewContent { get; init; }
+    public required bool PreviewBlurred { get; init; }
+    public required bool PreviewRemoved { get; init; }
+    public required bool ShowLinkTitle { get; init; }
+    public required bool HasRedactedContent { get; init; }
     public required string? ThumbnailPath { get; init; }
     public required bool IsAvailable { get; init; }
     public required bool IsPinned { get; init; }
     public required bool HasRichText { get; init; }
+    public required bool ShowRichText { get; init; }
     public required string FileSummaryText { get; init; }
+    public required string FilePathPreview { get; init; }
+    public required bool ShowFilePathPreview { get; init; }
+    public required bool FileNamesHidden { get; init; }
+    public required int FileCount { get; init; }
+    public required FileKindInfo.Badge FilePrimaryBadge { get; init; }
     public required string MissingFilesLabel { get; init; }
     public required bool HasMissingFiles { get; init; }
     public required IReadOnlyList<FileKindInfo.Badge> FileBadges { get; init; }
@@ -29,6 +41,8 @@ public sealed record ClipProjection
     /// <summary>Badges are content metadata: in the discreet mode (file paths
     /// hidden) the card must not advertise "PDF/音视频" either.</summary>
     private const int MaxBadges = 3;
+
+    private static readonly FileKindInfo.Badge GenericFileBadge = new("文件", "\uE7C3");
 
     public static ClipProjection Create(
         ClipEntry entry,
@@ -40,47 +54,82 @@ public sealed record ClipProjection
         var title = entry.DisplayTitle ?? string.Empty;
         var preview = entry.PreviewText ?? string.Empty;
         var thumbnail = options.ShowImageThumbnails ? thumbnailPath : null;
+        var previewVisible = options.ShowPreviewText;
+        var fileNamesHidden = options.HideFilePaths;
 
         var fileSummaryText = string.Empty;
+        var filePathPreview = string.Empty;
         var missingLabel = string.Empty;
         var hasMissing = false;
+        var fileCount = 0;
+        var primaryBadge = GenericFileBadge;
         IReadOnlyList<FileKindInfo.Badge> badges = Array.Empty<FileKindInfo.Badge>();
 
-        if (entry.Kind == ClipKind.Link && options.MaskUrlQuery)
+        if (entry.Kind == ClipKind.Link)
         {
-            preview = DisplayOptions.MaskUrl(preview);
-            title = DisplayOptions.MaskUrl(title);
+            if (options.MaskUrlQuery)
+            {
+                preview = DisplayOptions.MaskUrl(preview);
+                title = DisplayOptions.MaskUrl(title);
+            }
+
+            // The host identifies the link just as much as the path does.
+            if (!previewVisible)
+            {
+                title = string.Empty;
+            }
         }
 
         if (entry.Kind == ClipKind.Files)
         {
             // One parse feeds the summary, the existence probe and the badges.
             var summary = FileListSummary.FromJson(entry.FileListJson, fileExists, probeLimit: 5);
-            fileSummaryText = options.HideFilePaths ? $"{summary.Count} 个文件" : summary.FileSummary;
+            fileCount = summary.Count;
+            fileSummaryText = fileNamesHidden ? $"{summary.Count} 个文件" : summary.FileSummary;
             missingLabel = summary.ExistenceLabel;
             hasMissing = summary.HasMissing;
-            preview = options.HideFilePaths ? string.Empty : preview;
-            if (!options.HideFilePaths)
+            filePathPreview = fileNamesHidden ? string.Empty : preview;
+            preview = filePathPreview;
+            if (!fileNamesHidden)
             {
-                badges = BuildBadges(summary.Paths, options.HideFilePaths);
+                badges = BuildBadges(summary.Paths);
+                primaryBadge = badges.Count > 0 ? badges[0] : GenericFileBadge;
             }
         }
+
+        var hasRedactedContent = !previewVisible || fileNamesHidden || !options.ShowImageThumbnails;
 
         return new ClipProjection
         {
             Id = entry.Id,
             Kind = entry.Kind,
             DisplayTitle = title,
-            SourceName = options.ShowSourceName ? NormalizeSource(entry.SourceName) : "来源已隐藏",
+            SourceName = options.ShowSourceName ? NormalizeSource(entry.SourceName) : string.Empty,
+            ShowSource = options.ShowSourceName,
             TimeText = SearchQuery.FormatTimestamp(entry.LastCopiedAtUtcMs),
-            PreviewText = options.ShowPreviewText ? preview : "内容已隐藏",
+            PreviewText = previewVisible ? preview : "内容已隐藏",
+            ShowPreviewContent = previewVisible,
+            PreviewBlurred = !previewVisible && options.HiddenContentStyle == RedactionStyle.Blur,
+            PreviewRemoved = !previewVisible && options.HiddenContentStyle == RedactionStyle.Remove,
+            ShowLinkTitle = entry.Kind == ClipKind.Link && previewVisible,
+            HasRedactedContent = hasRedactedContent,
             ThumbnailPath = thumbnail,
             IsAvailable = isAvailable,
             IsPinned = entry.Pinned,
             HasRichText = entry.Formats.Any(f =>
                 f.FormatName.Equals(ClipboardFormats.HtmlFormatName, StringComparison.OrdinalIgnoreCase) ||
                 f.FormatName.Equals(ClipboardFormats.RichTextFormatName, StringComparison.OrdinalIgnoreCase)),
+            // The header must not overflow when the redaction chip is present:
+            // the rich-text marker is informational, the privacy state is not.
+            ShowRichText = !hasRedactedContent && entry.Formats.Any(f =>
+                f.FormatName.Equals(ClipboardFormats.HtmlFormatName, StringComparison.OrdinalIgnoreCase) ||
+                f.FormatName.Equals(ClipboardFormats.RichTextFormatName, StringComparison.OrdinalIgnoreCase)),
             FileSummaryText = fileSummaryText,
+            FilePathPreview = filePathPreview,
+            ShowFilePathPreview = !fileNamesHidden && filePathPreview.Length > 0,
+            FileNamesHidden = fileNamesHidden,
+            FileCount = fileCount,
+            FilePrimaryBadge = primaryBadge,
             MissingFilesLabel = missingLabel,
             HasMissingFiles = hasMissing,
             FileBadges = badges,
@@ -88,9 +137,9 @@ public sealed record ClipProjection
         };
     }
 
-    private static IReadOnlyList<FileKindInfo.Badge> BuildBadges(IReadOnlyList<string> paths, bool hideFilePaths)
+    private static IReadOnlyList<FileKindInfo.Badge> BuildBadges(IReadOnlyList<string> paths)
     {
-        if (hideFilePaths || paths.Count == 0)
+        if (paths.Count == 0)
         {
             return Array.Empty<FileKindInfo.Badge>();
         }

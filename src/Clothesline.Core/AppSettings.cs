@@ -22,6 +22,9 @@ public sealed record AppSettings
     public bool MaskUrlQuery { get; init; }
     public bool HideFilePaths { get; init; }
 
+    /// <summary>Presentation of hidden text: "blur" (default) or "remove".</summary>
+    public string HiddenContentStyle { get; init; } = "blur";
+
     /// <summary>Shelf auto-hide delay in seconds; 0 keeps it open until dismissed.</summary>
     public int AutoHideSeconds { get; init; } = 8;
     public string Theme { get; init; } = "system"; // system | light | dark
@@ -110,7 +113,13 @@ public sealed record AppSettings
         ShowImageThumbnails = ShowImageThumbnails,
         MaskUrlQuery = MaskUrlQuery,
         HideFilePaths = HideFilePaths,
+        HiddenContentStyle = ParseHiddenContentStyle(HiddenContentStyle),
     };
+
+    private static RedactionStyle ParseHiddenContentStyle(string? value) =>
+        string.Equals(value, "remove", StringComparison.OrdinalIgnoreCase)
+            ? RedactionStyle.Remove
+            : RedactionStyle.Blur;
 
     public RetentionOptions ToRetentionOptions() => new()
     {

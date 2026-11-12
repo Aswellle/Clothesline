@@ -15,13 +15,25 @@ public sealed class ClipCardViewModel
         Kind = projection.Kind;
         DisplayTitle = projection.DisplayTitle;
         SourceName = projection.SourceName;
+        ShowSource = projection.ShowSource;
         TimeText = projection.TimeText;
         PreviewText = projection.PreviewText;
+        ShowPreviewContent = projection.ShowPreviewContent;
+        PreviewBlurred = projection.PreviewBlurred;
+        PreviewRemoved = projection.PreviewRemoved;
+        ShowLinkTitle = projection.ShowLinkTitle;
+        HasRedactedContent = projection.HasRedactedContent;
         ThumbnailPath = projection.ThumbnailPath;
         IsAvailable = projection.IsAvailable;
         IsPinned = projection.IsPinned;
         HasRichText = projection.HasRichText;
+        ShowRichText = projection.ShowRichText;
         FileSummary = projection.FileSummaryText;
+        FilePathPreview = projection.FilePathPreview;
+        ShowFilePathPreview = projection.ShowFilePathPreview;
+        FileNamesHidden = projection.FileNamesHidden;
+        FileCount = projection.FileCount;
+        FilePrimaryBadge = projection.FilePrimaryBadge;
         MissingFilesLabel = projection.MissingFilesLabel;
         HasMissingFiles = projection.HasMissingFiles;
         FileBadges = projection.FileBadges;
@@ -35,12 +47,24 @@ public sealed class ClipCardViewModel
     public string PreviewText { get; }
     public string DisplayTitle { get; }
     public string SourceName { get; }
+    public bool ShowSource { get; }
     public string TimeText { get; }
     public bool IsPinned { get; }
+    public bool ShowPreviewContent { get; }
+    public bool PreviewBlurred { get; }
+    public bool PreviewRemoved { get; }
+    public bool ShowLinkTitle { get; }
+    public bool HasRedactedContent { get; }
     public string? ThumbnailPath { get; }
     public bool IsAvailable { get; }
     public bool HasRichText { get; }
+    public bool ShowRichText { get; }
     public string FileSummary { get; }
+    public string FilePathPreview { get; }
+    public bool ShowFilePathPreview { get; }
+    public bool FileNamesHidden { get; }
+    public int FileCount { get; }
+    public FileKindInfo.Badge FilePrimaryBadge { get; }
     public string MissingFilesLabel { get; }
     public bool HasMissingFiles { get; }
     public IReadOnlyList<FileKindInfo.Badge> FileBadges { get; }

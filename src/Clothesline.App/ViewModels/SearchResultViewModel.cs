@@ -15,6 +15,7 @@ public sealed class SearchResultViewModel
         Kind = projection.Kind;
         DisplayTitle = projection.DisplayTitle;
         SourceName = projection.SourceName;
+        ShowSource = projection.ShowSource;
         TimeText = projection.TimeText;
         PreviewText = projection.PreviewText;
         ThumbnailPath = projection.ThumbnailPath;
@@ -31,6 +32,7 @@ public sealed class SearchResultViewModel
     public string PreviewText { get; }
     public string DisplayTitle { get; }
     public string SourceName { get; }
+    public bool ShowSource { get; }
     public string TimeText { get; }
     public string? ThumbnailPath { get; }
     public bool IsAvailable { get; }

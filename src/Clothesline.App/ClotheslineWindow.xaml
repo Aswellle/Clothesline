@@ -186,6 +186,18 @@
                                     </StackPanel>
                                 </Border>
 
+                                <Border Background="{DynamicResource WarnSoftBrush}" CornerRadius="5"
+                                        Padding="5,2" Margin="6,0,0,0"
+                                        ToolTip="部分内容已按隐私设置隐藏"
+                                        Visibility="{Binding HasRedactedContent, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                                   Foreground="{DynamicResource WarnBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="已脱敏" FontSize="10" Margin="3,0,0,0"
+                                                   Foreground="{DynamicResource WarnBrush}" />
+                                    </StackPanel>
+                                </Border>
+
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5"
                                         Padding="5,2" Margin="6,0,0,0"
                                         Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibility}}">
@@ -194,7 +206,7 @@
 
                                 <Border Background="{DynamicResource WarnSoftBrush}" CornerRadius="5"
                                         Padding="5,2" Margin="6,0,0,0"
-                                        Visibility="{Binding HasRichText, Converter={StaticResource BoolToVisibility}}">
+                                        Visibility="{Binding ShowRichText, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Text="富文本" FontSize="10" Foreground="{DynamicResource WarnBrush}" />
                                 </Border>
                             </StackPanel>
@@ -212,12 +224,50 @@
                                 <TextBlock Text="{Binding DisplayTitle}" FontSize="14" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,4"
                                            TextTrimming="CharacterEllipsis"
-                                           Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Link}" />
+                                           Visibility="{Binding ShowLinkTitle, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Text="{Binding PreviewText}" FontSize="12.5" LineHeight="18"
                                            LineStackingStrategy="BlockLineHeight"
                                            Foreground="{DynamicResource TextBrush}"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="72"
-                                           TextOptions.TextFormattingMode="Display" />
+                                           TextOptions.TextFormattingMode="Display"
+                                           Visibility="{Binding ShowPreviewContent, Converter={StaticResource BoolToVisibility}}" />
+
+                                <!--
+                                    Hidden text: decorative bars only. The real
+                                    string is never rendered or exposed to UIA,
+                                    so a blur cannot be un-blurred back to it.
+                                -->
+                                <StackPanel Margin="0,2,0,0"
+                                            Visibility="{Binding PreviewBlurred, Converter={StaticResource BoolToVisibility}}">
+                                    <Border Height="10" Width="196" HorizontalAlignment="Left" CornerRadius="5"
+                                            Background="{DynamicResource TextBrush}" Opacity="0.15">
+                                        <Border.Effect>
+                                            <BlurEffect Radius="4" />
+                                        </Border.Effect>
+                                    </Border>
+                                    <Border Height="10" Width="166" HorizontalAlignment="Left" CornerRadius="5"
+                                            Margin="0,6,0,0"
+                                            Background="{DynamicResource TextBrush}" Opacity="0.13">
+                                        <Border.Effect>
+                                            <BlurEffect Radius="4" />
+                                        </Border.Effect>
+                                    </Border>
+                                    <Border Height="10" Width="118" HorizontalAlignment="Left" CornerRadius="5"
+                                            Margin="0,6,0,0"
+                                            Background="{DynamicResource TextBrush}" Opacity="0.11">
+                                        <Border.Effect>
+                                            <BlurEffect Radius="4" />
+                                        </Border.Effect>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
+                                        <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                                   Foreground="{DynamicResource SubtleTextBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="内容已模糊 · 复制仍使用原文" FontSize="10.5" Margin="4,0,0,0"
+                                                   Foreground="{DynamicResource SubtleTextBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+
                                 <TextBlock Text="原始内容不可用" FontSize="11.5" Margin="0,4,0,0"
                                            Foreground="{DynamicResource WarnBrush}"
                                            Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}, ConverterParameter=invert}" />
@@ -234,17 +284,35 @@
                                                MaxHeight="84" MaxWidth="216"
                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                AutomationProperties.Name="图片缩略图" />
-                                        <!-- Privacy placeholder: shown instead of the real media preview -->
+                                        <!-- Privacy placeholder: an abstract
+                                             "redacted media" tile, never the
+                                             real pixels. -->
                                         <Border CornerRadius="6" Background="{DynamicResource AccentSoftBrush}"
                                                 Visibility="{Binding ShowMediaPlaceholder, Converter={StaticResource BoolToVisibility}}">
-                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="26"
-                                                           HorizontalAlignment="Center"
-                                                           Foreground="{DynamicResource AccentBrush}" />
-                                                <TextBlock Text="媒体预览已隐藏" FontSize="10.5" Margin="0,4,0,0"
-                                                           HorizontalAlignment="Center"
-                                                           Foreground="{DynamicResource SubtleTextBrush}" />
-                                            </StackPanel>
+                                            <Grid ClipToBounds="True">
+                                                <Ellipse Width="110" Height="110" Fill="{DynamicResource AccentBrush}"
+                                                         Opacity="0.12" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                         Margin="-30,-40,0,0">
+                                                    <Ellipse.Effect>
+                                                        <BlurEffect Radius="30" />
+                                                    </Ellipse.Effect>
+                                                </Ellipse>
+                                                <Ellipse Width="96" Height="96" Fill="{DynamicResource AccentBrush}"
+                                                         Opacity="0.10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                         Margin="0,0,-26,-34">
+                                                    <Ellipse.Effect>
+                                                        <BlurEffect Radius="26" />
+                                                    </Ellipse.Effect>
+                                                </Ellipse>
+                                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource AccentBrush}" />
+                                                    <TextBlock Text="媒体已脱敏" FontSize="10.5" Margin="0,4,0,0"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource SubtleTextBrush}" />
+                                                </StackPanel>
+                                            </Grid>
                                         </Border>
                                     </Grid>
                                 </Border>
@@ -268,9 +336,18 @@
                                         <TextBlock Text="{Binding FileSummary}" FontSize="13" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextBrush}"
                                                    TextTrimming="CharacterEllipsis" MaxWidth="176" />
-                                        <TextBlock Text="{Binding PreviewText}" FontSize="10.5" Margin="0,2,0,0"
+                                        <TextBlock Text="{Binding FilePathPreview}" FontSize="10.5" Margin="0,2,0,0"
                                                    Foreground="{DynamicResource SubtleTextBrush}"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="176" />
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="176"
+                                                   Visibility="{Binding ShowFilePathPreview, Converter={StaticResource BoolToVisibility}}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0"
+                                                    Visibility="{Binding FileNamesHidden, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="9"
+                                                       Foreground="{DynamicResource SubtleTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Text="文件名已隐藏" FontSize="10" Margin="3,0,0,0"
+                                                       Foreground="{DynamicResource SubtleTextBrush}" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
                                 <Border Background="{DynamicResource WarnSoftBrush}" CornerRadius="5" Padding="6,2"
@@ -306,9 +383,10 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- Footer: source + copy hint -->
+                        <!-- Footer: source (hidden entirely when disabled) + copy hint -->
                         <Grid Grid.Row="2">
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{Binding ShowSource, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="来源" FontSize="10.5" Foreground="{DynamicResource SubtleTextBrush}" />
                                 <TextBlock Text=" · " FontSize="10.5" Foreground="{DynamicResource SubtleTextBrush}" />
                                 <TextBlock Text="{Binding SourceName}" FontSize="10.5"

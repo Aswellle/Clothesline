@@ -114,9 +114,12 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                                     <TextBlock Text="{Binding KindLabel}" FontSize="10.5"
                                                Foreground="{StaticResource AccentBrush}" />
-                                    <TextBlock Text=" · " FontSize="10.5" Foreground="{StaticResource SubtleTextBrush}" />
-                                    <TextBlock Text="{Binding SourceName}" FontSize="10.5"
-                                               Foreground="{StaticResource SubtleTextBrush}" />
+                                    <StackPanel Orientation="Horizontal"
+                                                Visibility="{Binding ShowSource, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text=" · " FontSize="10.5" Foreground="{StaticResource SubtleTextBrush}" />
+                                        <TextBlock Text="{Binding SourceName}" FontSize="10.5"
+                                                   Foreground="{StaticResource SubtleTextBrush}" />
+                                    </StackPanel>
                                     <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
                                             Margin="8,0,0,0"
                                             Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibility}}">
