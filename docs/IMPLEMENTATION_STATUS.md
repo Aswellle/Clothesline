@@ -8,11 +8,11 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 87 / Storage 30 / Windows 19 / Acceptance 47（E2E，需 opt-in），共 455
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 95 / Storage 30 / Windows 19 / Acceptance 49（E2E，需 opt-in），共 465
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`6B767A46F6ACE745E93AF43FD0EC30FD49B037490033E447E25F31B3A456F942`（2026-11-13 重新发布，含 OCR 模型，约 538 MB）
+  - SHA-256：`D0551511C18353E633113D6A726C1644E61C8F9B0CBA2113630FBCC39A9F2743`（2026-11-13 重新发布，含 OCR 模型与无色条 toast，约 538 MB）
 
 ## OCR 拓展与 Toast 生命周期（2026-11-13 第十六轮）
 
