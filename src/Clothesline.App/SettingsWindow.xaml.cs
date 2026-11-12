@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Clothesline.Core;
 using Clothesline.Windows;
 
@@ -18,12 +20,16 @@ public partial class SettingsWindow : Window
     private readonly Func<AppSettings, Task<bool>> _save; // false = hotkey conflict
     private uint _modifiers;
     private uint _virtualKey;
+    private int _scrollAnimationId;
 
     public SettingsWindow(Func<AppSettings> load, Func<AppSettings, Task<bool>> save)
     {
         InitializeComponent();
         _load = load;
         _save = save;
+        // A thumb drag or a section jump takes over from any wheel animation.
+        SectionScroll.PreviewMouseLeftButtonDown += (_, _) => _scrollAnimationId++;
+        Closed += (_, _) => _scrollAnimationId++;
         Loaded += (_, _) =>
         {
             ClampToWorkArea();
@@ -40,9 +46,61 @@ public partial class SettingsWindow : Window
 
         if (FindName(name) is FrameworkElement section && SectionScroll is not null)
         {
+            _scrollAnimationId++;
             var offset = section.TranslatePoint(new Point(0, 0), SectionScroll).Y;
             SectionScroll.ScrollToVerticalOffset(Math.Max(0, offset - 8));
         }
+    }
+
+    /// <summary>
+    /// Long-form scrolling: one notch moves 30 DIP instead of the platform's
+    /// three-line jump, and the move is eased. Handling the preview here also
+    /// stops a wheel tick from changing a ComboBox the pointer happens to be
+    /// over, which used to alter a setting when the user only meant to scroll.
+    /// </summary>
+    private void SectionScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (SectionScroll.ScrollableHeight <= 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var target = FineScrollMath.FromWheel(
+            SectionScroll.VerticalOffset, e.Delta, SectionScroll.ScrollableHeight);
+        AnimateScrollTo(target);
+    }
+
+    private void AnimateScrollTo(double target)
+    {
+        var start = SectionScroll.VerticalOffset;
+        var distance = target - start;
+        if (Math.Abs(distance) < 0.5)
+        {
+            return;
+        }
+
+        var id = ++_scrollAnimationId;
+        var watch = Stopwatch.StartNew();
+        EventHandler? tick = null;
+        tick = (_, _) =>
+        {
+            if (id != _scrollAnimationId)
+            {
+                CompositionTarget.Rendering -= tick;
+                return;
+            }
+
+            var t = Math.Min(1, watch.Elapsed.TotalMilliseconds / 160);
+            var eased = 1 - Math.Pow(1 - t, 3);
+            SectionScroll.ScrollToVerticalOffset(start + distance * eased);
+            if (t >= 1)
+            {
+                _scrollAnimationId++;
+                CompositionTarget.Rendering -= tick;
+            }
+        };
+        CompositionTarget.Rendering += tick;
     }
 
     /// <summary>Keeps the whole window (title bar included) inside the work area.</summary>
