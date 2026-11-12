@@ -795,7 +795,7 @@ public partial class App : Application
             return;
         }
 
-        var bytes = System.Text.Encoding.Unicode.GetBytes(text + " ");
+        var bytes = System.Text.Encoding.Unicode.GetBytes(text + "\0");
         var result = await writer.WriteAsync(
             new StoredClipboardSnapshot(new[]
             {
