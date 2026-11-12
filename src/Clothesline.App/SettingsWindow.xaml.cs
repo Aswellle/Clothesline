@@ -60,7 +60,8 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void SectionScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (SectionScroll.ScrollableHeight <= 0)
+        // A multi-line text box keeps its own wheel scrolling.
+        if (SectionScroll.ScrollableHeight <= 0 || IsInsideTextBox(e.OriginalSource as DependencyObject))
         {
             return;
         }
@@ -69,6 +70,21 @@ public partial class SettingsWindow : Window
         var target = FineScrollMath.FromWheel(
             SectionScroll.VerticalOffset, e.Delta, SectionScroll.ScrollableHeight);
         AnimateScrollTo(target);
+    }
+
+    private static bool IsInsideTextBox(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is System.Windows.Controls.Primitives.TextBoxBase)
+            {
+                return true;
+            }
+
+            source = VisualTreeHelper.GetParent(source);
+        }
+
+        return false;
     }
 
     private void AnimateScrollTo(double target)
