@@ -109,6 +109,10 @@ public sealed record ClipProjection
             _ => false,
         };
 
+        var hasRichText = entry.Formats.Any(f =>
+            f.FormatName.Equals(ClipboardFormats.HtmlFormatName, StringComparison.OrdinalIgnoreCase) ||
+            f.FormatName.Equals(ClipboardFormats.RichTextFormatName, StringComparison.OrdinalIgnoreCase));
+
         return new ClipProjection
         {
             Id = entry.Id,
@@ -126,14 +130,10 @@ public sealed record ClipProjection
             ThumbnailPath = thumbnail,
             IsAvailable = isAvailable,
             IsPinned = entry.Pinned,
-            HasRichText = entry.Formats.Any(f =>
-                f.FormatName.Equals(ClipboardFormats.HtmlFormatName, StringComparison.OrdinalIgnoreCase) ||
-                f.FormatName.Equals(ClipboardFormats.RichTextFormatName, StringComparison.OrdinalIgnoreCase)),
+            HasRichText = hasRichText,
             // The header must not overflow when the redaction chip is present:
             // the rich-text marker is informational, the privacy state is not.
-            ShowRichText = !hasRedactedContent && entry.Formats.Any(f =>
-                f.FormatName.Equals(ClipboardFormats.HtmlFormatName, StringComparison.OrdinalIgnoreCase) ||
-                f.FormatName.Equals(ClipboardFormats.RichTextFormatName, StringComparison.OrdinalIgnoreCase)),
+            ShowRichText = !hasRedactedContent && hasRichText,
             FileSummaryText = fileSummaryText,
             FilePathPreview = filePathPreview,
             ShowFilePathPreview = !fileNamesHidden && filePathPreview.Length > 0,
