@@ -126,11 +126,12 @@ public partial class SettingsWindow : Window
         AutoShowCheck.IsChecked = s.AutoShowOnCopy;
         AutoStartCheck.IsChecked = s.AutoStart;
         AutoPasteCheck.IsChecked = s.AutoPaste;
-        ShowSourceCheck.IsChecked = s.ShowSourceName;
-        ShowPreviewCheck.IsChecked = s.ShowPreviewText;
-        ShowThumbCheck.IsChecked = s.ShowImageThumbnails;
+        HideSourceCheck.IsChecked = !s.ShowSourceName;
+        HidePreviewCheck.IsChecked = !s.ShowPreviewText;
+        HideThumbCheck.IsChecked = !s.ShowImageThumbnails;
         MaskUrlCheck.IsChecked = s.MaskUrlQuery;
         HidePathsCheck.IsChecked = s.HideFilePaths;
+        RedactionCombo.SelectedValue = s.HiddenContentStyle is "remove" ? "remove" : "blur";
         AutoHideCombo.SelectedValue = s.AutoHideSeconds.ToString();
         ThemeCombo.SelectedValue = s.Theme;
         RopeCombo.SelectedValue = s.RopeTheme;
@@ -181,11 +182,12 @@ public partial class SettingsWindow : Window
             AutoShowOnCopy = AutoShowCheck.IsChecked == true,
             AutoStart = AutoStartCheck.IsChecked == true,
             AutoPaste = AutoPasteCheck.IsChecked == true,
-            ShowSourceName = ShowSourceCheck.IsChecked == true,
-            ShowPreviewText = ShowPreviewCheck.IsChecked == true,
-            ShowImageThumbnails = ShowThumbCheck.IsChecked == true,
+            ShowSourceName = HideSourceCheck.IsChecked != true,
+            ShowPreviewText = HidePreviewCheck.IsChecked != true,
+            ShowImageThumbnails = HideThumbCheck.IsChecked != true,
             MaskUrlQuery = MaskUrlCheck.IsChecked == true,
             HideFilePaths = HidePathsCheck.IsChecked == true,
+            HiddenContentStyle = (RedactionCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "blur",
             AutoHideSeconds = int.TryParse((AutoHideCombo.SelectedItem as ComboBoxItem)?.Tag as string, out var hide)
                 ? Math.Clamp(hide, 0, 300)
                 : 8,
