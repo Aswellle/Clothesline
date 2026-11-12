@@ -5,6 +5,16 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-13 ocr round)
+
+- Image text search (docs/01 §5 P2, ADR-012): an opt-in background worker
+  recognises text in newly captured image cards with Baidu's open-source
+  PaddleOCR models (bundled, fully on-device) and stores it in the local
+  history; search now matches the words inside images. Schema v2 adds the
+  `ocr_text` column with a tested v1→v2 upgrade path. Native runtime
+  failure degrades gracefully — capture and every other feature are
+  unaffected. Off by default; pixels never leave the machine.
+
 ### Added (2026-11-13 file-type coverage round)
 
 - File-kind badges now cover 15 families and 130+ extensions (new groups:

@@ -6,10 +6,23 @@
 |---|---|---|---|
 | Microsoft.Data.Sqlite (+ SQLitePCLRaw.bundle_e_sqlite3, SQLite) | 10.0.14 | MIT | SQLite storage |
 | .NET 10 runtime (self-contained publish) | 10.0.x | .NET License | Application runtime |
+| PaddleOCRSharp | 6.2.0 | Apache-2.0 | Local OCR engine wrapper (optional feature) |
+| Paddle.Runtime.win_x64 | 3.3.0.1 | Apache-2.0 | PaddleOCR native CPU inference runtime |
 | xUnit.net (test only) | 2.9.3 | Apache-2.0 | Test framework |
 
 SQLite is public domain. The bundled e_sqlite3 native binary is distributed
 under the SQLite blessing / public-domain terms via SQLitePCLRaw.
+
+## PaddleOCR models and runtime
+
+The optional image-text-recognition feature bundles Baidu's open-source
+PaddleOCR PP-OCR models and the CPU inference runtime via the PaddleOCRSharp
+NuGet package (Apache-2.0, upstream:
+https://github.com/raoyutian/PaddleOCRSharp). Recognition runs entirely
+on-device: image pixels are never sent anywhere, and the recognised text is
+stored only in the local history database. The feature is off by default and
+can be disabled in settings; when the native runtime cannot initialise, OCR
+degrades gracefully and all other features are unaffected.
 
 ## Fonts and system assets
 

@@ -4,15 +4,44 @@
 
 ## 当前状态
 
-- Current milestone: MVP 与 P1 完全体完成；P2 开始实施（颜色卡片、代码分类呈现、显示器布局记忆，见第十三轮），OCR/图片标注/标签板/每屏独立绳线按 ADR-011 继续暂缓；真实桌面验收项待用户实机执行
+- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭，见第十四/十五轮），其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓；真实桌面验收项待用户实机执行
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 270 / App 72 / Storage 27 / Windows 19 / Acceptance 47（E2E，需 opt-in），共 435
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 79 / Storage 30 / Windows 19 / Acceptance 47（E2E，需 opt-in），共 447
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`F2BE5EE533204A9ED722E1A86631D76F3703F99FF78340EA500E1C1E08AD8D83`（2026-11-13 重新发布）
+  - SHA-256：`AAF811B4D35D5D6042658C75FF2A3543EECB7F799A702188675DD70DDD92222B`（2026-11-13 重新发布，含 OCR 模型，约 538 MB）
+
+## OCR 实施（2026-11-13 第十五轮）
+
+按 ADR-011 的暂缓项与用户指示（采用 Baidu 开源 OCR）实施图片文字搜索：
+
+- **技术定案（ADR-012）**：选 PaddleOCRSharp 6.2.0（Baidu PaddleOCR PP-OCR
+  中文模型 + CPU 推理，Apache-2.0，离线本机）替代 Windows.Media.Ocr——无需
+  TFM 升级、不依赖 OS 语言包，中英模型随包分发；已回退此前为 WinRT 做的
+  TFM 变更。关键坑：PaddleOCRSharp 对 Paddle.Runtime.win_x64 声明了
+  `exclude="Build"`，原生 paddle 运行时 DLL 不会随包复制，必须直接引用
+  `Paddle.Runtime.win_x64` 才能让 `paddle_inference.dll` 等进入输出目录。
+- **契约与存储**：Core 新增 `IOcrProvider`/`OcrRecognition`；schema 升级
+  v1→v2（`clips.ocr_text` 可空列，迁移保留全部数据并测试锁定）；
+  `IClipRepository.SetOcrText` 只更新该列；Upsert 刷新不覆盖既有 OCR 文本。
+- **引擎封装**：`PaddleOcrProvider` 懒加载模型（首次数秒）、引擎级串行化、
+  原生初始化失败标记进程内不可用并优雅停用（不影响采集）；识别结果聚合
+  TextBlocks，上限 8000 字符。
+- **后台 worker**：`ImageOcrWorker` 独立队列（不阻塞采集链），设置门控
+  （`OcrSearchEnabled`，默认关闭），pending 去重含"处理中"竞态，已完成卡片
+  不重跑；日志只记耗时/字数，绝不记录识别内容。
+- **搜索接入**：`SearchQuery.Matches` 纳入 `OcrText`，参与类型/时间筛选；
+  图片卡可按画面里的文字命中。
+- **验证**：Core 272 / Storage 30 / App 79（含 worker 门控、去重、降级 7 项
+  新测）；实机全链路通过——开启设置 → 采集 dibgen 图片 → 后台识别
+  （`ocr: done chars=44 elapsed=4617ms`，首次含模型加载）→ `ocr_text` 落库
+  → 搜索"画质"命中图片卡（证据 `artifacts/evidence/ocr-check/01–02`）。
+  全量 398 项非 opt-in 测试 + 47 项真实剪贴板 E2E 通过（共 445）。
+- NOTICE.md 已登记 PaddleOCRSharp/Paddle.Runtime（Apache-2.0）；便携包体积
+  因内置模型显著增大；多语言/手写体精度属上游模型能力，需实机评估。
 
 ## 文件类型覆盖与联调扩充（2026-11-13 第十四轮）
 
