@@ -31,6 +31,7 @@ public partial class ClotheslineWindow : Window
     private bool _isShown;
     private bool _isAnimatingHide;
     private bool _pointerOver;
+    private bool _stickyStatus;
 
     public ClotheslineWindow(
         ClotheslineViewModel viewModel,
@@ -61,9 +62,10 @@ public partial class ClotheslineWindow : Window
     private void RestartAutoHide()
     {
         _autoHideTimer.Stop();
-        // Hovering the shelf means the user is reading or choosing: pause the
-        // countdown entirely instead of yanking the rope away mid-read.
-        if (_autoHideSeconds > 0 && _isShown && !_pointerOver)
+        // Hovering the shelf means the user is reading or choosing, and a
+        // sticky failure needs time to be acted on: pause the countdown instead
+        // of yanking the rope away mid-read.
+        if (_autoHideSeconds > 0 && _isShown && !_pointerOver && !_stickyStatus)
         {
             _autoHideTimer.Start();
         }
@@ -256,6 +258,7 @@ public partial class ClotheslineWindow : Window
         _autoHideTimer.Stop();
         _toastTimer?.Stop();
         _toastTimer = null;
+        _stickyStatus = false;
         _isShown = false;
         StatusToast.Visibility = Visibility.Hidden; // clear any sticky toast
 
@@ -584,10 +587,17 @@ public partial class ClotheslineWindow : Window
         _toastTimer = null;
         StatusText.Text = message;
         StatusToast.Visibility = Visibility.Visible;
+
+        // A sticky failure holds the shelf open until the next status or an
+        // explicit dismissal; everything else keeps the normal countdown.
+        _stickyStatus = sticky;
         if (sticky)
         {
+            _autoHideTimer.Stop();
             return;
         }
+
+        RestartAutoHide();
 
         var timer = new System.Windows.Threading.DispatcherTimer
         {

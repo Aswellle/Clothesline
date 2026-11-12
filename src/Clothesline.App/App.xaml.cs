@@ -850,8 +850,17 @@ public partial class App : Application
         Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(_settingsWindow).Handle);
     }
 
-    private void ShowStatus(string message, bool sticky = false) =>
-        EnsureShelfWindow().ShowStatus(message, sticky);
+    private void ShowStatus(string message, bool sticky = false)
+    {
+        var shelf = EnsureShelfWindow();
+        if (sticky)
+        {
+            // A failure the user cannot see is not sticky — bring the shelf up.
+            shelf.ShowShelf();
+        }
+
+        shelf.ShowStatus(message, sticky);
+    }
 
     private static void SmokeTrace(string message)
     {
