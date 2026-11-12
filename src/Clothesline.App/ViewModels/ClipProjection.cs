@@ -98,7 +98,16 @@ public sealed record ClipProjection
             }
         }
 
-        var hasRedactedContent = !previewVisible || fileNamesHidden || !options.ShowImageThumbnails;
+        // Redaction is per card: hiding image pixels must not label a text or
+        // file card as redacted, and hiding file names must not label a link.
+        var hasRedactedContent = entry.Kind switch
+        {
+            ClipKind.Files => fileNamesHidden,
+            ClipKind.Image => !options.ShowImageThumbnails,
+            ClipKind.Link => !previewVisible || options.MaskUrlQuery,
+            ClipKind.Text => !previewVisible,
+            _ => false,
+        };
 
         return new ClipProjection
         {

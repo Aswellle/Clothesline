@@ -117,6 +117,26 @@ public class ClipProjectionTests
     }
 
     [Fact]
+    public void Redaction_is_scoped_to_the_card_type()
+    {
+        var options = new DisplayOptions { ShowImageThumbnails = false };
+
+        Assert.False(Project(Text("hello"), options).HasRedactedContent);
+        Assert.False(Project(Files(@"C:\a\report.pdf"), options).HasRedactedContent);
+        Assert.False(Project(Link("https://example.com/page"), options).HasRedactedContent);
+        Assert.True(Project(Image(), options).HasRedactedContent);
+    }
+
+    [Fact]
+    public void Masked_query_marks_only_the_link_card_as_redacted()
+    {
+        var options = new DisplayOptions { MaskUrlQuery = true };
+
+        Assert.True(Project(Link("https://example.com/p?q=1"), options).HasRedactedContent);
+        Assert.False(Project(Text("plain"), options).HasRedactedContent);
+    }
+
+    [Fact]
     public void Hidden_link_preview_also_hides_the_host_title()
     {
         var p = Project(Link("https://example.com/page"), new DisplayOptions { ShowPreviewText = false });
