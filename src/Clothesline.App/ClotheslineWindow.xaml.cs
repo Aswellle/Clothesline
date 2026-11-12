@@ -285,7 +285,7 @@ public partial class ClotheslineWindow : Window
             return;
         }
 
-        var (left, top, width, _, dpiX, _) = area.Value;
+        var (left, top, width, _, dpiX, _) = area;
         var scale = dpiX / 96.0;
         Left = left / scale;
         Top = top / scale;
