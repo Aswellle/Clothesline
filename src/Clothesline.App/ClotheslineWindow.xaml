@@ -451,6 +451,11 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
+                                            ToolTip="文件列表还包含更多类型"
+                                            Visibility="{Binding HasMoreBadges, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="…更多" FontSize="10" Foreground="{DynamicResource AccentBrush}" />
+                                    </Border>
                                 </StackPanel>
                             </StackPanel>
                         </Grid>

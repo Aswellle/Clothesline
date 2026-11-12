@@ -37,6 +37,7 @@ public sealed record ClipProjection
     public required string MissingFilesLabel { get; init; }
     public required bool HasMissingFiles { get; init; }
     public required IReadOnlyList<FileKindInfo.Badge> FileBadges { get; init; }
+    public required bool HasMoreBadges { get; init; }
     public required bool ShowMediaPlaceholder { get; init; }
     public required bool ShowColorSwatch { get; init; }
     public required string? ColorValue { get; init; }
@@ -66,6 +67,7 @@ public sealed record ClipProjection
         var missingLabel = string.Empty;
         var hasMissing = false;
         var fileCount = 0;
+        var hasMoreBadges = false;
         var primaryBadge = GenericFileBadge;
         IReadOnlyList<FileKindInfo.Badge> badges = Array.Empty<FileKindInfo.Badge>();
 
@@ -98,6 +100,9 @@ public sealed record ClipProjection
             {
                 badges = BuildBadges(summary.Paths);
                 primaryBadge = badges.Count > 0 ? badges[0] : GenericFileBadge;
+                hasMoreBadges = summary.Paths
+                    .Select(p => FileKindInfo.FromName(Path.GetFileName(p)).Label)
+                    .Distinct().Count() > badges.Count;
             }
         }
 
@@ -148,6 +153,7 @@ public sealed record ClipProjection
             MissingFilesLabel = missingLabel,
             HasMissingFiles = hasMissing,
             FileBadges = badges,
+            HasMoreBadges = hasMoreBadges,
             ShowMediaPlaceholder = entry.Kind == ClipKind.Image && isAvailable && thumbnail is null,
             // The swatch IS the content: when the preview is hidden the colour
             // must not leak through it, so the swatch falls back to neutral.

@@ -294,6 +294,31 @@ public class ClipProjectionTests
     }
 
     [Fact]
+    public void Sixteen_distinct_types_show_three_badges_and_an_overflow_marker()
+    {
+        var paths = new[]
+        {
+            @"C:\m\a.exe", @"C:\m\b.zip", @"C:\m\c.sqlite", @"C:\m\d.ttf", @"C:\m\e.jpg", @"C:\m\f.md",
+            @"C:\m\g.mp4", @"C:\m\h.glb", @"C:\m\i.pdf", @"C:\m\j.epub", @"C:\m\k.iso", @"C:\m\l.psd",
+            @"C:\m\m.docx", @"C:\m\n.xlsx", @"C:\m\o.pptx", @"C:\m\p.html",
+        };
+        var p = Project(Files(paths));
+
+        Assert.Equal(3, p.FileBadges.Count);
+        Assert.True(p.HasMoreBadges);
+        Assert.Equal("安装包", p.FilePrimaryBadge.Label);
+    }
+
+    [Fact]
+    public void Fewer_than_four_distinct_types_show_no_overflow_marker()
+    {
+        var p = Project(Files(@"C:\m\报告.pdf", @"C:\m\图.png", @"C:\m\歌.mp3"));
+
+        Assert.Equal(3, p.FileBadges.Count);
+        Assert.False(p.HasMoreBadges);
+    }
+
+    [Fact]
     public void Hidden_file_names_keep_the_count_but_not_the_names_or_kind()
     {
         var p = Project(

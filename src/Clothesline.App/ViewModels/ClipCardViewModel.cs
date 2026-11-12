@@ -38,6 +38,7 @@ public sealed class ClipCardViewModel
         MissingFilesLabel = projection.MissingFilesLabel;
         HasMissingFiles = projection.HasMissingFiles;
         FileBadges = projection.FileBadges;
+        HasMoreBadges = projection.HasMoreBadges;
         ShowMediaPlaceholder = projection.ShowMediaPlaceholder;
         ShowColorSwatch = projection.ShowColorSwatch;
         ColorValue = projection.ColorValue;
@@ -73,6 +74,9 @@ public sealed class ClipCardViewModel
     public string MissingFilesLabel { get; }
     public bool HasMissingFiles { get; }
     public IReadOnlyList<FileKindInfo.Badge> FileBadges { get; }
+
+    /// <summary>True when the list carries more distinct file types than the three shown badges.</summary>
+    public bool HasMoreBadges { get; }
     public string AccessibleName { get; }
 
     /// <summary>True when an image card must not show the real thumbnail and
