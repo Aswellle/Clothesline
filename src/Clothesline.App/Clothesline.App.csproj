@@ -17,6 +17,10 @@
 
   <ItemGroup>
     <PackageReference Include="PaddleOCRSharp" Version="6.2.0" />
+    <!-- PaddleOCRSharp excludes this dependency's build folder
+         (exclude="Build,Analyzers"), so the native paddle runtime DLLs are
+         only copied when the runtime package is referenced directly. -->
+    <PackageReference Include="Paddle.Runtime.win_x64" Version="3.3.0.1" />
   </ItemGroup>
 
 </Project>
