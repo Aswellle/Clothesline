@@ -8,11 +8,37 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 176 / App 40 / Storage 23 / Windows 16 / Acceptance 35（E2E，需 opt-in），共 290
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 179 / App 51 / Storage 23 / Windows 16 / Acceptance 35（E2E，需 opt-in），共 304
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`D3941101FBE25F09E424FA3640D17406F7EF2B15E1AAE8B6A8F038B2309781EA`（2026-11-12 重新发布）
+  - SHA-256：`C837EAD3158370FBE2AD3D2EC17BA7295EA6F143D95FA99E6692B5AE232BA0A7`（2026-11-12 重新发布）
+
+## 设置滚动与隐私边界（2026-11-12 第十一轮）
+
+- 设置面板滚动：新增 Core `FineScrollMath`（一格 30 DIP，平台默认约 48）与
+  160ms 三次缓出动画；`PreviewMouseWheel` 挂在 `SectionScroll` 上，既让滚轮
+  变细，也阻止指针停在主题/自动收起下拉框上时滚轮改掉选项（这是表单里常见
+  的误操作）。分区跳转、拖动滚动条会取消进行中的缓动。
+- 隐私契约：`DisplayOptions` 明确区分"始终可见"的结构信息（卡片类型、时间、
+  置顶/可用状态、文件数量、富文本标记）与可隐藏的内容（来源应用、文本与链接
+  正文/域名、文件名称与路径、图片/视频画面、链接查询参数）。设置面板按这两组
+  分开展示，只有常见的隐私顾虑才提供开关。
+- 脱敏呈现：新增 `RedactionStyle.Blur`（默认，只绘制装饰性模糊色块与锁提示，
+  不渲染也不向 UIA 暴露原文）与 `RedactionStyle.Remove`（连占位一起省略）；
+  设置中可选择，保存到 `AppSettings.HiddenContentStyle`。
+- 精确边界：隐藏来源时来源行整体消失（不再显示"来源已隐藏"占位）；隐藏链接
+  内容时域名也一并隐藏；文件名称隐藏时只保留数量、通用封面与"文件名已隐藏"
+  提示；图片/视频隐藏时使用抽象渐变占位，不加载真实像素。
+- 脱敏徽章按卡片类型判断：只有该卡片确实隐藏了内容才显示"已脱敏"；只隐藏
+  图片画面不会再给文本/文件/链接卡误加徽章。隐藏查询参数的链接会显示徽章。
+- 文件卡空态封面：用类型色（PDF/文档/表格/演示/图片/音视频/压缩包/安装包/
+  代码）绘制带折角的文件封面，多文件时叠一张背板；文件名称隐藏时退回中性
+  "文件"封面，不泄露类型。封面不读取源文件，只是代表性占位。
+- 验证：Debug/Release 全量 269 项非 opt-in 测试 + 35 项真实剪贴板 E2E 全部
+  通过（共 304）；实机截图 `artifacts/evidence/privacy-check/01–08b` 覆盖设置
+  分区、滚轮一格 30 DIP、滚轮悬停下拉框不改值、Blur/Remove 两种脱敏、文件
+  封面与按卡片类型的脱敏徽章。
 
 ## 架构 WATCH 收尾（2026-11-12 第十轮）
 

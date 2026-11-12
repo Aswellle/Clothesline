@@ -5,6 +5,31 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Changed (2026-11-12 settings & privacy round)
+
+- The settings form scrolls in 30-DIP eased steps instead of the platform's
+  three-line jump, and a wheel tick over a ComboBox now scrolls the page rather
+  than silently changing that option.
+- Privacy display now separates always-visible structural metadata (card type,
+  time, pin/availability, file count, rich-text marker) from hideable content
+  (source app, text/link body and host, file names/paths, media pixels, URL
+  query); the settings panel presents the two groups explicitly.
+- Hidden text renders as decorative blurred bars or disappears entirely,
+  depending on the new "隐藏文本的呈现" choice. The real string is never drawn
+  or exposed to accessibility, so the blur cannot be reversed from the UI.
+- Hiding the source removes the source row instead of showing a placeholder;
+  hiding a link's content also hides its host; hiding file names keeps only the
+  count, a neutral cover and a "文件名已隐藏" hint.
+- File cards use a type-coloured cover placeholder (PDF/文档/表格/演示/图片/
+  音视频/压缩包/安装包/代码) with a stacked back sheet for multi-file lists and
+  a neutral fallback when file names are hidden. Source files are never read.
+
+### Fixed (2026-11-12 settings & privacy round)
+
+- The "已脱敏" marker was applied to every card whenever any privacy switch was
+  off; it is now scoped to the card type (text/link preview, file names, or
+  image pixels) so an image-only setting no longer labels text cards.
+
 ### Changed (2026-11-12 architecture watch close-out)
 
 - `CardCopyService` now consumes `IClipRepository`/`IPayloadStore` instead of
