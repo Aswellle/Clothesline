@@ -760,7 +760,9 @@ public partial class App : Application
         };
 
         _log?.Warn("capture", $"user-visible capture failure: {outcome.Decision} code={outcome.FailureCode}");
-        Dispatcher.BeginInvoke(() => EnsureShelfWindow().ShowStatus(message, sticky: true));
+        // Go through the app wrapper: a sticky failure must bring the shelf on
+        // screen, otherwise the message is written onto a hidden window.
+        Dispatcher.BeginInvoke(() => ShowStatus(message, sticky: true));
     }
 
     private void OnClipStored(object? sender, ClipEntry entry)
