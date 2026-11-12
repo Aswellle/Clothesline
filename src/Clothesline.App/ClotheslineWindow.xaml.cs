@@ -26,12 +26,12 @@ public partial class ClotheslineWindow : Window
     private bool _dragInProgress;
 
     private readonly ShelfScrollController _scroll;
+    private readonly ShelfToastPresenter _toast;
     private readonly System.Windows.Threading.DispatcherTimer _autoHideTimer = new();
     private int _autoHideSeconds;
     private bool _isShown;
     private bool _isAnimatingHide;
     private bool _pointerOver;
-    private bool _stickyStatus;
 
     public ClotheslineWindow(
         ClotheslineViewModel viewModel,
@@ -45,6 +45,7 @@ public partial class ClotheslineWindow : Window
         DataContext = _viewModel;
         _viewModel.VisibleChanged += () => UpdateEmptyState();
         _scroll = new ShelfScrollController(CardsScroll, CardsHost, ScrollLeftHint, ScrollRightHint);
+        _toast = new ShelfToastPresenter(StatusToast, StatusText);
         _autoHideTimer.Tick += (_, _) => HideShelf();
     }
 
@@ -65,7 +66,7 @@ public partial class ClotheslineWindow : Window
         // Hovering the shelf means the user is reading or choosing, and a
         // sticky failure needs time to be acted on: pause the countdown instead
         // of yanking the rope away mid-read.
-        if (_autoHideSeconds > 0 && _isShown && !_pointerOver && !_stickyStatus)
+        if (_autoHideSeconds > 0 && _isShown && !_pointerOver && !_toast.IsSticky)
         {
             _autoHideTimer.Start();
         }
@@ -256,11 +257,8 @@ public partial class ClotheslineWindow : Window
     public void HideShelf()
     {
         _autoHideTimer.Stop();
-        _toastTimer?.Stop();
-        _toastTimer = null;
-        _stickyStatus = false;
+        _toast.Clear();
         _isShown = false;
-        StatusToast.Visibility = Visibility.Hidden; // clear any sticky toast
 
         if (Visibility != Visibility.Visible || _isAnimatingHide)
         {
@@ -575,54 +573,15 @@ public partial class ClotheslineWindow : Window
     /// <summary>
     /// Shows the status toast. Sticky toasts (failures and dead-end states)
     /// stay until the next status or the shelf hides, so the user can always
-    /// read and act on them; success toasts dismiss themselves. One shared
-    /// timer per toast keeps a stale success tick from hiding a newer sticky
-    /// failure.
+    /// read and act on them; success toasts dismiss themselves.
     /// </summary>
-    private System.Windows.Threading.DispatcherTimer? _toastTimer;
-
     public void ShowStatus(string message, bool sticky = false)
     {
-        _toastTimer?.Stop();
-        _toastTimer = null;
-        StatusText.Text = message;
-        StatusToast.Visibility = Visibility.Visible;
+        _toast.Show(message, sticky);
 
         // A sticky failure holds the shelf open until the next status or an
         // explicit dismissal; everything else keeps the normal countdown.
-        _stickyStatus = sticky;
-        if (sticky)
-        {
-            _autoHideTimer.Stop();
-            return;
-        }
-
         RestartAutoHide();
-
-        var timer = new System.Windows.Threading.DispatcherTimer
-        {
-            // Long enough to read a failure message without hovering; toasts
-            // that carry an outcome never rely on motion alone.
-            Interval = TimeSpan.FromSeconds(2.6),
-        };
-        timer.Tick += ToastTimer_Tick;
-        _toastTimer = timer;
-        timer.Start();
-    }
-
-    private void ToastTimer_Tick(object? sender, EventArgs e)
-    {
-        if (sender is System.Windows.Threading.DispatcherTimer timer)
-        {
-            timer.Stop();
-            timer.Tick -= ToastTimer_Tick;
-        }
-
-        if (ReferenceEquals(_toastTimer, sender))
-        {
-            _toastTimer = null;
-            StatusToast.Visibility = Visibility.Hidden;
-        }
     }
 
     private void Root_DragOver(object sender, DragEventArgs e)
