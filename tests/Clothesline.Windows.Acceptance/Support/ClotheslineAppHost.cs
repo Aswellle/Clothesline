@@ -120,7 +120,8 @@ internal sealed class ClotheslineAppHost : IDisposable
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             SELECT kind, preview_text, display_title, source_name, pinned,
-                   payload_bytes, thumbnail_relative_path, file_list_json, fingerprint
+                   payload_bytes, thumbnail_relative_path, file_list_json, fingerprint,
+                   ocr_text
             FROM clips ORDER BY last_copied_at_utc DESC LIMIT 1;
             """;
         using var reader = cmd.ExecuteReader();
@@ -134,7 +135,8 @@ internal sealed class ClotheslineAppHost : IDisposable
                 reader.GetInt64(5),
                 reader.IsDBNull(6) ? null : reader.GetString(6),
                 reader.IsDBNull(7) ? null : reader.GetString(7),
-                reader.GetString(8))
+                reader.GetString(8),
+                reader.IsDBNull(9) ? null : reader.GetString(9))
             : null;
     }
 
@@ -144,7 +146,8 @@ internal sealed class ClotheslineAppHost : IDisposable
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             SELECT kind, preview_text, display_title, source_name, pinned,
-                   payload_bytes, thumbnail_relative_path, file_list_json, fingerprint
+                   payload_bytes, thumbnail_relative_path, file_list_json, fingerprint,
+                   ocr_text
             FROM clips ORDER BY last_copied_at_utc DESC;
             """;
         using var reader = cmd.ExecuteReader();
@@ -160,7 +163,8 @@ internal sealed class ClotheslineAppHost : IDisposable
                 reader.GetInt64(5),
                 reader.IsDBNull(6) ? null : reader.GetString(6),
                 reader.IsDBNull(7) ? null : reader.GetString(7),
-                reader.GetString(8)));
+                reader.GetString(8),
+                reader.IsDBNull(9) ? null : reader.GetString(9)));
         }
 
         return rows;
@@ -222,5 +226,6 @@ internal sealed class ClotheslineAppHost : IDisposable
         long PayloadBytes,
         string? ThumbnailRelativePath,
         string? FileListJson,
-        string Fingerprint);
+        string Fingerprint,
+        string? OcrText = null);
 }

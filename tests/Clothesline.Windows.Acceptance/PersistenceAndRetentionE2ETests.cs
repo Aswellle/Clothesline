@@ -1,3 +1,4 @@
+using System.IO;
 using Clothesline.Core;
 using Clothesline.Storage;
 using Xunit;
