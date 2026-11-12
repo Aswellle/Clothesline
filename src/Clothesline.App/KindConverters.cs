@@ -133,6 +133,12 @@ public sealed class FileBadgeBrushConverter : IValueConverter
             ["压缩包"] = ("#8A6D1F", "#F8F0DA"),
             ["安装包"] = ("#5C616B", "#EEF0F3"),
             ["代码"] = ("#44546A", "#E9EDF4"),
+            ["电子书"] = ("#8C5A2B", "#F5EDE3"),
+            ["设计"] = ("#A84B82", "#F6E9F1"),
+            ["字体"] = ("#3E6E8E", "#E7EFF5"),
+            ["数据"] = ("#6E8B3D", "#EFF3E4"),
+            ["镜像"] = ("#555F8C", "#E9EBF4"),
+            ["3D"] = ("#2F7E6E", "#E4F1EE"),
             ["文件"] = Fallback,
         };
 

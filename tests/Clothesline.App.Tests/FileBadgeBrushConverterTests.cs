@@ -41,6 +41,29 @@ public class FileBadgeBrushConverterTests
         Assert.Equal(generic, unknown);
     }
 
+    [Fact]
+    public void Every_known_group_has_a_well_formed_cover_pair()
+    {
+        foreach (var label in FileKindInfo.KnownLabels)
+        {
+            var badge = new FileKindInfo.Badge(label, "\uE7C3");
+            var accent = Brush(badge, parameter: null);
+            var soft = Brush(badge, parameter: "soft");
+
+            Assert.NotEqual(accent.Color, soft.Color);
+        }
+    }
+
+    [Fact]
+    public void Group_cover_colours_stay_distinct_enough_to_tell_apart()
+    {
+        var accents = FileKindInfo.KnownLabels
+            .Select(label => Accent(new FileKindInfo.Badge(label, "\uE7C3")))
+            .ToList();
+
+        Assert.Equal(accents.Count, accents.Distinct().Count());
+    }
+
     private static Color Accent(FileKindInfo.Badge badge) => Brush(badge, parameter: null).Color;
 
     private static SolidColorBrush Brush(FileKindInfo.Badge badge, object? parameter)

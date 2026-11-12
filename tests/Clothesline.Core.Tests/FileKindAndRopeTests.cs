@@ -10,21 +10,55 @@ public class FileKindInfoTests
     [InlineData("会议纪要.docx", "文档")]
     [InlineData("notes.txt", "文档")]
     [InlineData("README.md", "文档")]
+    [InlineData("app.log", "文档")]
+    [InlineData("config.toml", "文档")]
     [InlineData("预算.xlsx", "表格")]
     [InlineData("数据.csv", "表格")]
+    [InlineData("对照.tsv", "表格")]
     [InlineData("提案.pptx", "演示")]
     [InlineData("截图.png", "图片")]
     [InlineData("照片.jpeg", "图片")]
+    [InlineData("photo.avif", "图片")]
+    [InlineData("raw.nef", "图片")]
     [InlineData("宣传片.mp4", "音视频")]
     [InlineData("录音.mp3", "音视频")]
+    [InlineData("clip.m4v", "音视频")]
+    [InlineData("audio.opus", "音视频")]
     [InlineData("备份.zip", "压缩包")]
+    [InlineData("backup.tar.gz", "压缩包")]
+    [InlineData("lib.jar", "压缩包")]
     [InlineData("安装包.exe", "安装包")]
     [InlineData("程序.msi", "安装包")]
+    [InlineData("package.deb", "安装包")]
     [InlineData("index.ts", "代码")]
     [InlineData("config.json", "代码")]
+    [InlineData("script.php", "代码")]
+    [InlineData("build.gradle", "代码")]
+    [InlineData("notebook.ipynb", "代码")]
+    [InlineData("setup.bat", "代码")]
+    [InlineData("小说.epub", "电子书")]
+    [InlineData("海报.psd", "设计")]
+    [InlineData("草图.xd", "设计")]
+    [InlineData("Inter.ttf", "字体")]
+    [InlineData("icons.woff2", "字体")]
+    [InlineData("history.sqlite", "数据")]
+    [InlineData("export.parquet", "数据")]
+    [InlineData("win11.iso", "镜像")]
+    [InlineData("disk.vhdx", "镜像")]
+    [InlineData("model.glb", "3D")]
+    [InlineData("part.stl", "3D")]
     public void FromName_maps_common_extensions_to_badges(string fileName, string expectedLabel)
     {
         Assert.Equal(expectedLabel, FileKindInfo.FromName(fileName).Label);
+    }
+
+    [Fact]
+    public void Every_known_group_label_is_listed_for_cover_palettes()
+    {
+        Assert.Equal(15, FileKindInfo.KnownLabels.Count);
+        Assert.Equal(
+            new[] { "PDF", "文档", "表格", "演示", "图片", "音视频", "压缩包", "安装包", "代码", "电子书", "设计", "字体", "数据", "镜像", "3D" },
+            FileKindInfo.KnownLabels);
     }
 
     [Fact]
