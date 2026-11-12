@@ -367,6 +367,7 @@ public partial class App : Application
             // The copy handler reads _shelfWindow at invocation time (click),
             // after the field has been assigned.
             var dragService = _dragService;
+            var dropIngestion = new ShelfDropIngestion(_pipeline!, ShowStatus);
             _shelfWindow = new ClotheslineWindow(
                 viewModel,
                 async card =>
@@ -396,7 +397,7 @@ public partial class App : Application
             _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
             _shelfWindow.FullTextRequested += (_, card) => _ = OpenFullTextAsync(card);
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
-            _shelfWindow.ShelfDropReceived += (_, data) => _ = HandleShelfDropAsync(data);
+            _shelfWindow.ShelfDropReceived += (_, data) => _ = dropIngestion.HandleAsync(data);
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
             _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
             _ = RefreshCardsAsync();
@@ -723,39 +724,6 @@ public partial class App : Application
 
         var result = await copyService.CopyAsPngAsync(card.Id, CancellationToken.None);
         shelf.ShowStatus(result.Text, sticky: !result.Succeeded);
-    }
-
-    /// <summary>
-    /// Handles drops onto the shelf (docs/01 §5: 拖入晾衣绳) — files, text and
-    /// bitmaps enter the same validated pipeline as clipboard captures.
-    /// </summary>
-    private async Task HandleShelfDropAsync(System.Windows.IDataObject data)
-    {
-        var pipeline = _pipeline;
-        if (pipeline is null)
-        {
-            return;
-        }
-
-        var payloads = await Task.Run(() => ShelfDropPayloads.Build(data));
-        if (payloads.Count == 0)
-        {
-            ShowStatus("没有可识别的拖入内容", sticky: true);
-            return;
-        }
-
-        var generation = new CapturedGeneration(
-            0,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            "拖入",
-            null,
-            payloads);
-
-        var entry = await Task.Run(() => pipeline.CaptureAsync(generation, CancellationToken.None));
-        if (entry is null)
-        {
-            ShowStatus("拖入内容未采集", sticky: true);
-        }
     }
 
     private async Task RefreshCardsAsync()
