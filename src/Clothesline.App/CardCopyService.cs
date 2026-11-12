@@ -23,34 +23,34 @@ public sealed class CardCopyService
         _writer = writer;
     }
 
-    /// <summary>Returns a user-presentable status string for the copy attempt.</summary>
-    public async Task<string> CopyToClipboardAsync(Guid clipId, CancellationToken cancellationToken)
+    /// <summary>Copies the card back to the clipboard and reports the outcome.</summary>
+    public async Task<CopyResult> CopyToClipboardAsync(Guid clipId, CancellationToken cancellationToken)
     {
         var prepared = await Task.Run(() => PrepareSnapshot(clipId, cancellationToken), cancellationToken);
         if (!prepared.Success)
         {
-            return prepared.Status;
+            return CopyResult.Failure(prepared.Status);
         }
 
         var result = await _writer.WriteAsync(new StoredClipboardSnapshot(prepared.Payloads!), cancellationToken);
-        return result.Success ? "已复制到剪贴板" : "复制失败";
+        return result.Success ? CopyResult.Success("已复制到剪贴板") : CopyResult.Failure("复制失败");
     }
 
     /// <summary>
     /// Copies an image card as PNG (docs/00 §5.2 P1: 复制为 PNG). PNG payloads
     /// pass through; DIB/DIBV5 are converted.
     /// </summary>
-    public async Task<string> CopyAsPngAsync(Guid clipId, CancellationToken cancellationToken)
+    public async Task<CopyResult> CopyAsPngAsync(Guid clipId, CancellationToken cancellationToken)
     {
         var png = await GetPreviewPngAsync(clipId, cancellationToken);
         if (png is null)
         {
-            return "图片不可用";
+            return CopyResult.Failure("图片不可用");
         }
 
         var result = await _writer.WriteAsync(
             new StoredClipboardSnapshot(new[] { new ClipboardPayload(0, "PNG", png) }), cancellationToken);
-        return result.Success ? "已复制为 PNG" : "复制失败";
+        return result.Success ? CopyResult.Success("已复制为 PNG") : CopyResult.Failure("复制失败");
     }
 
     /// <summary>Returns the stored Unicode text of a text/link card for the

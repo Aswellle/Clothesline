@@ -12,14 +12,16 @@ namespace Clothesline.App;
 /// </summary>
 public static class AutoPasteService
 {
-    public static async Task<string> TryPasteAfterCopyAsync(ForegroundTarget target, string copyStatus)
+    public static async Task<CopyResult> TryPasteAfterCopyAsync(ForegroundTarget target, CopyResult copy)
     {
-        if (copyStatus != "已复制到剪贴板")
+        if (!copy.Succeeded)
         {
-            return copyStatus; // copy failed: nothing to paste
+            return copy; // copy failed: nothing to paste
         }
 
-        return await Task.Run(() => TryPasteCore(target));
+        // The copy itself succeeded; a skipped paste keeps the clipboard intact
+        // and therefore stays a success outcome with an honest message.
+        return CopyResult.Success(await Task.Run(() => TryPasteCore(target)));
     }
 
     private static string TryPasteCore(ForegroundTarget target)

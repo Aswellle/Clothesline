@@ -15,10 +15,10 @@ namespace Clothesline.App;
 public partial class SearchWindow : Window
 {
     private readonly SearchViewModel _viewModel;
-    private readonly Func<SearchResultViewModel, Task<string>> _copyHandler;
+    private readonly Func<SearchResultViewModel, Task<CopyResult>> _copyHandler;
     private readonly Func<SearchResultViewModel, Task>? _pinHandler;
     private readonly Func<SearchResultViewModel, Task<bool>>? _deleteHandler;
-    private readonly Action<string>? _statusSink;
+    private readonly Action<CopyResult>? _statusSink;
 
     public SearchViewModel ViewModel => _viewModel;
 
@@ -27,8 +27,8 @@ public partial class SearchWindow : Window
         Func<ClipEntry, bool> availabilityChecker,
         Func<ClipEntry, string?> thumbnailResolver,
         Func<DisplayOptions> displayOptions,
-        Func<SearchResultViewModel, Task<string>> copyHandler,
-        Action<string>? statusSink = null,
+        Func<SearchResultViewModel, Task<CopyResult>> copyHandler,
+        Action<CopyResult>? statusSink = null,
         Func<SearchResultViewModel, Task>? pinHandler = null,
         Func<SearchResultViewModel, Task<bool>>? deleteHandler = null)
     {
@@ -224,7 +224,7 @@ public partial class SearchWindow : Window
         ResultsList.ScrollIntoView(_viewModel.Selected);
     }
 
-    private void ReportStatus(string message) => _statusSink?.Invoke(message);
+    private void ReportStatus(string message) => _statusSink?.Invoke(CopyResult.Failure(message));
 
     private void ResultsList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
         _ = CopySelectedAsync();
@@ -241,17 +241,17 @@ public partial class SearchWindow : Window
             return;
         }
 
-        string status;
+        CopyResult result;
         try
         {
-            status = await _copyHandler(selected);
+            result = await _copyHandler(selected);
         }
         catch (Exception)
         {
-            status = "复制失败";
+            result = CopyResult.Failure("复制失败");
         }
 
         Close();
-        _statusSink?.Invoke(status);
+        _statusSink?.Invoke(result);
     }
 }

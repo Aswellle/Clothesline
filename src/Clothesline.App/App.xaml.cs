@@ -378,15 +378,15 @@ public partial class App : Application
                         return;
                     }
 
-                    var status = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
+                    var result = await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
 
-                    if (status == "已复制到剪贴板" && _settings.AutoPaste)
+                    if (result.Succeeded && _settings.AutoPaste)
                     {
-                        status = await AutoPasteService.TryPasteAfterCopyAsync(
-                            shelf.LastForeground, status);
+                        result = await AutoPasteService.TryPasteAfterCopyAsync(
+                            shelf.LastForeground, result);
                     }
 
-                    shelf.ShowStatus(status, sticky: IsFailureStatus(status));
+                    shelf.ShowStatus(result.Text, sticky: !result.Succeeded);
                 },
                 card => dragService?.BuildDragDataAsync(card, CancellationToken.None) ?? Task.FromResult<DataObject?>(null));
             _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();
@@ -622,7 +622,7 @@ public partial class App : Application
                 {
                     var copyService = _copyService;
                     return copyService is null
-                        ? "复制服务不可用"
+                        ? CopyResult.Failure("复制服务不可用")
                         : await copyService.CopyToClipboardAsync(card.Id, CancellationToken.None);
                 },
                 ReportSearchOutcome,
@@ -666,11 +666,11 @@ public partial class App : Application
 
     /// <summary>Reports a search outcome on the shelf so the toast is visible
     /// where the user's attention returns after the panel closes.</summary>
-    private void ReportSearchOutcome(string status)
+    private void ReportSearchOutcome(CopyResult result)
     {
         var shelf = EnsureShelfWindow();
         shelf.ShowShelf();
-        shelf.ShowStatus(status, sticky: IsFailureStatus(status));
+        shelf.ShowStatus(result.Text, sticky: !result.Succeeded);
     }
 
     private async Task OpenFullTextAsync(ViewModels.ClipCardViewModel card)
@@ -721,8 +721,8 @@ public partial class App : Application
             return;
         }
 
-        var status = await copyService.CopyAsPngAsync(card.Id, CancellationToken.None);
-        shelf.ShowStatus(status, sticky: IsFailureStatus(status));
+        var result = await copyService.CopyAsPngAsync(card.Id, CancellationToken.None);
+        shelf.ShowStatus(result.Text, sticky: !result.Succeeded);
     }
 
     /// <summary>
@@ -852,12 +852,6 @@ public partial class App : Application
 
     private void ShowStatus(string message, bool sticky = false) =>
         EnsureShelfWindow().ShowStatus(message, sticky);
-
-    /// <summary>Copy-flow statuses other than the success strings are
-    /// failures and must stay on screen until the user moves on. Auto-paste
-    /// reports "已粘贴到 {target}" on success, which must not go sticky.</summary>
-    private static bool IsFailureStatus(string status) =>
-        !(status is "已复制到剪贴板" or "已复制为 PNG" || status.StartsWith("已粘贴到", StringComparison.Ordinal));
 
     private static void SmokeTrace(string message)
     {
