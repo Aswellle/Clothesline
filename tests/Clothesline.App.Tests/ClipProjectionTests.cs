@@ -137,6 +137,67 @@ public class ClipProjectionTests
     }
 
     [Fact]
+    public void Hidden_preview_on_an_unavailable_card_does_not_promise_blurred_original()
+    {
+        var p = Project(
+            Text("secret text"),
+            new DisplayOptions { ShowPreviewText = false },
+            available: false);
+
+        Assert.False(p.PreviewBlurred);
+        Assert.True(p.HasRedactedContent);
+        Assert.Equal("内容已隐藏", p.PreviewText);
+        Assert.False(p.IsAvailable);
+    }
+
+    [Fact]
+    public void Hidden_file_names_keep_the_missing_count_without_leaking_names()
+    {
+        var p = Project(
+            Files(@"C:\private\客户名单.xlsx"),
+            new DisplayOptions { HideFilePaths = true },
+            exists: _ => false);
+
+        Assert.Equal("1 个文件", p.FileSummaryText);
+        Assert.True(p.HasMissingFiles);
+        Assert.Equal("文件已不存在", p.MissingFilesLabel);
+        Assert.DoesNotContain("客户名单", p.MissingFilesLabel);
+        Assert.DoesNotContain("客户名单", p.FileSummaryText);
+        Assert.DoesNotContain("客户名单", p.FilePathPreview);
+    }
+
+    [Fact]
+    public void Search_row_uses_the_same_redacted_text_and_hides_the_source()
+    {
+        var entry = Link("https://example.com/private?q=1");
+        var options = new DisplayOptions { ShowPreviewText = false, ShowSourceName = false };
+        var row = new SearchResultViewModel(entry, null, true, options);
+
+        Assert.Equal("内容已隐藏", row.PrimaryText);
+        Assert.Equal(string.Empty, row.SourceName);
+        Assert.False(row.ShowSource);
+        Assert.Equal(string.Empty, row.DisplayTitle);
+    }
+
+    [Fact]
+    public void Rich_text_badge_yields_to_the_redaction_chip()
+    {
+        var entry = Text("styled");
+        entry.Formats = new[]
+        {
+            new ClipFormatRecord(1, ClipboardFormats.HtmlFormatName, "p/1", 3, "sha"),
+        };
+
+        var visible = Project(entry);
+        var redacted = Project(entry, new DisplayOptions { ShowPreviewText = false });
+
+        Assert.True(visible.HasRichText);
+        Assert.True(visible.ShowRichText);
+        Assert.True(redacted.HasRichText);
+        Assert.False(redacted.ShowRichText);
+    }
+
+    [Fact]
     public void Hidden_link_preview_also_hides_the_host_title()
     {
         var p = Project(Link("https://example.com/page"), new DisplayOptions { ShowPreviewText = false });

@@ -123,7 +123,7 @@ public sealed record ClipProjection
             TimeText = SearchQuery.FormatTimestamp(entry.LastCopiedAtUtcMs),
             PreviewText = previewVisible ? preview : "内容已隐藏",
             ShowPreviewContent = previewVisible,
-            PreviewBlurred = !previewVisible && options.HiddenContentStyle == RedactionStyle.Blur,
+            PreviewBlurred = !previewVisible && isAvailable && options.HiddenContentStyle == RedactionStyle.Blur,
             PreviewRemoved = !previewVisible && options.HiddenContentStyle == RedactionStyle.Remove,
             ShowLinkTitle = entry.Kind == ClipKind.Link && previewVisible,
             HasRedactedContent = hasRedactedContent,
