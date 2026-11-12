@@ -32,6 +32,13 @@ public sealed record AppSettings
     /// <summary>Rope/pin colour preset; see RopeThemes (walnut is the default).</summary>
     public string RopeTheme { get; init; } = "walnut";
 
+    /// <summary>
+    /// Display device the user last explicitly asked the shelf onto (tray
+    /// "显示晾衣绳"). Empty means follow the foreground window. Remembered so
+    /// the shelf returns to the chosen display instead of chasing the focus.
+    /// </summary>
+    public string LastManualMonitor { get; init; } = string.Empty;
+
     public int MaxEntries { get; init; } = ClipboardFormats.DefaultMaxEntries;
     public long TotalBudgetBytes { get; init; } = ClipboardFormats.DefaultTotalBudgetBytes;
     public int MaxPinned { get; init; } = ClipboardFormats.DefaultMaxPinned;

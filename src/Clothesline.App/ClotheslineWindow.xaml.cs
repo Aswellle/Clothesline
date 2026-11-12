@@ -77,6 +77,9 @@ public partial class ClotheslineWindow : Window
     /// <summary>Foreground target recorded when the shelf was last shown.</summary>
     public ForegroundTarget LastForeground => _lastForeground;
 
+    /// <summary>Monitor device the shelf last appeared on; used to remember manual placements.</summary>
+    public string? LastShownMonitorDevice { get; private set; }
+
     /// <summary>Applies the light/dark palette to the shelf resources.</summary>
     /// <summary>
     /// Swaps the role-based colour tokens. Every brush referenced by the card
@@ -194,7 +197,9 @@ public partial class ClotheslineWindow : Window
     /// reposition, no scroll reset) — use <see cref="ShowShelfHere"/> for the
     /// explicit user request to bring the shelf to the current monitor.
     /// </summary>
-    public void ShowShelf()
+    public void ShowShelf() => ShowShelf(preferredMonitorDevice: null);
+
+    public void ShowShelf(string? preferredMonitorDevice)
     {
         _lastForeground = ForegroundTargetTracker.Capture();
 
@@ -207,7 +212,9 @@ public partial class ClotheslineWindow : Window
             return;
         }
 
-        PositionOnTargetMonitor(_lastForeground.Window);
+        var (area, device) = ResolveMonitor(preferredMonitorDevice);
+        LastShownMonitorDevice = device;
+        PositionOnArea(area);
 
         _isShown = true;
         _isAnimatingHide = false;
@@ -236,21 +243,53 @@ public partial class ClotheslineWindow : Window
         RestartAutoHide();
     }
 
-    /// <summary>Explicit user request (tray menu): show the shelf and always
-    /// position it on the monitor the user is working on, even when it is
-    /// already visible elsewhere. Capture bursts keep using ShowShelf.</summary>
-    public void ShowShelfHere()
+    /// <summary>Explicit user request (tray menu): show the shelf and prefer
+    /// the monitor the user last chose; fall back to the current foreground
+    /// monitor when the remembered display is gone.</summary>
+    public void ShowShelfHere(string? preferredMonitorDevice)
     {
         if (_isShown)
         {
             _lastForeground = ForegroundTargetTracker.Capture();
-            PositionOnTargetMonitor(_lastForeground.Window);
+            var (area, device) = ResolveMonitor(preferredMonitorDevice);
+            LastShownMonitorDevice = device;
+            PositionOnArea(area);
             _scroll.UpdateHints();
             RestartAutoHide();
             return;
         }
 
-        ShowShelf();
+        ShowShelf(preferredMonitorDevice);
+    }
+
+    private (MonitorAreaInfo? Area, string? Device) ResolveMonitor(string? preferredMonitorDevice)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredMonitorDevice) &&
+            ForegroundTargetTracker.GetMonitorWorkAreaByDevice(preferredMonitorDevice) is { } remembered)
+        {
+            return (remembered, preferredMonitorDevice);
+        }
+
+        var area = ForegroundTargetTracker.GetMonitorWorkArea(_lastForeground.Window);
+        return (area, ForegroundTargetTracker.GetMonitorDevice(_lastForeground.Window));
+    }
+
+    private void PositionOnArea(MonitorAreaInfo? area)
+    {
+        if (area is null)
+        {
+            // No monitor for the foreground window: fall back to the primary work area.
+            Left = 100;
+            Top = SystemParameters.WorkArea.Top + 4;
+            Width = Math.Min(1200, SystemParameters.WorkArea.Width);
+            return;
+        }
+
+        var (left, top, width, _, dpiX, _) = area.Value;
+        var scale = dpiX / 96.0;
+        Left = left / scale;
+        Top = top / scale;
+        Width = width / scale;
     }
 
     /// <summary>Hides the shelf with a quick, softer exit (140ms) than the enter.</summary>
@@ -342,25 +381,6 @@ public partial class ClotheslineWindow : Window
         {
             ShowShelf();
         }
-    }
-
-    private void PositionOnTargetMonitor(IntPtr foregroundHwnd)
-    {
-        var area = ForegroundTargetTracker.GetMonitorWorkArea(foregroundHwnd);
-        if (area is null)
-        {
-            // No monitor for the foreground window: fall back to the primary work area.
-            Left = 100;
-            Top = SystemParameters.WorkArea.Top + 4;
-            Width = Math.Min(1200, SystemParameters.WorkArea.Width);
-            return;
-        }
-
-        var (left, top, width, _, dpiX, _) = area;
-        var scale = dpiX / 96.0;
-        Left = left / scale;
-        Top = top / scale;
-        Width = width / scale;
     }
 
     protected override void OnPreviewMouseRightButtonUp(MouseButtonEventArgs e)

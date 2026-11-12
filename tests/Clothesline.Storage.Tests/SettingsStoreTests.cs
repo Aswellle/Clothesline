@@ -31,6 +31,7 @@ public class SettingsStoreTests
             AutoHideSeconds = 3,
             Theme = "dark",
             RopeTheme = "indigo",
+            LastManualMonitor = @"\\.\DISPLAY2",
             ExcludedProcesses = new[] { "keepass.exe", "1password" },
         };
 
@@ -46,6 +47,7 @@ public class SettingsStoreTests
         Assert.Equal(3, restored.AutoHideSeconds);
         Assert.Equal("dark", restored.Theme);
         Assert.Equal("indigo", restored.RopeTheme);
+        Assert.Equal(@"\\.\DISPLAY2", restored.LastManualMonitor);
         Assert.Equal(new[] { "keepass.exe", "1password" }, restored.ExcludedProcesses);
     }
 

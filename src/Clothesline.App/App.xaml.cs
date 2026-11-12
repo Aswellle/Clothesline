@@ -269,8 +269,14 @@ public partial class App : Application
             switch (id)
             {
                 case 1:
-                    EnsureShelfWindow().ShowShelfHere();
-                    break;
+                    {
+                        // Manual show honours the display the user last chose;
+                        // capture-triggered shows keep following the foreground.
+                        var shelf = EnsureShelfWindow();
+                        shelf.ShowShelfHere(_settings.LastManualMonitor);
+                        RememberManualMonitor(shelf.LastShownMonitorDevice);
+                        break;
+                    }
                 case 2:
                     TogglePaused();
                     break;
@@ -830,6 +836,22 @@ public partial class App : Application
         }
 
         shelf.ShowStatus(message, sticky);
+    }
+
+    /// <summary>
+    /// Persists the display the user explicitly asked the shelf onto (docs/01
+    /// §5 P2: 显示器布局记忆). Copy-triggered shows never write this field, so
+    /// they keep following the foreground window.
+    /// </summary>
+    private void RememberManualMonitor(string? device)
+    {
+        if (string.IsNullOrWhiteSpace(device) || device == _settings.LastManualMonitor)
+        {
+            return;
+        }
+
+        _settings = _settings with { LastManualMonitor = device };
+        _settingsStore?.SaveApp(_settings);
     }
 
     private static void SmokeTrace(string message)
