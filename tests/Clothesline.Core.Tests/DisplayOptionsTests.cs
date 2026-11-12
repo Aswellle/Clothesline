@@ -36,9 +36,27 @@ public class DisplayOptionsTests
     [InlineData("https://example.com/page#section", "https://example.com/page")]
     [InlineData("https://example.com/page", "https://example.com/page")]
     [InlineData("plain text", "plain text")]
+    [InlineData("", "")]
+    [InlineData("?", "")]
+    [InlineData("#", "")]
+    [InlineData("https://example.com/a?x=1#y", "https://example.com/a")]
+    [InlineData("file:///C:/folder/file.txt", "file:///C:/folder/file.txt")]
     public void MaskUrl_strips_query_and_fragment(string input, string expected)
     {
         Assert.Equal(expected, DisplayOptions.MaskUrl(input));
+    }
+
+    [Theory]
+    [InlineData("remove", RedactionStyle.Remove)]
+    [InlineData("REMOVE", RedactionStyle.Remove)]
+    [InlineData("blur", RedactionStyle.Blur)]
+    [InlineData("unknown", RedactionStyle.Blur)]
+    [InlineData("", RedactionStyle.Blur)]
+    public void Hidden_content_style_is_parsed_leniently(string stored, RedactionStyle expected)
+    {
+        var settings = new AppSettings { HiddenContentStyle = stored };
+
+        Assert.Equal(expected, settings.ToDisplayOptions().HiddenContentStyle);
     }
 
     [Fact]

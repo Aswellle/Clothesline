@@ -25,5 +25,6 @@ public class FineScrollMathTests
         Assert.Equal(0, FineScrollMath.FromWheel(10, 120, 1000));
         Assert.Equal(1000, FineScrollMath.FromWheel(990, -120, 1000));
         Assert.Equal(0, FineScrollMath.FromWheel(50, -120, -10));
+        Assert.Equal(1000, FineScrollMath.FromWheel(0, -4000, 1000));
     }
 }
