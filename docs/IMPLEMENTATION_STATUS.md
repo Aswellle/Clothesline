@@ -14,6 +14,32 @@
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
   - SHA-256：`541EE80339F87DADAC7716AC42B6235146816C78F75502C5F5439970CB2810BA`
 
+## 架构 WATCH 清理记录（2026-11-12 第九轮）
+
+按"小切片、可回退、先测试后提交"的方式处理审查遗留的架构 WATCH 项：
+
+- 统一隐私投影：新增 `ViewModels/ClipProjection`，卡片与搜索行共用同一套
+  脱敏/文件汇总/徽章规则；文件列表 JSON 由两次解析降为一次；Discreet 模式
+  （隐藏文件路径）下不再显示"PDF/音视频"等内容元数据徽章（隐私契约补洞）。
+  App.Tests 新增 10 项投影测试（掩码、来源隐藏、Idle 归一、徽章上限、探测上限、
+  占位图、两个 VM 结果一致）。
+- 抽出 `ShelfDropPayloads`：原先 App 中零测试的私有静态拖入构造器独立成类，
+  App.Tests 用真实 `DataObject` 覆盖文件/文本/两者并存/位图降级/忽略规则共 6 项。
+- 类型化复制结果 `CopyResult`：`CardCopyService`、`AutoPasteService`、搜索窗口与
+  窗口状态提示全部改走 `Succeeded`，删除 `IsFailureStatus` 字符串白名单与
+  自动粘贴前的字符串比较；"复制成功但跳过自动粘贴"归为成功（剪贴板已有内容）。
+  新增 3 项测试（失败透传、目标失效降级、成功/失败构造）。
+- 抽出 `ShelfScrollController`：三条滚动输入（箭头/wheel/触控板横滑）共用一套
+  缓动与取消语义，步进宽度由已实化卡片容器推导（不再硬编码 268），窗口
+  735→658 行；纯数学抽为 Core `ShelfScrollMath`，6 项单测。
+- 常驻提示契约：sticky 状态会暂停自动收起（直到下一次状态或手动收起），
+  并统一经 App 包装器先上屏再提示——用户不会在 3 秒自动收起时错过失败原因。
+- 验收：全量单元 380+（Core 176 / App 26 / Storage 23 / Windows 16）与真实剪贴板
+  E2E 35 项全部通过；App.Tests 已加入解决方案，根目录 `dotnet test` 一次跑全。
+- 仍留待后续（已记录、本轮有意不做）：`ClotheslineWindow`/`App` 的进一步拆分
+  （Toast presenter、右键菜单移入 XAML）；`ExtractDropPayloads` 已拆出但拖入
+  管线本身仍留在 App；`CardCopyService` 仍依赖具体仓库类型，缺直接单测。
+
 ## UX 补全轮记录（2026-11-12 第八轮）
 
 - 新功能"查看全文"：文本/链接卡右键 → 查看全文，只读窗口显示完整内容、字符数与

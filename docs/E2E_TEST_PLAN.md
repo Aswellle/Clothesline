@@ -24,6 +24,10 @@ dotnet test -c Debug tests/Clothesline.Windows.Acceptance
 
 未设置该变量时，`RealClipboardFact` 用例显示为 skipped，普通 `dotnet test` 永不静默覆盖用户剪贴板。
 
+> 运行真实剪贴板 E2E 前请先退出正在运行的 Clothesline 实例（托盘 → 退出）。
+> 否则该实例会按设计监听到测试写入的内容并挂到它自己的数据目录里，造成演示/日常历史
+> 出现测试噪声；测试隔离的是数据目录，不是系统剪贴板本身。
+
 ## 2. E2E 隔离机制
 
 每个用例启动**真实的 `Clothesline.App.exe`**，但：

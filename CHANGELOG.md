@@ -5,6 +5,21 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Changed (2026-11-12 architecture cleanup round)
+
+- Cards and search rows now share one privacy projection (`ClipProjection`), so
+  masking rules cannot drift; file-list JSON is parsed once per projection and
+  the discreet mode no longer shows file-type badges.
+- Drag-drop payload reconstruction moved out of the Application class into
+  `ShelfDropPayloads` with tests for files, text, both, bitmap and empty input.
+- Copy outcomes are a typed `CopyResult`; sticky toasts and auto-paste gating
+  use `Succeeded` instead of matching display strings.
+- Shelf panning lives in `ShelfScrollController`: chevrons, wheel and touchpad
+  swipes share one eased scroll with proper cancellation, and the step comes
+  from the realized card width (Core `ShelfScrollMath` is unit-tested).
+- A sticky failure now pauses auto-hide and always brings the shelf on screen,
+  so it cannot vanish before it is read.
+
 ### Added (2026-11-12 full-text & polish round)
 
 - Text and link cards gain a "查看全文" action: a read-only window with the
