@@ -230,6 +230,106 @@ public class AppCaptureE2ETests
     }
 
     [RealClipboardFact]
+    public void Text_and_png_together_capture_as_an_image()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        // Many editors place a caption and a rendered image on the clipboard
+        // at the same time; the image representation must win.
+        ClipboardDriver.SetTextAndPng("caption text", ClipboardDriver.BuildPng(64, 48));
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("image", row.Kind);
+        Assert.Equal("64×48", row.DisplayTitle);
+    }
+
+    [RealClipboardFact]
+    public void Text_and_file_drop_together_capture_as_files()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetTextAndHDrop("caption", @"C:\e2e\one.txt", @"C:\e2e\two.docx");
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("files", row.Kind);
+        Assert.Equal("2 files", row.DisplayTitle);
+        Assert.Contains("one.txt", row.FileListJson);
+    }
+
+    [RealClipboardFact]
+    public void Oversize_text_is_rejected_without_a_card()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetText(new string('x', 1_100_000));
+        Thread.Sleep(1500);
+
+        Assert.Equal(0, host.CountClips());
+    }
+
+    [RealClipboardFact]
+    public void Empty_file_drop_is_not_captured()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+
+        ClipboardDriver.SetHDrop();
+        Thread.Sleep(800);
+
+        Assert.Equal(0, host.CountClips());
+    }
+
+    [RealClipboardFact]
+    public void Same_file_list_copied_twice_refreshes_one_card()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+        var dir = Path.Combine(temp.Root, "dedup-files");
+        Directory.CreateDirectory(dir);
+        var one = Path.Combine(dir, "one.txt");
+        var two = Path.Combine(dir, "two.txt");
+        File.WriteAllText(one, "one");
+        File.WriteAllText(two, "two");
+
+        ClipboardDriver.SetHDrop(one, two);
+        Assert.True(host.WaitForClipCount(1));
+        var first = host.Single()!;
+
+        ClipboardDriver.SetHDrop(one, two);
+        Thread.Sleep(700);
+
+        var second = host.Single()!;
+        Assert.Equal(1, host.CountClips());
+        Assert.Equal(first.Fingerprint, second.Fingerprint);
+    }
+
+    [RealClipboardFact]
+    public void File_list_larger_than_the_summary_probe_keeps_every_path()
+    {
+        using var temp = new TempDataRoot();
+        using var host = temp.StartHost();
+        var paths = Enumerable.Range(1, 30)
+            .Select(i => $@"C:\e2e\bulk\file-{i:D2}.txt")
+            .ToArray();
+
+        ClipboardDriver.SetHDrop(paths);
+
+        Assert.True(host.WaitForClipCount(1));
+        var row = host.Single()!;
+        Assert.Equal("files", row.Kind);
+        Assert.Equal("30 files", row.DisplayTitle);
+        var stored = System.Text.Json.JsonSerializer.Deserialize<string[]>(row.FileListJson!)
+            ?? Array.Empty<string>();
+        Assert.Equal(30, stored.Length);
+        Assert.Contains(@"C:\e2e\bulk\file-30.txt", stored);
+    }
+
+    [RealClipboardFact]
     public void Payload_files_match_the_recorded_sha256()
     {
         using var temp = new TempDataRoot();

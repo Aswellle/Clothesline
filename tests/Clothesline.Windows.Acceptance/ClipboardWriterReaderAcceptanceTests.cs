@@ -89,6 +89,25 @@ public class ClipboardWriterReaderAcceptanceTests
     }
 
     [RealClipboardFact]
+    public async Task Writer_round_trips_dib_bytes_verbatim()
+    {
+        var writer = new NativeClipboardWriter();
+        var dib = ClipboardDriver.BuildDib(24, 16, 24);
+
+        var result = await writer.WriteAsync(
+            new StoredClipboardSnapshot(new[]
+            {
+                new ClipboardPayload(ClipboardFormats.CfDib, "CF_DIB", dib),
+            }),
+            CancellationToken.None);
+
+        Assert.True(result.Success);
+        var readBack = ClipboardDriver.TryGetFormat(ClipboardFormats.CfDib);
+        Assert.NotNull(readBack);
+        Assert.Equal(dib, readBack![..dib.Length]);
+    }
+
+    [RealClipboardFact]
     public async Task Writer_rejects_an_empty_snapshot_without_touching_the_clipboard()
     {
         var writer = new NativeClipboardWriter();

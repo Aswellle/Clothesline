@@ -162,6 +162,18 @@ internal static class ClipboardDriver
         Set((CF_HDROP, BuildHDrop(list)));
     }
 
+    /// <summary>Places text and an image together, as many rich apps do.</summary>
+    public static void SetTextAndPng(string text, byte[] png) =>
+        Set(
+            (CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + "\0")),
+            (RegisterFormat("PNG"), png));
+
+    /// <summary>Places text and a file drop together, as drag-copy can.</summary>
+    public static void SetTextAndHDrop(string text, params string[] paths) =>
+        Set(
+            (CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + "\0")),
+            (CF_HDROP, BuildHDrop(new List<string>(paths))));
+
     public static void SetPng(byte[] png) =>
         Set((RegisterFormat("PNG"), png));
 
