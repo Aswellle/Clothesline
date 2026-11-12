@@ -43,6 +43,7 @@ public sealed class ClipCardViewModel
         ShowColorSwatch = projection.ShowColorSwatch;
         ColorValue = projection.ColorValue;
         CodeLanguage = projection.CodeLanguage;
+        HasOcrText = projection.HasOcrText;
 
         AccessibleName = BuildAccessibleName(options);
     }
@@ -90,6 +91,9 @@ public sealed class ClipCardViewModel
 
     /// <summary>Language label for code-like text cards; null for prose and redacted cards.</summary>
     public string? CodeLanguage { get; }
+
+    /// <summary>True when the image card already carries locally recognised text.</summary>
+    public bool HasOcrText { get; }
 
     public string KindLabel => Kind switch
     {

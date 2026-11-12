@@ -245,7 +245,7 @@ public partial class App : Application
 
         _hotkey = new GlobalHotkeyService();
         _hotkey.Activated += OnHotkeyActivated;
-        _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}", sticky: true));
+        _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}", sticky: true, category: ToastCategory.Failure));
         _hotkey.Start(new HotkeyCombination(_settings.HotkeyModifiers, _settings.HotkeyVirtualKey));
 
         _tray = new TrayIconService();
@@ -312,7 +312,7 @@ public partial class App : Application
 
         _tray?.UpdateMenu(BuildTrayMenu());
         EnsureShelfWindow().SetPaused(_paused);
-        ShowStatus(_paused ? "已暂停采集" : "已恢复采集");
+        ShowStatus(_paused ? "已暂停采集" : "已恢复采集", category: ToastCategory.Info);
     }
 
     private void OnHotkeyActivated(object? sender, EventArgs e)
@@ -329,12 +329,12 @@ public partial class App : Application
         {
             if (_listenerRestarts >= 3)
             {
-                ShowStatus("剪贴板监听已停止，请重启应用", sticky: true);
+                ShowStatus("剪贴板监听已停止，请重启应用", sticky: true, category: ToastCategory.Failure);
                 return;
             }
 
             _listenerRestarts++;
-            ShowStatus("剪贴板监听中断，正在恢复…");
+            ShowStatus("剪贴板监听中断，正在恢复…", category: ToastCategory.Warning);
             _ = RestartListenerAsync();
         });
     }
@@ -357,12 +357,12 @@ public partial class App : Application
             _coordinator?.AttachListener(listener);
 
             _log?.Info("listener", "restarted");
-            ShowStatus("剪贴板监听已恢复");
+            ShowStatus("剪贴板监听已恢复", category: ToastCategory.Success);
         }
         catch (Exception)
         {
             _log?.Error("listener", "restart-failed");
-            ShowStatus("剪贴板监听恢复失败", sticky: true);
+            ShowStatus("剪贴板监听恢复失败", sticky: true, category: ToastCategory.Failure);
         }
     }
 
@@ -379,7 +379,7 @@ public partial class App : Application
             // The copy handler reads _shelfWindow at invocation time (click),
             // after the field has been assigned.
             var dragService = _dragService;
-            var dropIngestion = new ShelfDropIngestion(_pipeline!, ShowStatus);
+            var dropIngestion = new ShelfDropIngestion(_pipeline!, (message, category, sticky) => ShowStatus(message, sticky, category));
             _shelfWindow = new ClotheslineWindow(
                 viewModel,
                 async card =>
@@ -399,7 +399,7 @@ public partial class App : Application
                             shelf.LastForeground, result);
                     }
 
-                    shelf.ShowStatus(result.Text, sticky: !result.Succeeded);
+                    shelf.ShowStatus(result.Text, sticky: !result.Succeeded, category: result.Succeeded ? ToastCategory.Success : ToastCategory.Failure);
                 },
                 card => dragService?.BuildDragDataAsync(card, CancellationToken.None) ?? Task.FromResult<DataObject?>(null));
             _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();
@@ -409,6 +409,8 @@ public partial class App : Application
             _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
             _shelfWindow.FullTextRequested += (_, card) => _ = OpenFullTextAsync(card);
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
+            _shelfWindow.OcrRequested += (_, card) => _ = RecognizeCardAsync(card);
+            _shelfWindow.CopyOcrTextRequested += (_, card) => _ = CopyOcrTextAsync(card);
             _shelfWindow.ShelfDropReceived += (_, data) => _ = dropIngestion.HandleAsync(data);
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
             _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
@@ -447,7 +449,7 @@ public partial class App : Application
 
         if (!pinAllowed || updated is null)
         {
-            ShowStatus("置顶数量已达上限", sticky: true);
+            ShowStatus("置顶数量已达上限", sticky: true, category: ToastCategory.Warning);
             return;
         }
 
@@ -553,12 +555,12 @@ public partial class App : Application
 
             _lastRemoved = null;
             _tray?.UpdateMenu(BuildTrayMenu());
-            ShowStatus("已恢复上一条删除");
+            ShowStatus("已恢复上一条删除", category: ToastCategory.Success);
             _ = RefreshCardsAsync();
         }
         catch (Exception)
         {
-            ShowStatus("恢复失败：内容已不可用", sticky: true);
+            ShowStatus("恢复失败：内容已不可用", sticky: true, category: ToastCategory.Failure);
         }
     }
 
@@ -683,7 +685,7 @@ public partial class App : Application
     {
         var shelf = EnsureShelfWindow();
         shelf.ShowShelf();
-        shelf.ShowStatus(result.Text, sticky: !result.Succeeded);
+        shelf.ShowStatus(result.Text, sticky: !result.Succeeded, category: result.Succeeded ? ToastCategory.Success : ToastCategory.Failure);
     }
 
     private async Task OpenFullTextAsync(ViewModels.ClipCardViewModel card)
@@ -697,7 +699,7 @@ public partial class App : Application
         var text = await copyService.GetTextAsync(card.Id, CancellationToken.None);
         if (string.IsNullOrEmpty(text))
         {
-            ShowStatus("内容不可用", sticky: true);
+            ShowStatus("内容不可用", sticky: true, category: ToastCategory.Warning);
             return;
         }
 
@@ -717,7 +719,7 @@ public partial class App : Application
         var png = await copyService.GetPreviewPngAsync(card.Id, CancellationToken.None);
         if (png is null)
         {
-            ShowStatus("图片不可用", sticky: true);
+            ShowStatus("图片不可用", sticky: true, category: ToastCategory.Warning);
             return;
         }
 
@@ -735,7 +737,73 @@ public partial class App : Application
         }
 
         var result = await copyService.CopyAsPngAsync(card.Id, CancellationToken.None);
-        shelf.ShowStatus(result.Text, sticky: !result.Succeeded);
+        shelf.ShowStatus(result.Text, sticky: !result.Succeeded, category: result.Succeeded ? ToastCategory.Success : ToastCategory.Failure);
+    }
+
+    /// <summary>
+    /// Runs local OCR on demand for one image card (right-click → 识别图中文字).
+    /// Works regardless of the OcrSearchEnabled default so the user can try the
+    /// feature before enabling background recognition; results join search.
+    /// </summary>
+    private async Task RecognizeCardAsync(ViewModels.ClipCardViewModel card)
+    {
+        var provider = _ocrProvider;
+        var payloads = _payloads;
+        var repository = _repository;
+        var shelf = _shelfWindow;
+        if (provider is null || shelf is null || payloads is null || repository is null)
+        {
+            return;
+        }
+
+        shelf.ShowStatus("正在识别图中文字…", ToastCategory.Info);
+        var png = await Task.Run(() => ImagePayloadReader.TryReadPng(
+            repository.GetById(card.Id), payloads, CancellationToken.None));
+        if (png is null)
+        {
+            shelf.ShowStatus("图片不可用", sticky: true, category: ToastCategory.Warning);
+            return;
+        }
+
+        var recognition = await provider.RecognizeAsync(png, CancellationToken.None);
+        if (recognition is null || string.IsNullOrWhiteSpace(recognition.Text))
+        {
+            shelf.ShowStatus("未能识别出文字", sticky: true, category: ToastCategory.Warning);
+            return;
+        }
+
+        repository.SetOcrText(card.Id, recognition.Text);
+        shelf.ShowStatus($"已识别 {recognition.Text.Length} 字，可搜索或复制", ToastCategory.Success);
+        await RefreshCardsAsync();
+    }
+
+    /// <summary>Copies the recognised text of an image card to the clipboard.</summary>
+    private async Task CopyOcrTextAsync(ViewModels.ClipCardViewModel card)
+    {
+        var repository = _repository;
+        var shelf = _shelfWindow;
+        if (shelf is null || repository is null)
+        {
+            return;
+        }
+
+        var writer = new NativeClipboardWriter(() => _listener?.WindowHandle ?? IntPtr.Zero);
+        var text = repository.GetById(card.Id)?.OcrText;
+        if (string.IsNullOrEmpty(text))
+        {
+            shelf.ShowStatus("该卡片还没有识别文字", sticky: true, category: ToastCategory.Warning);
+            return;
+        }
+
+        var bytes = System.Text.Encoding.Unicode.GetBytes(text + " ");
+        var result = await writer.WriteAsync(
+            new StoredClipboardSnapshot(new[]
+            {
+                new ClipboardPayload(ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", bytes),
+            }),
+            CancellationToken.None);
+        shelf.ShowStatus(result.Success ? "已复制识别文字" : "复制失败",
+            sticky: !result.Success, category: result.Success ? ToastCategory.Success : ToastCategory.Failure);
     }
 
     private async Task RefreshCardsAsync()
@@ -774,7 +842,7 @@ public partial class App : Application
         _log?.Warn("capture", $"user-visible capture failure: {outcome.Decision} code={outcome.FailureCode}");
         // Go through the app wrapper: a sticky failure must bring the shelf on
         // screen, otherwise the message is written onto a hidden window.
-        Dispatcher.BeginInvoke(() => ShowStatus(message, sticky: true));
+        Dispatcher.BeginInvoke(() => ShowStatus(message, sticky: true, category: ToastCategory.Failure));
     }
 
     private void OnClipStored(object? sender, ClipEntry entry)
@@ -825,8 +893,17 @@ public partial class App : Application
                         return false; // keep old settings
                     }
 
+                    var ocrTurnedOn = settings.OcrSearchEnabled && !_settings.OcrSearchEnabled;
                     _settings = settings;
                     _settingsStore?.SaveApp(settings);
+                    if (ocrTurnedOn)
+                    {
+                        var queued = _ocrWorker?.Backfill() ?? 0;
+                        if (queued > 0)
+                        {
+                            EnsureShelfWindow().ShowStatus($"已开始为 {queued} 张历史图片识别文字", ToastCategory.Info);
+                        }
+                    }
                     AutoStartHelper.SetEnabled(settings.AutoStart);
                     _tray?.UpdateMenu(BuildTrayMenu());
                     var shelf = EnsureShelfWindow();
@@ -844,7 +921,7 @@ public partial class App : Application
         Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(_settingsWindow).Handle);
     }
 
-    private void ShowStatus(string message, bool sticky = false)
+    private void ShowStatus(string message, bool sticky = false, ToastCategory category = ToastCategory.Info)
     {
         var shelf = EnsureShelfWindow();
         if (sticky)
@@ -853,7 +930,7 @@ public partial class App : Application
             shelf.ShowShelf();
         }
 
-        shelf.ShowStatus(message, sticky);
+        shelf.ShowStatus(message, category, sticky);
     }
 
     /// <summary>

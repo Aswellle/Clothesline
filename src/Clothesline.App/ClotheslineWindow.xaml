@@ -502,6 +502,12 @@
             <MenuItem Tag="only-image" Header="复制为 PNG"
                       AutomationProperties.Name="复制为 PNG"
                       Click="CardMenu_CopyPng_Click" />
+            <MenuItem Tag="ocr-run" Header="识别图中文字"
+                      AutomationProperties.Name="识别图中文字"
+                      Click="CardMenu_Ocr_Click" />
+            <MenuItem Tag="ocr-copy" Header="复制识别文字"
+                      AutomationProperties.Name="复制识别文字"
+                      Click="CardMenu_CopyOcr_Click" />
             <Separator Tag="only-image" />
             <MenuItem Tag="clear" Header="清空未置顶历史"
                       AutomationProperties.Name="清空未置顶历史"
@@ -575,11 +581,21 @@
             </StackPanel>
         </Border>
 
-        <!-- status toast -->
+        <!-- status toast: click to dismiss; strip colour = severity -->
         <Border x:Name="StatusToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                Background="#E61B1D22" CornerRadius="8" Padding="16,8" Margin="0,0,0,10"
-                Visibility="Hidden" AutomationProperties.LiveSetting="Assertive">
-            <TextBlock x:Name="StatusText" Foreground="White" FontSize="12" />
+                Background="#E61B1D22" CornerRadius="8" Margin="0,0,0,10"
+                Visibility="Hidden" AutomationProperties.LiveSetting="Assertive"
+                Focusable="False">
+            <Grid>
+                <Border x:Name="ToastStrip" Width="4" HorizontalAlignment="Left"
+                        Background="#4E8FBF" CornerRadius="8,0,0,8" />
+                <StackPanel Orientation="Horizontal" Margin="14,8,14,8">
+                    <TextBlock x:Name="StatusText" Foreground="White" FontSize="12"
+                               MaxWidth="560" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ToastHint" Text="点击关闭" FontSize="11" Margin="12,0,0,0"
+                               Foreground="#A6FFFFFF" VerticalAlignment="Center" Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
         </Border>
 
         <!-- paused state -->

@@ -45,7 +45,8 @@ public partial class ClotheslineWindow : Window
         DataContext = _viewModel;
         _viewModel.VisibleChanged += () => UpdateEmptyState();
         _scroll = new ShelfScrollController(CardsScroll, CardsHost, ScrollLeftHint, ScrollRightHint);
-        _toast = new ShelfToastPresenter(StatusToast, StatusText);
+        _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint, ToastStrip);
+        _toast.Dismissed += (_, _) => RestartAutoHide();
         _autoHideTimer.Tick += (_, _) => HideShelf();
     }
 
@@ -130,6 +131,12 @@ public partial class ClotheslineWindow : Window
 
     /// <summary>Raised when an image card requests copy-as-PNG.</summary>
     public event EventHandler<ClipCardViewModel>? CopyPngRequested;
+
+    /// <summary>Raised when an image card asks for on-demand text recognition.</summary>
+    public event EventHandler<ClipCardViewModel>? OcrRequested;
+
+    /// <summary>Raised when an image card asks to copy its recognised text.</summary>
+    public event EventHandler<ClipCardViewModel>? CopyOcrTextRequested;
 
     /// <summary>Raised when something is dropped onto the shelf (docs/01 §5: 拖入晾衣绳).</summary>
     public event EventHandler<System.Windows.IDataObject>? ShelfDropReceived;
@@ -517,6 +524,8 @@ public partial class ClotheslineWindow : Window
         menu.DataContext = card;
         SetMenuGroupVisible(menu, "only-text", card.Kind is ClipKind.Text or ClipKind.Link);
         SetMenuGroupVisible(menu, "only-image", card.Kind == ClipKind.Image);
+        SetMenuGroupVisible(menu, "ocr-run", card.Kind == ClipKind.Image && !card.HasOcrText);
+        SetMenuGroupVisible(menu, "ocr-copy", card.Kind == ClipKind.Image && card.HasOcrText);
 
         if (FindMenuElement(menu, "pin") is MenuItem pin)
         {
@@ -560,6 +569,12 @@ public partial class ClotheslineWindow : Window
 
     private void CardMenu_CopyPng_Click(object sender, RoutedEventArgs e) =>
         RaiseForCard(sender, CopyPngRequested);
+
+    private void CardMenu_Ocr_Click(object sender, RoutedEventArgs e) =>
+        RaiseForCard(sender, OcrRequested);
+
+    private void CardMenu_CopyOcr_Click(object sender, RoutedEventArgs e) =>
+        RaiseForCard(sender, CopyOcrTextRequested);
 
     private void CardMenu_Clear_Click(object sender, RoutedEventArgs e) =>
         ClearRequested?.Invoke(this, EventArgs.Empty);
@@ -610,12 +625,16 @@ public partial class ClotheslineWindow : Window
 
     /// <summary>
     /// Shows the status toast. Sticky toasts (failures and dead-end states)
-    /// stay until the next status or the shelf hides, so the user can always
-    /// read and act on them; success toasts dismiss themselves.
+    /// stay until the user clicks the toast or a newer status arrives (capped
+    /// by <see cref="ToastPolicy.StickyCapSeconds"/>); everything else
+    /// dismisses itself at a category-tuned duration.
     /// </summary>
-    public void ShowStatus(string message, bool sticky = false)
+    public void ShowStatus(string message, bool sticky = false) =>
+        ShowStatus(message, sticky ? ToastCategory.Failure : ToastCategory.Info, sticky);
+
+    public void ShowStatus(string message, ToastCategory category, bool sticky = false)
     {
-        _toast.Show(message, sticky);
+        _toast.Show(message, category, sticky);
 
         // A sticky failure holds the shelf open until the next status or an
         // explicit dismissal; everything else keeps the normal countdown.

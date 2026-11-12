@@ -42,6 +42,7 @@ public sealed record ClipProjection
     public required bool ShowColorSwatch { get; init; }
     public required string? ColorValue { get; init; }
     public required string? CodeLanguage { get; init; }
+    public required bool HasOcrText { get; init; }
 
     /// <summary>Badges are content metadata: in the discreet mode (file paths
     /// hidden) the card must not advertise "PDF/音视频" either.</summary>
@@ -167,6 +168,7 @@ public sealed record ClipProjection
             CodeLanguage = entry.Kind == ClipKind.Text && previewVisible
                 ? CodeSnippet.GuessLanguage(entry.PreviewText)
                 : null,
+            HasOcrText = entry.Kind == ClipKind.Image && !string.IsNullOrEmpty(entry.OcrText),
         };
     }
 

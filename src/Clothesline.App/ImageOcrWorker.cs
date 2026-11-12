@@ -59,6 +59,31 @@ public sealed class ImageOcrWorker
         _ = RunAsync();
     }
 
+    /// <summary>
+    /// Queues every stored image card that has no OCR text yet (bounded), so
+    /// turning the feature on also covers history instead of only new copies.
+    /// Returns how many cards were queued.
+    /// </summary>
+    public int Backfill(int maxCards = 200)
+    {
+        var queued = 0;
+        foreach (var entry in _repository.GetAll())
+        {
+            if (queued >= maxCards)
+            {
+                break;
+            }
+
+            if (entry.Kind == ClipKind.Image && entry.OcrText is null)
+            {
+                Enqueue(entry.Id);
+                queued++;
+            }
+        }
+
+        return queued;
+    }
+
     private async Task RunAsync()
     {
         try
