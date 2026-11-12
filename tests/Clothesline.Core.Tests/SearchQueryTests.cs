@@ -139,3 +139,36 @@ public class SearchQueryTests
         Assert.Equal(900, result[0].LastCopiedAtUtcMs);
     }
 }
+
+public class SearchQueryOcrTests
+{
+    private static ClipEntry ImageWithOcr(string ocr) => new()
+    {
+        Fingerprint = Guid.NewGuid().ToString("N"),
+        Kind = ClipKind.Image,
+        OcrText = ocr,
+        SourceName = "snip",
+    };
+
+    [Fact]
+    public void Ocr_text_makes_image_cards_searchable()
+    {
+        var entry = ImageWithOcr("会议纪要：下周一交付");
+
+        Assert.True(SearchQuery.Matches(entry, "纪要"));
+        Assert.True(SearchQuery.Matches(entry, "周一"));
+        Assert.False(SearchQuery.Matches(entry, "python"));
+        Assert.True(SearchQuery.Matches(entry, "")); // empty query matches everything
+    }
+
+    [Fact]
+    public void Ocr_text_participates_in_kind_and_time_filters_like_other_fields()
+    {
+        var entry = ImageWithOcr("total 12345");
+
+        var hits = SearchQuery.Filter(new[] { entry }, "12345", kind: ClipKind.Image, sinceUtcMs: 0).ToList();
+
+        Assert.Single(hits);
+        Assert.Empty(SearchQuery.Filter(new[] { entry }, "12345", kind: ClipKind.Text).ToList());
+    }
+}

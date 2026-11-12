@@ -47,3 +47,20 @@ public interface IThumbnailProvider
     /// <summary>Creates a thumbnail for a validated image payload; null when impossible.</summary>
     ThumbnailResult? TryCreate(ClipboardPayload payload, int width, int height, string contentHash);
 }
+
+/// <summary>OCR result for one image payload (docs/00 §5.2 P2: OCR 图片文字搜索).</summary>
+public sealed record OcrRecognition(string Text, string LanguageTag);
+
+/// <summary>
+/// Local OCR contract. Implementations run entirely on-device; when the machine
+/// has no OCR language pack the provider reports unavailable and callers must
+/// degrade gracefully without touching the capture chain.
+/// </summary>
+public interface IOcrProvider
+{
+    /// <summary>True when at least one OCR language is installed on this machine.</summary>
+    bool IsAvailable { get; }
+
+    /// <summary>Recognises text in a PNG image; null when OCR is unavailable or nothing was read.</summary>
+    Task<OcrRecognition?> RecognizeAsync(byte[] pngBytes, CancellationToken cancellationToken);
+}

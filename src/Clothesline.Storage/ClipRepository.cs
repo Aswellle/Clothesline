@@ -86,7 +86,7 @@ public sealed class ClipRepository : IClipRepository
         cmd.CommandText = """
             SELECT id, fingerprint, kind, preview_text, display_title, source_name,
                    source_executable, copied_at_utc, last_copied_at_utc, pinned,
-                   payload_bytes, thumbnail_relative_path, file_list_json
+                   payload_bytes, thumbnail_relative_path, file_list_json, ocr_text
             FROM clips
             ORDER BY pinned DESC, last_copied_at_utc DESC
             LIMIT $limit;
@@ -102,7 +102,7 @@ public sealed class ClipRepository : IClipRepository
         cmd.CommandText = """
             SELECT id, fingerprint, kind, preview_text, display_title, source_name,
                    source_executable, copied_at_utc, last_copied_at_utc, pinned,
-                   payload_bytes, thumbnail_relative_path, file_list_json
+                   payload_bytes, thumbnail_relative_path, file_list_json, ocr_text
             FROM clips
             ORDER BY pinned DESC, last_copied_at_utc DESC;
             """;
@@ -116,7 +116,7 @@ public sealed class ClipRepository : IClipRepository
         cmd.CommandText = """
             SELECT id, fingerprint, kind, preview_text, display_title, source_name,
                    source_executable, copied_at_utc, last_copied_at_utc, pinned,
-                   payload_bytes, thumbnail_relative_path, file_list_json
+                   payload_bytes, thumbnail_relative_path, file_list_json, ocr_text
             FROM clips WHERE id = $id;
             """;
         cmd.Parameters.AddWithValue("$id", id.ToString());
@@ -131,7 +131,7 @@ public sealed class ClipRepository : IClipRepository
         cmd.CommandText = """
             SELECT id, fingerprint, kind, preview_text, display_title, source_name,
                    source_executable, copied_at_utc, last_copied_at_utc, pinned,
-                   payload_bytes, thumbnail_relative_path, file_list_json
+                   payload_bytes, thumbnail_relative_path, file_list_json, ocr_text
             FROM clips WHERE fingerprint = $fp;
             """;
         cmd.Parameters.AddWithValue("$fp", fingerprint);
@@ -144,6 +144,18 @@ public sealed class ClipRepository : IClipRepository
         using var connection = _database.OpenConnection();
         Execute(connection, null, "UPDATE clips SET pinned = $pinned WHERE id = $id;",
             ("$pinned", pinned ? 1L : 0L),
+            ("$id", id.ToString()));
+    }
+
+    /// <summary>
+    /// Stores locally recognised OCR text for an image card (docs/00 §5.2 P2).
+    /// Runs after capture on a background worker; never touches other columns.
+    /// </summary>
+    public void SetOcrText(Guid id, string? ocrText)
+    {
+        using var connection = _database.OpenConnection();
+        Execute(connection, null, "UPDATE clips SET ocr_text = $ocr WHERE id = $id;",
+            ("$ocr", ocrText),
             ("$id", id.ToString()));
     }
 
@@ -246,7 +258,7 @@ public sealed class ClipRepository : IClipRepository
         cmd.CommandText = """
             SELECT id, fingerprint, kind, preview_text, display_title, source_name,
                    source_executable, copied_at_utc, last_copied_at_utc, pinned,
-                   payload_bytes, thumbnail_relative_path, file_list_json
+                   payload_bytes, thumbnail_relative_path, file_list_json, ocr_text
             FROM clips
             ORDER BY pinned DESC, last_copied_at_utc DESC;
             """;
@@ -279,9 +291,9 @@ public sealed class ClipRepository : IClipRepository
         Execute(connection, transaction, """
             INSERT INTO clips (id, fingerprint, kind, preview_text, display_title, source_name,
                                source_executable, copied_at_utc, last_copied_at_utc, pinned,
-                               payload_bytes, thumbnail_relative_path, file_list_json)
+                               payload_bytes, thumbnail_relative_path, file_list_json, ocr_text)
             VALUES ($id, $fp, $kind, $preview, $title, $src, $srcexe, $copied, $last, $pinned,
-                    $bytes, $thumb, $files);
+                    $bytes, $thumb, $files, $ocr);
             """,
             ("$id", entry.Id.ToString()),
             ("$fp", entry.Fingerprint),
@@ -295,7 +307,8 @@ public sealed class ClipRepository : IClipRepository
             ("$pinned", entry.Pinned ? 1L : 0L),
             ("$bytes", entry.PayloadBytes),
             ("$thumb", entry.ThumbnailRelativePath),
-            ("$files", entry.FileListJson));
+            ("$files", entry.FileListJson),
+            ("$ocr", entry.OcrText));
     }
 
     private static void InsertFormatsCore(SqliteConnection connection, SqliteTransaction transaction, Guid clipId, IReadOnlyList<ClipFormatRecord> formats)
@@ -356,6 +369,7 @@ public sealed class ClipRepository : IClipRepository
                 PayloadBytes = reader.GetInt64(10),
                 ThumbnailRelativePath = reader.IsDBNull(11) ? null : reader.GetString(11),
                 FileListJson = reader.IsDBNull(12) ? null : reader.GetString(12),
+                OcrText = reader.IsDBNull(13) ? null : reader.GetString(13),
             });
         }
 

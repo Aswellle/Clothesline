@@ -40,7 +40,7 @@ public static class StorageBootstrapper
 /// </summary>
 public sealed class SqliteDatabase
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private readonly string _databaseFile;
 
@@ -139,6 +139,13 @@ public sealed class SqliteDatabase
                     );
                     """, transaction);
                 Execute(connection, "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);", transaction);
+            }
+
+            if (fromVersion < 2)
+            {
+                // v2: local OCR text of image cards (docs/00 §5.2 P2). Nullable;
+                // rows keep working when the OCR feature never ran.
+                Execute(connection, "ALTER TABLE clips ADD COLUMN ocr_text TEXT;", transaction);
             }
 
             Execute(connection, $"PRAGMA user_version = {CurrentSchemaVersion};", transaction);

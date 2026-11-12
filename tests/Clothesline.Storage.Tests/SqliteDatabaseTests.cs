@@ -31,7 +31,7 @@ public sealed class TempStorage : IDisposable
 public class SqliteDatabaseTests
 {
     [Fact]
-    public void Initialize_creates_schema_with_user_version_1()
+    public void Initialize_creates_the_current_schema()
     {
         using var storage = new TempStorage();
         var db = new SqliteDatabase(storage.Paths.DatabaseFile);
@@ -51,7 +51,7 @@ public class SqliteDatabaseTests
             }
         }
 
-        Assert.Equal(1, version);
+        Assert.Equal(SqliteDatabase.CurrentSchemaVersion, version);
         Assert.Contains("clips", tables);
         Assert.Contains("clip_formats", tables);
         Assert.Contains("settings", tables);

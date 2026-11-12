@@ -36,6 +36,13 @@ public static class SearchQuery
             return true;
         }
 
+        // OCR text makes image cards searchable by the words inside them
+        // (docs/00 §5.2 P2). It is local-only content, searched like any other.
+        if (Contains(entry.OcrText, normalizedQuery))
+        {
+            return true;
+        }
+
         if (entry.FileListJson is not null && Contains(entry.FileListJson, normalizedQuery))
         {
             return true;

@@ -45,6 +45,9 @@ public sealed class ClipEntry
     /// <summary>JSON array of file paths for Files kind.</summary>
     public string? FileListJson { get; set; }
 
+    /// <summary>Locally OCR'd text of an image card (optional feature, docs/00 §5.2); searchable.</summary>
+    public string? OcrText { get; set; }
+
     public IReadOnlyList<ClipFormatRecord> Formats { get; set; } = Array.Empty<ClipFormatRecord>();
 
     public const string SourceUnknown = "Unknown";
