@@ -141,6 +141,7 @@ public class ClipProjectionTests
 
         Assert.Equal("PDF", p.FilePrimaryBadge.Label);
         Assert.Equal(2, p.FileCount);
+        Assert.True(p.HasMultipleFiles);
         Assert.True(p.ShowFilePathPreview);
         Assert.Contains("report.pdf", p.FilePathPreview);
         Assert.Equal(new[] { "PDF", "音视频" }, p.FileBadges.Select(b => b.Label));
@@ -156,6 +157,7 @@ public class ClipProjectionTests
         Assert.Equal("1 个文件", p.FileSummaryText);
         Assert.Empty(p.FileBadges);
         Assert.Equal("文件", p.FilePrimaryBadge.Label);
+        Assert.False(p.HasMultipleFiles);
         Assert.True(p.FileNamesHidden);
         Assert.False(p.ShowFilePathPreview);
         Assert.DoesNotContain("report", p.FilePathPreview);

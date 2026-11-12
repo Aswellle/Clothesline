@@ -32,6 +32,7 @@ public sealed record ClipProjection
     public required bool ShowFilePathPreview { get; init; }
     public required bool FileNamesHidden { get; init; }
     public required int FileCount { get; init; }
+    public required bool HasMultipleFiles { get; init; }
     public required FileKindInfo.Badge FilePrimaryBadge { get; init; }
     public required string MissingFilesLabel { get; init; }
     public required bool HasMissingFiles { get; init; }
@@ -129,6 +130,7 @@ public sealed record ClipProjection
             ShowFilePathPreview = !fileNamesHidden && filePathPreview.Length > 0,
             FileNamesHidden = fileNamesHidden,
             FileCount = fileCount,
+            HasMultipleFiles = fileCount > 1,
             FilePrimaryBadge = primaryBadge,
             MissingFilesLabel = missingLabel,
             HasMissingFiles = hasMissing,

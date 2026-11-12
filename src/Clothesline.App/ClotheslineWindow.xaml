@@ -34,6 +34,7 @@
         <app:KindToVisibilityConverter x:Key="KindToVisibility" />
         <app:AvailableToVisibilityConverter x:Key="AvailableToVisibility" />
         <app:FileBadgesToVisibilityConverter x:Key="FileBadgesToVisibility" />
+        <app:FileBadgeBrushConverter x:Key="FileBadgeBrush" />
 
         <!-- Round chip for the overflow chevrons; subtle until hovered. -->
         <Style x:Key="ScrollHintButton" TargetType="Button">
@@ -327,18 +328,50 @@
                                            Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}, ConverterParameter=invert}" />
                             </Grid>
 
-                            <!-- Files: leading icon, name, count, missing warning -->
+                            <!-- Files: representative cover, name, count, missing warning -->
                             <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Files}">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="22"
-                                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                    <!--
+                                        A real preview would require reading the
+                                        source file, which Clothesline never does.
+                                        The stack of type-coloured covers is the
+                                        deliberate empty state for that slot.
+                                    -->
+                                    <Grid Width="52" Height="64" VerticalAlignment="Top"
+                                          ToolTip="类型封面占位：不读取源文件，只显示文件类型">
+                                        <Border Width="52" Height="64" CornerRadius="7" Margin="4,-4,0,0"
+                                                Background="{Binding FilePrimaryBadge, Converter={StaticResource FileBadgeBrush}, ConverterParameter=soft}"
+                                                Opacity="0.6"
+                                                Visibility="{Binding HasMultipleFiles, Converter={StaticResource BoolToVisibility}}" />
+                                        <Border Width="52" Height="64" CornerRadius="7"
+                                                Background="{Binding FilePrimaryBadge, Converter={StaticResource FileBadgeBrush}, ConverterParameter=soft}"
+                                                BorderBrush="{Binding FilePrimaryBadge, Converter={StaticResource FileBadgeBrush}}"
+                                                BorderThickness="1">
+                                            <Grid>
+                                                <Path Data="M 38,0 L 52,14 L 38,14 Z"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                      Fill="{Binding FilePrimaryBadge, Converter={StaticResource FileBadgeBrush}}"
+                                                      Opacity="0.28" />
+                                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                            Margin="0,4,0,0">
+                                                    <TextBlock Text="{Binding FilePrimaryBadge.Glyph}"
+                                                               FontFamily="Segoe MDL2 Assets" FontSize="19"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{Binding FilePrimaryBadge, Converter={StaticResource FileBadgeBrush}}" />
+                                                    <TextBlock Text="{Binding FilePrimaryBadge.Label}" FontSize="8.5"
+                                                               Margin="0,3,0,0" HorizontalAlignment="Center"
+                                                               Foreground="{Binding FilePrimaryBadge, Converter={StaticResource FileBadgeBrush}}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
                                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding FileSummary}" FontSize="13" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextBrush}"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="176" />
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="160" />
                                         <TextBlock Text="{Binding FilePathPreview}" FontSize="10.5" Margin="0,2,0,0"
                                                    Foreground="{DynamicResource SubtleTextBrush}"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="176"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="160"
                                                    Visibility="{Binding ShowFilePathPreview, Converter={StaticResource BoolToVisibility}}" />
                                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0"
                                                     Visibility="{Binding FileNamesHidden, Converter={StaticResource BoolToVisibility}}">

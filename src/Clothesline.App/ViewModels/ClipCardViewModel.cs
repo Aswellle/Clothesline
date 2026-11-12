@@ -33,6 +33,7 @@ public sealed class ClipCardViewModel
         ShowFilePathPreview = projection.ShowFilePathPreview;
         FileNamesHidden = projection.FileNamesHidden;
         FileCount = projection.FileCount;
+        HasMultipleFiles = projection.HasMultipleFiles;
         FilePrimaryBadge = projection.FilePrimaryBadge;
         MissingFilesLabel = projection.MissingFilesLabel;
         HasMissingFiles = projection.HasMissingFiles;
@@ -64,6 +65,7 @@ public sealed class ClipCardViewModel
     public bool ShowFilePathPreview { get; }
     public bool FileNamesHidden { get; }
     public int FileCount { get; }
+    public bool HasMultipleFiles { get; }
     public FileKindInfo.Badge FilePrimaryBadge { get; }
     public string MissingFilesLabel { get; }
     public bool HasMissingFiles { get; }

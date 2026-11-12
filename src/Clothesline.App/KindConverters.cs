@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Media;
 using Clothesline.Core;
 
 namespace Clothesline.App;
@@ -57,6 +58,50 @@ public sealed class FileBadgesToVisibilityConverter : IValueConverter
         value is System.Collections.IEnumerable badges && badges.GetEnumerator().MoveNext()
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Low-saturation accent or tint for a file-kind badge, so the cover tile
+/// hints at the document type without needing a real preview. Converter
+/// parameter "soft" selects the background tint; anything else is the accent.
+/// </summary>
+public sealed class FileBadgeBrushConverter : IValueConverter
+{
+    private static readonly (string Accent, string Soft) Fallback = ("#2F6299", "#E7EFF8");
+
+    private static readonly Dictionary<string, (string Accent, string Soft)> Palette =
+        new(StringComparer.Ordinal)
+        {
+            ["PDF"] = ("#B23B32", "#FBEAE8"),
+            ["文档"] = ("#2F6299", "#E7EFF8"),
+            ["表格"] = ("#1E7A46", "#E6F4EC"),
+            ["演示"] = ("#B25E09", "#FDF0E1"),
+            ["图片"] = ("#7A4BA6", "#F2EAF9"),
+            ["音视频"] = ("#0F7C8C", "#E4F5F7"),
+            ["压缩包"] = ("#8A6D1F", "#F8F0DA"),
+            ["安装包"] = ("#5C616B", "#EEF0F3"),
+            ["代码"] = ("#44546A", "#E9EDF4"),
+            ["文件"] = Fallback,
+        };
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var label = value switch
+        {
+            FileKindInfo.Badge badge => badge.Label,
+            string text => text,
+            _ => string.Empty,
+        };
+
+        var (accent, soft) = Palette.TryGetValue(label, out var pair) ? pair : Fallback;
+        var hex = parameter as string == "soft" ? soft : accent;
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
