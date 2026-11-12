@@ -19,6 +19,7 @@ public class ShelfDropIngestionTests
 
         Assert.Equal(0, sink.Calls);
         Assert.Equal("没有可识别的拖入内容", status.Message);
+        Assert.Equal(ToastCategory.Warning, status.Category);
         Assert.True(status.Sticky);
     }
 
@@ -54,6 +55,7 @@ public class ShelfDropIngestionTests
         await new ShelfDropIngestion(sink, status.Record).HandleAsync(data);
 
         Assert.Equal("拖入内容未采集", status.Message);
+        Assert.Equal(ToastCategory.Failure, status.Category);
         Assert.True(status.Sticky);
     }
 
@@ -68,6 +70,7 @@ public class ShelfDropIngestionTests
         await new ShelfDropIngestion(sink, status.Record).HandleAsync(data);
 
         Assert.Equal("拖入内容未采集", status.Message);
+        Assert.Equal(ToastCategory.Failure, status.Category);
         Assert.True(status.Sticky);
     }
 
@@ -111,11 +114,14 @@ public class ShelfDropIngestionTests
     {
         public string? Message { get; private set; }
 
+        public ToastCategory Category { get; private set; }
+
         public bool Sticky { get; private set; }
 
-        public void Record(string message, bool sticky)
+        public void Record(string message, ToastCategory category, bool sticky)
         {
             Message = message;
+            Category = category;
             Sticky = sticky;
         }
     }
