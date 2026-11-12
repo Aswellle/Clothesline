@@ -113,6 +113,12 @@ public static partial class CodeSnippet
         }
 
         var signals = 0;
+        if (candidate.StartsWith('{') || candidate.StartsWith('['))
+        {
+            // Nothing but structured data begins a text paste with a brace.
+            signals++;
+        }
+
         if (candidate.Contains('{') && candidate.Contains('}'))
         {
             signals++;

@@ -59,6 +59,15 @@ public class CodeSnippetTests
         Assert.Equal("JavaScript", CodeSnippet.GuessLanguage(js));
     }
 
+    [Fact]
+    public void Single_line_json_is_still_recognised()
+    {
+        const string json = "{ \"name\": \"clothesline\", \"ports\": [8080, 9090] }";
+
+        Assert.True(CodeSnippet.IsCode(json));
+        Assert.Equal("JSON", CodeSnippet.GuessLanguage(json));
+    }
+
     [Theory]
     [InlineData("This is a normal paragraph about work. It has several sentences and no code markers at all, so it should stay a plain text card even when it is fairly long and wraps over two lines of prose.")]
     [InlineData("hello world")]
