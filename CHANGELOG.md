@@ -5,6 +5,19 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-13 ocr-ux round)
+
+- OCR becomes actionable: image cards gain "识别图中文字" (works on demand
+  even with background OCR off, results join search) and "复制识别文字"
+  (copies the recognised text); enabling OCR in settings backfills existing
+  image cards (bounded to 200).
+- The status toast has a real lifecycle: severity categories (success/info/
+  warning/failure) with tuned durations, a coloured severity strip, click-to-
+  dismiss on every toast, and a "点击关闭" hint on persistent failures — which
+  now hold the shelf for at most 30 seconds instead of indefinitely.
+
+Unreleased]
+
 ### Added (2026-11-13 ocr round)
 
 - Image text search (docs/01 §5 P2, ADR-012): an opt-in background worker

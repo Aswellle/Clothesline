@@ -8,11 +8,30 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 79 / Storage 30 / Windows 19 / Acceptance 47（E2E，需 opt-in），共 447
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 87 / Storage 30 / Windows 19 / Acceptance 47（E2E，需 opt-in），共 455
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
   - SHA-256：`AAF811B4D35D5D6042658C75FF2A3543EECB7F799A702188675DD70DDD92222B`（2026-11-13 重新发布，含 OCR 模型，约 538 MB）
+
+## OCR 拓展与 Toast 生命周期（2026-11-13 第十六轮）
+
+- **OCR 能力拓展**：图片卡右键新增"识别图中文字"（按需单卡识别，未开启后台
+  OCR 也可用，结果进入搜索）与"复制识别文字"（有识别文本时显示，复制到剪贴
+  板并显示成功/失败提示）；开启 OCR 设置时自动回填存量图片卡（上限 200 张，
+  提示"已开始为 N 张历史图片识别文字"）。实机链路验证：识别 → 菜单切换 →
+  复制文本（剪贴板内容与画面一致）。
+- **Toast 生命周期重构**：新增 `ToastCategory`（Success/Info/Warning/Failure）
+  与 `ToastPolicy` 纯规则——分类时长（成功 2.4s / 信息 3.2s / 警告 5s /
+  失败 sticky），失败类持续存在但受 30 秒上限（不会永久钉住晾衣绳）；
+  所有提示可点击关闭（"点击关闭"提示只在持久性提示上显示）；左侧色条区分
+  严重级别；toast 关闭后恢复自动收起倒计时。全部状态调用点按语义归类
+  （复制/撤销=Success、暂停/恢复=Info、上限/不可用=Warning、采集失败/
+  快捷键冲突/监听失效=Failure）；UIA 可访问名随消息更新。
+- 验证：Core 272 / App 87（+ToastPolicy 4 项、回填 1 项、拖入类别断言）/ 
+  Storage 30 / Windows 19 + E2E 47 全部通过（共 455）；实机截图
+  `artifacts/evidence/ux-check/01–06`（成功提示、失败 sticky 色条与"点击关
+  闭"、点击消失、图片卡 OCR 菜单两项切换、复制识别文字剪贴板校验）。
 
 ## OCR 实施（2026-11-13 第十五轮）
 
