@@ -121,7 +121,7 @@ internal sealed class ClotheslineAppHost : IDisposable
         cmd.CommandText = """
             SELECT kind, preview_text, display_title, source_name, pinned,
                    payload_bytes, thumbnail_relative_path, file_list_json, fingerprint,
-                   ocr_text
+                   ocr_text, last_copied_at_utc
             FROM clips ORDER BY last_copied_at_utc DESC LIMIT 1;
             """;
         using var reader = cmd.ExecuteReader();
@@ -136,7 +136,8 @@ internal sealed class ClotheslineAppHost : IDisposable
                 reader.IsDBNull(6) ? null : reader.GetString(6),
                 reader.IsDBNull(7) ? null : reader.GetString(7),
                 reader.GetString(8),
-                reader.IsDBNull(9) ? null : reader.GetString(9))
+                reader.IsDBNull(9) ? null : reader.GetString(9),
+                reader.GetInt64(10))
             : null;
     }
 
@@ -227,5 +228,6 @@ internal sealed class ClotheslineAppHost : IDisposable
         string? ThumbnailRelativePath,
         string? FileListJson,
         string Fingerprint,
-        string? OcrText = null);
+        string? OcrText = null,
+        long LastCopiedAtUtcMs = 0);
 }

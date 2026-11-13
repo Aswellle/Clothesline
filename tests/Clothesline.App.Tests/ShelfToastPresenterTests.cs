@@ -172,6 +172,7 @@ public class ShelfToastPresenterTests
             try
             {
                 action();
+                Dispatcher.CurrentDispatcher.InvokeShutdown();
             }
             catch (Exception e)
             {
@@ -180,33 +181,51 @@ public class ShelfToastPresenterTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join();
+        if (!thread.Join(TimeSpan.FromSeconds(30)))
+        {
+            // .NET has no Thread.Abort; the thread leaks, but the run proceeds.
+            throw new TimeoutException("STA test thread did not finish within 30s.");
+        }
+
         if (failure is not null)
         {
-            throw failure;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
         }
     }
 
+    /// <summary>
+    /// Pumps the dispatcher until <paramref name="done"/> holds or the
+    /// timeout passes. The poll runs on a DispatcherTimer at a fixed cadence,
+    /// so the wait does not peg a core re-posting work as fast as the
+    /// dispatcher drains it.
+    /// </summary>
     private static void PumpUntil(Func<bool> done, int timeoutMs)
     {
         var frame = new DispatcherFrame { Continue = true };
         var watch = System.Diagnostics.Stopwatch.StartNew();
 
-        void Tick()
+        var poll = new System.Windows.Threading.DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(20),
+        };
+        poll.Tick += (_, _) =>
         {
             if (done() || watch.ElapsedMilliseconds > timeoutMs)
             {
+                poll.Stop();
                 frame.Continue = false;
             }
-            else
-            {
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background,
-                    (Action)Tick);
-            }
+        };
+        poll.Start();
+        try
+        {
+            Dispatcher.PushFrame(frame);
+        }
+        finally
+        {
+            poll.Stop();
         }
 
-        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, (Action)Tick);
-        Dispatcher.PushFrame(frame);
         if (!done())
         {
             throw new TimeoutException($"Condition not met within {timeoutMs}ms.");
