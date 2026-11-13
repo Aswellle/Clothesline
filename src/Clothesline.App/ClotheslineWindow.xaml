@@ -176,9 +176,16 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <!-- Header: type chip, pin badge, rich-text badge, time -->
+                        <!-- Header: badges on the left, time on the right. The
+                             badge panel is width-capped so four badges (类型 +
+                             代码/已脱敏/置顶/富文本) wrap instead of running
+                             under the time text (live-check finding). -->
                         <Grid Grid.Row="0">
-                            <StackPanel Orientation="Horizontal">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,4,0">
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="6,2">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding KindGlyph}" FontFamily="Segoe MDL2 Assets"
@@ -223,9 +230,9 @@
                                 </Border>
                             </StackPanel>
 
-                            <TextBlock Text="{Binding TimeText}" FontSize="10.5"
+                            <TextBlock Grid.Column="1" Text="{Binding TimeText}" FontSize="10.5"
                                        Foreground="{DynamicResource SubtleTextBrush}"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       VerticalAlignment="Center"
                                        Typography.NumeralAlignment="Tabular" />
                         </Grid>
 
@@ -300,7 +307,9 @@
 
                             <!-- Image: thumbnail with a hairline outline and a size badge -->
                             <Grid Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Image}">
-                                <Border Background="White" CornerRadius="8" Padding="3"
+                                <!-- Backdrop follows the surface brush so dark
+                                     theme never flashes a white rectangle. -->
+                                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="3"
                                         BorderBrush="{DynamicResource ImageOutlineBrush}" BorderThickness="1"
                                         HorizontalAlignment="Left" VerticalAlignment="Top"
                                         Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}}">
