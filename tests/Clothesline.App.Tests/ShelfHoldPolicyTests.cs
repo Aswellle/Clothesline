@@ -40,6 +40,14 @@ public class ShelfHoldPolicyTests
         Assert.False(ShelfHoldPolicy.ShouldArmCountdown(8, isShown: false, false, false, false));
     }
 
+    [Fact]
+    public void An_open_modal_confirmation_holds_the_shelf()
+    {
+        // The box is owned by the shelf: if the shelf hid on its countdown the
+        // box would lose that owner and drop behind the foreground app.
+        Assert.False(ShelfHoldPolicy.ShouldArmCountdown(8, true, false, false, false, modalOpen: true));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

@@ -476,17 +476,27 @@ public partial class App : Application
     /// </summary>
     private MessageBoxResult ShowConfirm(string text)
     {
+        var shelf = _shelfWindow is { IsLoaded: true } s && s.Visibility == Visibility.Visible ? s : null;
         var owner = _searchWindow is { IsLoaded: true } search && search.Visibility == Visibility.Visible
             ? (Window)search
-            : _shelfWindow is { IsLoaded: true } shelf && shelf.Visibility == Visibility.Visible
-                ? shelf
-                : null;
+            : shelf;
 
-        return owner is null
-            ? MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel,
-                MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None)
-            : MessageBox.Show(owner, text, "Clothesline", MessageBoxButton.OKCancel,
+        if (owner is null)
+        {
+            return MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel,
                 MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
+        }
+
+        try
+        {
+            shelf?.BeginModalHold();
+            return MessageBox.Show(owner, text, "Clothesline", MessageBoxButton.OKCancel,
+                MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
+        }
+        finally
+        {
+            shelf?.EndModalHold();
+        }
     }
 
     /// <summary>Deletes one history entry by id after confirmation; returns

@@ -33,6 +33,7 @@ public partial class ClotheslineWindow : Window
     private bool _isAnimatingHide;
     private bool _pointerOver;
     private bool _contextMenuOpen;
+    private bool _modalHold;
 
     public ClotheslineWindow(
         ClotheslineViewModel viewModel,
@@ -72,10 +73,28 @@ public partial class ClotheslineWindow : Window
         // tested — see the comment there about MouseLeave firing under an open
         // menu and Closed never reaching the window.
         if (ShelfHoldPolicy.ShouldArmCountdown(
-                _autoHideSeconds, _isShown, _pointerOver, _toast.IsSticky, _contextMenuOpen))
+                _autoHideSeconds, _isShown, _pointerOver, _toast.IsSticky, _contextMenuOpen, _modalHold))
         {
             _autoHideTimer.Start();
         }
+    }
+
+    /// <summary>
+    /// Holds the shelf while a modal dialog it owns is up. The box is owned by
+    /// this window so it stays above the topmost shelf; if the shelf hid on its
+    /// countdown mid-dialog the box would lose that owner and fall behind the
+    /// foreground app, leaving a destructive action stuck unanswered.
+    /// </summary>
+    public void BeginModalHold()
+    {
+        _modalHold = true;
+        _autoHideTimer.Stop();
+    }
+
+    public void EndModalHold()
+    {
+        _modalHold = false;
+        RestartAutoHide();
     }
 
     public ClotheslineViewModel ViewModel => _viewModel;
@@ -311,6 +330,7 @@ public partial class ClotheslineWindow : Window
         _toast.Clear();
         _isShown = false;
         _contextMenuOpen = false; // any popup dies with the shelf; drop the hold flag
+        _modalHold = false;
 
         if (Visibility != Visibility.Visible || _isAnimatingHide)
         {
