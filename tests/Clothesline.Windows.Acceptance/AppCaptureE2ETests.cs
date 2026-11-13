@@ -399,7 +399,7 @@ public class AppCaptureE2ETests
     }
 
     [RealClipboardFact]
-    public void File_list_over_the_100_path_limit_is_rejected()
+    public void File_list_over_the_100_path_limit_is_rejected_visibly()
     {
         using var temp = new TempDataRoot();
         using var host = temp.StartHost();
@@ -408,8 +408,11 @@ public class AppCaptureE2ETests
             .Select(i => $@"C:\e2e\limit\file-{i:D3}.txt")
             .ToArray();
         ClipboardDriver.SetHDrop(paths);
-        Thread.Sleep(1500);
 
+        // The rejection must be user-visible: the decision code reaches the log
+        // and the UI toast, not a silent no-card fall-through.
+        Assert.True(host.WaitForLogLine("file-list-too-many-paths"),
+            "over-limit file list was not reported as a user-visible failure");
         Assert.Equal(0, host.CountClips());
     }
 

@@ -218,6 +218,27 @@ internal sealed class ClotheslineAppHost : IDisposable
     public bool WaitForClipCount(int expected, TimeSpan? timeout = null) =>
         WaitFor(() => CountClips() == expected, timeout);
 
+    /// <summary>
+    /// Polls the host's decision log until a line containing <paramref name="text"/>
+    /// appears. The log carries decision codes only, so asserting a code here
+    /// proves the user-visible failure path ran without ever touching content.
+    /// </summary>
+    public bool WaitForLogLine(string text, TimeSpan? timeout = null)
+    {
+        var log = Path.Combine(DataRoot, "logs", "clothesline.log");
+        return WaitFor(() =>
+        {
+            try
+            {
+                return File.Exists(log) && File.ReadLines(log).Any(line => line.Contains(text));
+            }
+            catch (IOException)
+            {
+                return false; // log flush in progress
+            }
+        }, timeout);
+    }
+
     public sealed record QueryRow(
         string Kind,
         string? PreviewText,

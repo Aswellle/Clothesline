@@ -128,6 +128,21 @@ public sealed class NativeClipboardReader : IClipboardReader
 
             if (data is not null)
             {
+                // An over-limit file list must surface as a user-visible
+                // rejection right here: if the unreadable HDROP were left to
+                // the pipeline the generation would fall through to other
+                // formats and fail silently (no card, no toast).
+                if (formatId == ClipboardFormats.CfHDrop &&
+                    !FileDropParser.TryParse(data, out _, out var parseError))
+                {
+                    var decision = parseError == "too many paths"
+                        ? ClipboardAdmissionDecision.RejectedTooLarge
+                        : ClipboardAdmissionDecision.RejectedUnsupported;
+                    return new ReadOutcome(
+                        decision, before, before, ownerPid, Array.Empty<ClipboardPayload>(),
+                        parseError == "too many paths" ? "file-list-too-many-paths" : $"hdrop-unreadable:{parseError}");
+                }
+
                 payloads.Add(new ClipboardPayload(formatId, formatName, data));
             }
         }
