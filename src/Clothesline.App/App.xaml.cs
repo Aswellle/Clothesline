@@ -556,7 +556,14 @@ public partial class App : Application
         _lastRemoved = entry;
         if (previous is not null)
         {
-            await Task.Run(() => _payloads.DeletePayloads(previous.Id));
+            // The superseded copy is now unrecoverable: drop its payload files
+            // AND its thumbnail, otherwise the thumbnail lingers for the whole
+            // session (the startup sweep only runs on the next launch).
+            await Task.Run(() =>
+            {
+                _payloads.DeletePayloads(previous.Id);
+                _payloads.DeleteThumbnail(previous.ThumbnailRelativePath);
+            });
         }
 
         _tray?.UpdateMenu(BuildTrayMenu());
@@ -582,7 +589,8 @@ public partial class App : Application
                 if (existing is not null)
                 {
                     // Same content was captured again meanwhile: refresh it and
-                    // discard the removed copy's payload files.
+                    // discard the removed copy's payload files (and thumbnail —
+                    // the refreshed row keeps its own, this one is a duplicate).
                     repo.UpsertByFingerprint(new ClipEntry
                     {
                         Id = existing.Id,
@@ -592,6 +600,7 @@ public partial class App : Application
                         SourceExecutable = entry.SourceExecutable,
                     });
                     payloads.DeletePayloads(entry.Id);
+                    payloads.DeleteThumbnail(entry.ThumbnailRelativePath);
                 }
                 else
                 {
