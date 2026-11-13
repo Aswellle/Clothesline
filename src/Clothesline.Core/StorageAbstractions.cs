@@ -17,7 +17,10 @@ public interface IClipRepository
     IReadOnlyList<ClipEntry> GetAll();
     void SetPinned(Guid id, bool pinned);
     (IReadOnlyList<string> Paths, string? ThumbnailPath) Delete(Guid id);
-    (int Count, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned();
+    /// <summary>Deletes every unpinned entry. <c>PayloadCount</c> counts
+    /// payload files (a card with several formats yields several), and the
+    /// paths are what the caller must delete from disk.</summary>
+    (int PayloadCount, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned();
     IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths, string? ThumbnailPath)> ApplyRetention(RetentionOptions options);
     IReadOnlySet<Guid> GetAllIds();
     long GetTotalPayloadBytes();

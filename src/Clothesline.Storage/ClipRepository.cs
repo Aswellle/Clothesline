@@ -171,8 +171,13 @@ public sealed class ClipRepository : IClipRepository
         return (paths, thumbnail);
     }
 
-    /// <summary>Clears all unpinned entries; returns count, payload paths and thumbnails.</summary>
-    public (int Count, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned()
+    /// <summary>
+    /// Deletes every unpinned entry. Returns the payload files and thumbnails
+    /// that are now orphaned so the caller can remove them from disk; the
+    /// first element is the number of <em>payload files</em>, not cards (a
+    /// card with several formats yields several paths).
+    /// </summary>
+    public (int PayloadCount, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned()
     {
         using var connection = _database.OpenConnection();
         using var transaction = connection.BeginTransaction();
