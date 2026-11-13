@@ -83,12 +83,12 @@ public class FileKindInfoTests
 public class DragExportNamesTests
 {
     [Fact]
-    public void ImageFileName_uses_a_local_timestamp_and_id_prefix()
+    public void ImageFileName_uses_a_local_timestamp_and_session_prefix()
     {
-        var id = Guid.Parse("0123456789abcdef4231987654321001");
+        var session = Guid.Parse("0123456789abcdef4231987654321001");
         var utc = new DateTimeOffset(2026, 11, 12, 5, 30, 15, TimeSpan.Zero);
 
-        var name = DragExportNames.ImageFileName(utc.ToUnixTimeMilliseconds(), id);
+        var name = DragExportNames.ImageFileName(utc.ToUnixTimeMilliseconds(), session);
 
         Assert.StartsWith("图片_", name);
         Assert.EndsWith(".png", name);
@@ -104,6 +104,20 @@ public class DragExportNamesTests
         Assert.NotEqual(
             DragExportNames.ImageFileName(ms, Guid.NewGuid()),
             DragExportNames.ImageFileName(ms, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Repeated_drags_of_the_same_card_never_collide()
+    {
+        // The live-check regression: the same entry dragged twice minted the
+        // same name, so the second drop raised an Explorer replace dialog.
+        var utc = new DateTimeOffset(2026, 11, 12, 5, 30, 15, TimeSpan.Zero);
+        var ms = utc.ToUnixTimeMilliseconds();
+        var names = Enumerable.Range(0, 64)
+            .Select(_ => DragExportNames.ImageFileName(ms, Guid.NewGuid()))
+            .ToHashSet();
+
+        Assert.Equal(64, names.Count);
     }
 }
 

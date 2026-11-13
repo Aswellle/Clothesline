@@ -67,13 +67,18 @@ public sealed class CardDragService
             return null;
         }
 
+        // Per-drag identity for export naming: every drag must mint a fresh
+        // file so a second drop never collides with the first one on the target.
+        var dragStartedAtUtcMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var dragSession = Guid.NewGuid();
+
         try
         {
             return card.Kind switch
             {
                 ClipKind.Text or ClipKind.Link or ClipKind.Color => BuildText(entry, cancellationToken),
                 ClipKind.Files => BuildFiles(entry, cancellationToken),
-                ClipKind.Image => BuildImage(entry, cancellationToken),
+                ClipKind.Image => BuildImage(entry, dragStartedAtUtcMs, dragSession, cancellationToken),
                 _ => null,
             };
         }
@@ -129,7 +134,7 @@ public sealed class CardDragService
         return drop;
     }
 
-    private DataObject? BuildImage(ClipEntry entry, CancellationToken cancellationToken)
+    private DataObject? BuildImage(ClipEntry entry, long dragStartedAtUtcMs, Guid dragSession, CancellationToken cancellationToken)
     {
         foreach (var format in entry.Formats)
         {
@@ -152,13 +157,10 @@ public sealed class CardDragService
 
             var dir = Path.Combine(Path.GetTempPath(), DragDirectoryName);
             Directory.CreateDirectory(dir);
-            var tempFile = Path.Combine(dir, DragExportNames.ImageFileName(entry.LastCopiedAtUtcMs, entry.Id));
-            // Reuse an existing export when the bytes have not changed so a
-            // repeated drag does not rewrite the file under a chat upload.
-            if (!File.Exists(tempFile) || new FileInfo(tempFile).Length != pngBytes.Length)
-            {
-                File.WriteAllBytes(tempFile, pngBytes);
-            }
+            // The per-drag name means this file is never rewritten by a later
+            // drag — a chat upload already reading it keeps a stable source.
+            var tempFile = Path.Combine(dir, DragExportNames.ImageFileName(dragStartedAtUtcMs, dragSession));
+            File.WriteAllBytes(tempFile, pngBytes);
 
             var drop = new DataObject();
             // File drop list: chat windows and file managers accept the image
