@@ -1,6 +1,8 @@
 namespace Clothesline.App;
 
-/// <summary>Severity class of a status toast; drives colour, duration and dismissal.</summary>
+/// <summary>Severity class of a status toast; drives duration, whether it
+/// holds the shelf, and the dismissal hint. There is no colour channel: the
+/// plain text pill encodes severity only through persistence.</summary>
 public enum ToastCategory
 {
     /// <summary>Operation succeeded (copy, undo, restore).</summary>
@@ -17,15 +19,31 @@ public enum ToastCategory
 }
 
 /// <summary>
-/// Pure toast lifecycle rules (docs/06 UX): each category gets a duration
-/// tuned to how long its message takes to read, failures hold the shelf until
-/// the user dismisses them but never forever (a 30s cap prevents a dead toast
-/// from pinning the shelf open), and every toast is click-dismissable.
+/// The single authority for how a toast presents (docs/06 UX): each category
+/// gets a duration tuned to how long its message takes to read, only
+/// failures persist beyond dismissal, and persistence — not colour — is the
+/// severity signal. Every toast is click-dismissable.
 /// </summary>
 public static class ToastPolicy
 {
     /// <summary>How long a sticky failure may hold the shelf open without interaction.</summary>
     public const double StickyCapSeconds = 30;
+
+    /// <summary>
+    /// The presentation of one toast: how long it stays, whether it holds the
+    /// shelf open, and the dismissal hint shown when it does.
+    /// </summary>
+    public readonly record struct Presentation(
+        double DurationSeconds,
+        bool HoldsShelf,
+        string? Hint);
+
+    /// <summary>Resolves the presentation for a status; the category alone
+    /// decides everything.</summary>
+    public static Presentation For(ToastCategory category) => new(
+        DurationSeconds(category),
+        category == ToastCategory.Failure,
+        category == ToastCategory.Failure ? "点击关闭" : null);
 
     public static double DurationSeconds(ToastCategory category) => category switch
     {

@@ -47,16 +47,19 @@ public sealed class ShelfToastPresenter
         _timer?.Stop();
         _timer = null;
 
+        // The category is the single authority: a sticky request from a
+        // non-failure call site is dropped by policy, not by this presenter.
+        var presentation = ToastPolicy.For(category);
         _message = message;
         _text.Text = message;
         System.Windows.Automation.AutomationProperties.SetName(_toast, message);
-        ApplyCategory(category);
+        ApplyCategory(presentation);
         _toast.Visibility = Visibility.Visible;
-        IsSticky = ToastPolicy.IsSticky(sticky, category);
+        IsSticky = presentation.HoldsShelf;
 
         var timer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(ToastPolicy.DurationSeconds(category)),
+            Interval = TimeSpan.FromSeconds(presentation.DurationSeconds),
         };
         timer.Tick += (_, _) =>
         {
@@ -104,9 +107,9 @@ public sealed class ShelfToastPresenter
         }
     }
 
-    private void ApplyCategory(ToastCategory category)
+    private void ApplyCategory(ToastPolicy.Presentation presentation)
     {
-        _hint.Text = ToastPolicy.Hint(category, sticky: true) ?? string.Empty;
+        _hint.Text = presentation.Hint ?? string.Empty;
         _hint.Visibility = string.IsNullOrEmpty(_hint.Text) ? Visibility.Collapsed : Visibility.Visible;
     }
 }
