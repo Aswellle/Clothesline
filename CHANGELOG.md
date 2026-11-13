@@ -5,6 +5,24 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-14 drag ghost)
+
+- Card drags now carry an Explorer-style preview stuck to the cursor for the
+  whole drag (ADR-014): a semi-transparent panel showing the thumbnail plus
+  size for images, a type-coloured mini cover with name/count for files, the
+  swatch for colours and the first preview line for text/links, with the kind
+  badge underneath. It follows the cursor at the display's DPI, flips to the
+  other side near screen edges and never leaves the monitor. The window is
+  click-through (`WS_EX_TRANSPARENT|WS_EX_NOACTIVATE`), so it can never
+  intercept the drop, steal focus or show up in alt-tab.
+- The ghost is rendered from the same privacy-filtered card projection as the
+  shelf card: hidden thumbnails become the redacted placeholder, hidden file
+  paths reduce the ghost to "N 个文件" with a generic badge, and hidden
+  previews render no body text at all.
+- Placement is pure math (`DragGhostPlacement`, 8 unit tests), ghost content
+  is a tested projection (`DragGhostContent`, 14 unit tests), and the window
+  itself has STA smoke tests for theming, show/close and the double-end guard.
+
 ### Fixed (2026-11-13 second live-run round)
 
 - Dark theme no longer flashes a hardcoded white rectangle around image
