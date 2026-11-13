@@ -246,6 +246,7 @@ public partial class App : Application
         _hotkey = new GlobalHotkeyService();
         _hotkey.Activated += OnHotkeyActivated;
         _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}", sticky: true, category: ToastCategory.Failure));
+        _hotkey.HookInstallationFailed += (_, message) => _log?.Warn("hotkey", $"chord hook unavailable: degraded to RegisterHotKey ({message})");
         _hotkey.Start(new HotkeyCombination(_settings.HotkeyModifiers, _settings.HotkeyVirtualKey));
 
         _tray = new TrayIconService();
@@ -317,7 +318,11 @@ public partial class App : Application
 
     private void OnHotkeyActivated(object? sender, EventArgs e)
     {
-        Dispatcher.Invoke(() => EnsureShelfWindow().ToggleShelf());
+        // BeginInvoke, never Invoke: the ADR-015 chord hook raises this from a
+        // low-level keyboard hook whose callback must return immediately — a
+        // synchronous wait on the UI thread would stall input and get the
+        // hook removed by the system.
+        Dispatcher.BeginInvoke(() => EnsureShelfWindow().ToggleShelf());
     }
 
     private int _listenerRestarts;

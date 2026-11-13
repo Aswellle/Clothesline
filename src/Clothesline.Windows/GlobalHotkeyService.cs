@@ -34,6 +34,12 @@ public sealed class GlobalHotkeyService : IDisposable
     /// <summary>Raised when registration fails (e.g. conflict) with a diagnostic message.</summary>
     public event EventHandler<string>? RegistrationFailed;
 
+    /// <summary>Raised when the ADR-015 chord hook could not be installed. The
+    /// service keeps working via RegisterHotKey for non-UWP foregrounds.</summary>
+    public event EventHandler<string>? HookInstallationFailed;
+
+    private readonly ChordKeyboardHook _chordHook = new();
+
     public HotkeyCombination? CurrentCombination => _currentHotkeyId >= 0 ? _currentCombination : null;
 
     public void Start(HotkeyCombination combination)
@@ -54,6 +60,14 @@ public sealed class GlobalHotkeyService : IDisposable
                 Name = "Clothesline.Hotkey",
             };
             _thread.Start();
+
+            // ADR-015: the chord hook is the UWP-foreground fallback for the
+            // same combination. It swallows the chord itself, so RegisterHotKey
+            // never sees a second trigger and no dedup is needed.
+            _chordHook.ChordPressed += (_, e) => Activated?.Invoke(this, e);
+            _chordHook.InstallationFailed += (_, message) =>
+                HookInstallationFailed?.Invoke(this, message);
+            _chordHook.Start(combination);
         }
     }
 
@@ -93,6 +107,7 @@ public sealed class GlobalHotkeyService : IDisposable
             }
 
             _currentCombination = newCombination;
+            _chordHook.UpdateCombination(newCombination);
             return true;
         }
     }
@@ -263,5 +278,6 @@ public sealed class GlobalHotkeyService : IDisposable
 
         _disposed = true;
         Stop();
+        _chordHook.Dispose();
     }
 }
