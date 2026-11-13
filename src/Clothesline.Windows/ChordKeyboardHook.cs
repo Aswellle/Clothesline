@@ -18,6 +18,13 @@ public sealed class ChordKeyboardHook : IDisposable
 {
     private const string WindowClassName = "Clothesline_HotkeyHook_5c11";
 
+    /// <summary>The delegate identity handed to SetWindowsHookExW must live as
+    /// long as the hook: a collectable delegate is GC'd while the system still
+    /// calls it, and the next key press fails fast the whole process
+    /// (crash captured live in round 22). Static root + static instance ref.</summary>
+    private static readonly NativeMethods.LowLevelKeyboardProc HookProc = HookProcCore;
+    private static ChordKeyboardHook? _active;
+
     private readonly object _stateLock = new();
     private Thread? _thread;
     private uint _threadId;
@@ -124,8 +131,9 @@ public sealed class ChordKeyboardHook : IDisposable
         try
         {
             _selfHandle = GCHandle.Alloc(this);
+            _active = this;
             hook = NativeMethods.SetWindowsHookExW(
-                NativeMethods.WH_KEYBOARD_LL, HookProcCore, NativeMethods.GetModuleHandleW(null), 0);
+                NativeMethods.WH_KEYBOARD_LL, HookProc, NativeMethods.GetModuleHandleW(null), 0);
             if (hook == IntPtr.Zero)
             {
                 Running = false;
@@ -151,6 +159,11 @@ public sealed class ChordKeyboardHook : IDisposable
             lock (_stateLock)
             {
                 _hook = IntPtr.Zero;
+            }
+
+            if (ReferenceEquals(_active, this))
+            {
+                _active = null;
             }
 
             _selfHandle.Free();
@@ -180,7 +193,18 @@ public sealed class ChordKeyboardHook : IDisposable
         }
     }
 
-    private IntPtr HookProcCore(int nCode, IntPtr wParam, IntPtr lParam)
+    private static IntPtr HookProcCore(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        var self = _active;
+        if (self is null)
+        {
+            return NativeMethods.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+        }
+
+        return self.HookProcImpl(nCode, wParam, lParam);
+    }
+
+    private IntPtr HookProcImpl(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode >= 0)
         {
