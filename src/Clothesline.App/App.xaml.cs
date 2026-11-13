@@ -409,8 +409,8 @@ public partial class App : Application
             _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
             _shelfWindow.FullTextRequested += (_, card) => _ = OpenFullTextAsync(card);
             _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
-            _shelfWindow.OcrRequested += (_, card) => _ = RecognizeCardAsync(card);
-            _shelfWindow.CopyOcrTextRequested += (_, card) => _ = CopyOcrTextAsync(card);
+            _shelfWindow.OcrRequested += (_, card) => _ = GuardAsync(() => RecognizeCardAsync(card));
+            _shelfWindow.CopyOcrTextRequested += (_, card) => _ = GuardAsync(() => CopyOcrTextAsync(card));
             _shelfWindow.ShelfDropReceived += (_, data) => _ = dropIngestion.HandleAsync(data);
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
             _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
@@ -449,7 +449,7 @@ public partial class App : Application
 
         if (!pinAllowed || updated is null)
         {
-            ShowStatus("置顶数量已达上限", sticky: true, category: ToastCategory.Warning);
+            ShowStatus("置顶数量已达上限", category: ToastCategory.Warning);
             return;
         }
 
@@ -462,24 +462,56 @@ public partial class App : Application
 
     private Task DeleteCardAsync(ViewModels.ClipCardViewModel card) => DeleteByIdAsync(card.Id);
 
-    /// <summary>Deletes are confirmed modally; own the dialog to the search
-    /// window when it is open so the topmost panel cannot cover it.</summary>
     private MessageBoxResult ShowDeleteConfirm() =>
         ShowConfirm("确定删除这条历史吗？可在托盘菜单撤销一次。");
+
+    /// <summary>
+    /// Which window a confirmation box should be owned by. Pure so the rule
+    /// (search before shelf; a window mid exit-fade does not qualify; a
+    /// window that never loaded never qualifies) is testable without a
+    /// desktop. The search window outranks the shelf because the shelf stays
+    /// interactive while a search-owned box is up — the box must follow the
+    /// window the gesture came from.
+    /// </summary>
+    /// <param name="searchLoaded">The search window has finished loading.</param>
+    /// <param name="searchVisible">The search window is shown and not fading out.</param>
+    /// <param name="shelfLoaded">The shelf window has finished loading.</param>
+    /// <param name="shelfVisible">The shelf window is shown and not fading out.</param>
+    /// <returns>"search", "shelf", or null (no owner).</returns>
+    internal static string? ChooseConfirmOwner(
+        bool searchLoaded, bool searchVisible, bool shelfLoaded, bool shelfVisible)
+    {
+        if (searchLoaded && searchVisible)
+        {
+            return "search";
+        }
+
+        return shelfLoaded && shelfVisible ? "shelf" : null;
+    }
 
     /// <summary>
     /// Owns a confirmation box to the window the user is looking at. An
     /// ownerless box opened from the shelf (a topmost WS_EX_NOACTIVATE tool
     /// window) can land behind the foreground app, where the user never sees
     /// it and a destructive action silently never runs; an owned box always
-    /// sits above its owner and inherits its topmost state.
+    /// sits above its owner and inherits its topmost state. While the box is
+    /// up the shelf is held (and hides requested meanwhile are deferred), or
+    /// the box would lose its owner the same way.
     /// </summary>
     private MessageBoxResult ShowConfirm(string text)
     {
-        var shelf = _shelfWindow is { IsLoaded: true } s && s.Visibility == Visibility.Visible ? s : null;
-        var owner = _searchWindow is { IsLoaded: true } search && search.Visibility == Visibility.Visible
-            ? (Window)search
-            : shelf;
+        var ownerName = ChooseConfirmOwner(
+            _searchWindow is { IsLoaded: true },
+            _searchWindow is { Visibility: Visibility.Visible },
+            _shelfWindow is { IsLoaded: true },
+            _shelfWindow is { Visibility: Visibility.Visible, IsFadingOut: false });
+        var owner = ownerName switch
+        {
+            "search" => (Window?)_searchWindow,
+            "shelf" => _shelfWindow,
+            _ => null,
+        };
+        var shelf = _shelfWindow;
 
         if (owner is null)
         {
@@ -487,16 +519,9 @@ public partial class App : Application
                 MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
         }
 
-        try
-        {
-            shelf?.BeginModalHold();
-            return MessageBox.Show(owner, text, "Clothesline", MessageBoxButton.OKCancel,
-                MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
-        }
-        finally
-        {
-            shelf?.EndModalHold();
-        }
+        using var _ = shelf?.HoldForModal();
+        return MessageBox.Show(owner, text, "Clothesline", MessageBoxButton.OKCancel,
+            MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
     }
 
     /// <summary>Deletes one history entry by id after confirmation; returns
@@ -719,7 +744,7 @@ public partial class App : Application
         var text = await copyService.GetTextAsync(card.Id, CancellationToken.None);
         if (string.IsNullOrEmpty(text))
         {
-            ShowStatus("内容不可用", sticky: true, category: ToastCategory.Warning);
+            ShowStatus("内容不可用", category: ToastCategory.Warning);
             return;
         }
 
@@ -739,7 +764,7 @@ public partial class App : Application
         var png = await copyService.GetPreviewPngAsync(card.Id, CancellationToken.None);
         if (png is null)
         {
-            ShowStatus("图片不可用", sticky: true, category: ToastCategory.Warning);
+            ShowStatus("图片不可用", category: ToastCategory.Warning);
             return;
         }
 
@@ -781,20 +806,36 @@ public partial class App : Application
             repository.GetById(card.Id), payloads, CancellationToken.None));
         if (png is null)
         {
-            shelf.ShowStatus("图片不可用", sticky: true, category: ToastCategory.Warning);
+            shelf.ShowStatus("图片不可用", category: ToastCategory.Warning);
             return;
         }
 
         var recognition = await provider.RecognizeAsync(png, CancellationToken.None);
         if (recognition is null || string.IsNullOrWhiteSpace(recognition.Text))
         {
-            shelf.ShowStatus("未能识别出文字", sticky: true, category: ToastCategory.Warning);
+            shelf.ShowStatus("未能识别出文字", category: ToastCategory.Warning);
             return;
         }
 
         repository.SetOcrText(card.Id, recognition.Text);
         shelf.ShowStatus($"已识别 {recognition.Text.Length} 字，可搜索或复制", ToastCategory.Success);
         await RefreshCardsAsync();
+    }
+
+    /// <summary>
+    /// Wraps a fire-and-forget card action so an exception becomes a failure
+    /// toast instead of an unobserved task; the menu click cannot surface it.
+    /// </summary>
+    private async Task GuardAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception)
+        {
+            _shelfWindow?.ShowStatus("操作失败", sticky: true, category: ToastCategory.Failure);
+        }
     }
 
     /// <summary>Copies the recognised text of an image card to the clipboard.</summary>
@@ -811,7 +852,7 @@ public partial class App : Application
         var text = repository.GetById(card.Id)?.OcrText;
         if (string.IsNullOrEmpty(text))
         {
-            shelf.ShowStatus("该卡片还没有识别文字", sticky: true, category: ToastCategory.Warning);
+            shelf.ShowStatus("该卡片还没有识别文字", category: ToastCategory.Warning);
             return;
         }
 
