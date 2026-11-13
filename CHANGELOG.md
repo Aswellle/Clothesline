@@ -5,6 +5,27 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-13 second live-run round)
+
+- Dark theme no longer flashes a hardcoded white rectangle around image
+  thumbnails; the backdrop follows the surface brush.
+- Card header badges (类型/代码/已脱敏/置顶/富文本) no longer run underneath
+  the timestamp; the header is now a two-column layout with a width-capped
+  badge row.
+- A superseded one-level undo no longer leaks the previous removal's
+  thumbnail file for the whole session; the thumbnail now goes with its
+  payload files (both the supersede path and the recapture-while-undoing
+  path).
+- Search rows show a "文字识别" badge on images whose text was recognised
+  locally, so a text query matching a picture explains itself; the badge is
+  projection-tested to appear only for images with OCR text.
+
+### Added (2026-11-13 acceptance tooling)
+
+- `docs/ACCEPTANCE_CHECKLIST.md`: the full real-machine acceptance matrix
+  (scenarios, per-case expectations, edge cases) with the recorded results
+  and evidence of the 2026-11-13 live walkthrough.
+
 ### Fixed (2026-11-13 live-run + review round)
 
 - The shelf no longer disappears out from under its own popups, and a modal

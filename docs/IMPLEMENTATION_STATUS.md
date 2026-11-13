@@ -6,13 +6,43 @@
 
 - Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭，见第十四/十五轮），其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓；真实桌面验收项待用户实机执行
 - Latest commit: (见 git log)
-- Git status: clean
+- Git status: clean（tests/TestingFiles/ 为用户二进制，不入库）
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 112 / Storage 34 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 488
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 113 / Storage 35 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 490
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`A299629031B99FD5E03470699CA12A3BBC2BB97CB2813802A352437CF6A7BB30`（2026-11-13 重新发布，含 OCR 模型、无色条 toast 与保持状态机，约 538 MB）
+  - SHA-256：`5B3C75F173078CA36B4D05152D88F847EF25FED8CCA895CB9321339681A0C323`（2026-11-13 第二轮实机走查后重新发布，约 538 MB）
+
+## 实机验收清单与第二轮走查（2026-11-13 第二十轮）
+
+新增 `docs/ACCEPTANCE_CHECKLIST.md`：把「场景 · 用例 · 边界」一次列全（启动/托盘/
+热键、内容类型采集矩阵、15 组文件类型徽章、组合优先级、浏览视觉、复制粘贴、拖拽、
+查看器、搜索、设置、持久化/撤销、隐私边界、动效稳定性，共 13 组），并记录本轮
+computer-use + UIA + 坐标注入的逐组实机结果与截图
+（`artifacts/evidence/live-check/`，隔离数据根 `artifacts/live-check`）。
+
+本轮实测新覆盖：101 文件列表拒收、1.2 MiB 文本拒收提示上屏、三格式（Unicode+HTML+
+RTF）同库、text+PNG 优先级、15 组文件徽章逐卡核对、托盘菜单暂停/恢复采集（暂停期间
+复制不入库、恢复后入库，DB 核验）、连续删除 + 托盘撤销（DB 核验）、深色/浅色主题与
+靛蓝绳色、OCR 开关保存→存量回填→真实引擎识别（`ocr: done chars=15`）、OCR 文本命中
+搜索、搜索窗 Ctrl+P 置顶（DB 核验）、删除确认框/清空确认框归属与取消两路。
+
+走查中发现并修复（各有提交与测试）：
+
+- 深色主题下图片缩略图外框是硬编码白色 → 跟随 `SurfaceBrush`。
+- 卡片头部徽章行会顶到时间文本下方 → 两列 Grid，徽章列受限。
+- 连续删除时被取代的撤销槽位泄漏缩略图文件（整个会话）→ 撤销取代路径与
+  "撤销时同内容已再采集"路径同步删除缩略图。
+- 搜索行不显示图片为何命中 → 新增"文字识别"徽标（投影层单测：仅带 OCR 文本的图片）。
+
+受限未自动化（待用户实机验收）：OLE 拖出（合成注入无法触发 DoDragDrop，代码路径有
+单测）、多显示器混合 DPI、任务栏四周停靠、200% 缩放、减少动态效果、自动粘贴在提权/
+UWP/RDP 目标下的行为、锁屏/RDP 恢复。
+
+验证：Core 272 / App 113 / Storage 35 / Windows 19 = 439 全绿（Debug 与 Release），
+E2E 51 项 opt-in 跳过；便携包重发布 + 重打包，`--smoke-exit` = 0，
+新 ZIP SHA-256 见"当前状态"。
 
 ## 测试架构改进（2026-11-13 第十九轮）
 
