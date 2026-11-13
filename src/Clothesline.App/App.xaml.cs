@@ -464,17 +464,29 @@ public partial class App : Application
 
     /// <summary>Deletes are confirmed modally; own the dialog to the search
     /// window when it is open so the topmost panel cannot cover it.</summary>
-    private MessageBoxResult ShowDeleteConfirm()
-    {
-        var text = "确定删除这条历史吗？可在托盘菜单撤销一次。";
-        if (_searchWindow is { IsLoaded: true } open && open.Visibility == Visibility.Visible)
-        {
-            return MessageBox.Show(open, text, "Clothesline", MessageBoxButton.OKCancel,
-                MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
-        }
+    private MessageBoxResult ShowDeleteConfirm() =>
+        ShowConfirm("确定删除这条历史吗？可在托盘菜单撤销一次。");
 
-        return MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel,
-            MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
+    /// <summary>
+    /// Owns a confirmation box to the window the user is looking at. An
+    /// ownerless box opened from the shelf (a topmost WS_EX_NOACTIVATE tool
+    /// window) can land behind the foreground app, where the user never sees
+    /// it and a destructive action silently never runs; an owned box always
+    /// sits above its owner and inherits its topmost state.
+    /// </summary>
+    private MessageBoxResult ShowConfirm(string text)
+    {
+        var owner = _searchWindow is { IsLoaded: true } search && search.Visibility == Visibility.Visible
+            ? (Window)search
+            : _shelfWindow is { IsLoaded: true } shelf && shelf.Visibility == Visibility.Visible
+                ? shelf
+                : null;
+
+        return owner is null
+            ? MessageBox.Show(text, "Clothesline", MessageBoxButton.OKCancel,
+                MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None)
+            : MessageBox.Show(owner, text, "Clothesline", MessageBoxButton.OKCancel,
+                MessageBoxImage.Question, MessageBoxResult.Cancel, MessageBoxOptions.None);
     }
 
     /// <summary>Deletes one history entry by id after confirmation; returns
@@ -571,9 +583,7 @@ public partial class App : Application
             return;
         }
 
-        var confirm = MessageBox.Show(
-            "确定清空所有未置顶的历史吗？此操作不可撤销。", "Clothesline",
-            MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        var confirm = ShowConfirm("确定清空所有未置顶的历史吗？此操作不可撤销。");
         if (confirm != MessageBoxResult.OK)
         {
             return;
