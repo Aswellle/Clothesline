@@ -18,6 +18,20 @@ Format based on Keep a Changelog; versioning follows SemVer.
   with no severity colour bar, and an open card context menu keeps the shelf
   on screen until it closes.
 
+### Fixed (2026-11-13 live-run round)
+
+- The shelf no longer disappears out from under its own popups. Opening the
+  card menu fires MouseLeave, which used to re-arm the auto-hide countdown
+  under the menu; and because WPF raises the menu's Closed event inside the
+  popup, the hold is now released from the menu itself.
+- Destructive confirmations ("删除", "清空未置顶历史") are owned by the window
+  the user is looking at, and the shelf holds its countdown while the box is
+  up. Previously an ownerless box opened from the topmost, non-activating
+  shelf could open behind the foreground app, so clearing unpinned history
+  silently never ran.
+- Pinned rows, payload paths and thumbnails for "清空未置顶历史" are now
+  covered by tests, as is the payload/OCR survival of re-copying one image.
+
 ### Added (2026-11-13 ocr round)
 
 - Image text search (docs/01 §5 P2, ADR-012): an opt-in background worker

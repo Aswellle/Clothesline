@@ -8,11 +8,38 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 95 / Storage 30 / Windows 19 / Acceptance 49（E2E，需 opt-in），共 465
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 103 / Storage 33 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 478
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`D0551511C18353E633113D6A726C1644E61C8F9B0CBA2113630FBCC39A9F2743`（2026-11-13 重新发布，含 OCR 模型与无色条 toast，约 538 MB）
+  - SHA-256：`11C4267A58393F2076F37F72CF63B68E1BDC2EADF91B5EE5F1C00EFE254B31DC`（2026-11-13 重新发布，含 OCR 模型、无色条 toast 与弹窗保持修复，约 538 MB）
+
+## 实机联调修复（2026-11-13 第十七轮）
+
+用 computer use 驱动真实桌面走查，发现并修复两个只有实机才暴露的缺陷：
+
+- **弹窗把晾衣绳顶掉**：打开卡片右键菜单会触发 `MouseLeave`，倒计时在菜单
+  下方重新启动，晾衣绳连菜单一起消失；且 WPF 的 `Closed` 事件在 popup 窗口
+  内触发，窗口级处理器收不到。改为把"是否允许倒计时"抽成纯规则
+  `ShelfHoldPolicy`（悬停/sticky toast/菜单打开/模态框四个保持条件），由菜单
+  自身在 `Closed` 里释放保持。
+- **确认框跑到别的窗口后面**：删除与"清空未置顶历史"用的是无 owner 的
+  `MessageBox`；从置顶且不激活的晾衣绳弹出时会落在前台程序之后，用户根本看
+  不到，于是"清空"静默不执行。改为统一 `ShowConfirm`：owner 指向前台可见的
+  搜索窗或晾衣绳（被拥有者永远在其 owner 之上并继承 Topmost），并在框存续期
+  间对晾衣绳调用 `BeginModalHold`——`MessageBox.Show` 期间调度器仍在跑计时
+  器，否则晾衣绳会在框下自行收起，框随之失去 owner 再次下沉。
+
+实机走查覆盖（截图 `artifacts/evidence/ux-check/cua-*`）：托盘左键显示晾衣绳 /
+右键菜单（含"撤销最近移除"置灰与可用两态）、暂停采集与恢复（暂停期间复制不
+入库、恢复后入库）、置顶、查看全文窗口、图片预览窗（缩放 −/+/重置）、搜索窗
+（OCR 文本命中图片卡、Enter 复制出 DIB/DIBV5、Delete 确认框删除）、设置面板
+（OCR 开关保存 → 自动回填存量图片 → 真实引擎识别成功）、复制识别文字（剪贴
+板逐字一致）、清空未置顶历史（仅留置顶卡）、删除确认的"确定/取消"两路。
+
+新增测试：`ShelfHoldPolicyTests` 8 项（含菜单保持与模态保持）、
+`ClearUnpinnedTests` 3 项（置顶行保留、payload/缩略图路径上报）、OCR E2E 2 项
+（重复复制同图仍单卡且保留 OCR 文本、识别不改变 payload 字节/指纹/缩略图）。
 
 ## OCR 拓展与 Toast 生命周期（2026-11-13 第十六轮）
 
