@@ -524,6 +524,18 @@ public partial class ClotheslineWindow : Window
                 liftedCard.RenderTransform = System.Windows.Media.Transform.Identity;
             }
 
+            if (_dragInProgress)
+            {
+                // The OLE loop usually swallows the mouse-up: the release lands
+                // on the drop target, not the card, so Card_MouseLeftButtonUp
+                // never runs and the flag would stay set, silently killing every
+                // later drag. Reset at background priority so a genuinely queued
+                // MouseLeftButtonUp (input priority) resets the flag first.
+                _ = Dispatcher.BeginInvoke(
+                    System.Windows.Threading.DispatcherPriority.Background,
+                    () => _dragInProgress = false);
+            }
+
             _pressCard = null;
         }
     }
