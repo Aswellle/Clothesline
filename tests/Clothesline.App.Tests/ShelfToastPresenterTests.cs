@@ -1,9 +1,7 @@
 using System.Collections.Generic;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
 using Clothesline.App;
 using Xunit;
 
@@ -164,71 +162,7 @@ public class ShelfToastPresenterTests
         return (presenter, toast, text, hint, events);
     }
 
-    private static void RunOnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-                Dispatcher.CurrentDispatcher.InvokeShutdown();
-            }
-            catch (Exception e)
-            {
-                failure = e;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        if (!thread.Join(TimeSpan.FromSeconds(30)))
-        {
-            // .NET has no Thread.Abort; the thread leaks, but the run proceeds.
-            throw new TimeoutException("STA test thread did not finish within 30s.");
-        }
+    private static void RunOnSta(Action action) => StaHarness.Run(action);
 
-        if (failure is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-        }
-    }
-
-    /// <summary>
-    /// Pumps the dispatcher until <paramref name="done"/> holds or the
-    /// timeout passes. The poll runs on a DispatcherTimer at a fixed cadence,
-    /// so the wait does not peg a core re-posting work as fast as the
-    /// dispatcher drains it.
-    /// </summary>
-    private static void PumpUntil(Func<bool> done, int timeoutMs)
-    {
-        var frame = new DispatcherFrame { Continue = true };
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-
-        var poll = new System.Windows.Threading.DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromMilliseconds(20),
-        };
-        poll.Tick += (_, _) =>
-        {
-            if (done() || watch.ElapsedMilliseconds > timeoutMs)
-            {
-                poll.Stop();
-                frame.Continue = false;
-            }
-        };
-        poll.Start();
-        try
-        {
-            Dispatcher.PushFrame(frame);
-        }
-        finally
-        {
-            poll.Stop();
-        }
-
-        if (!done())
-        {
-            throw new TimeoutException($"Condition not met within {timeoutMs}ms.");
-        }
-    }
+    private static void PumpUntil(Func<bool> done, int timeoutMs) => StaHarness.PumpUntil(done, timeoutMs);
 }
