@@ -4,15 +4,48 @@
 
 ## 当前状态
 
-- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
+- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；全流程实机走查 + 五个缺陷修复完成（第二十二/二十三轮，含 ADR-015）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
 - Latest commit: (见 git log)
 - Git status: clean（tests/TestingFiles/ 为用户二进制，不入库）
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 280 / App 131 / Storage 35 / Windows 19 = 465（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 281 / App 131 / Storage 35 / Windows 27 = 474（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB）
-  - SHA-256：`B2566DF63673534EF192409F7BD241BA42A04AF57FB9B71589F12664ABC92781`（2026-11-14 拖出粘连预览轮重新发布，`--smoke-exit` = 0）
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB；**第二十二轮后未重打包**——本轮 5 个修复后需重新发布并刷新 SHA-256）
+
+## 全流程实机走查与缺陷修复（2026-11-14 第二十二/二十三轮）
+
+用户要求覆盖全部基本/复杂/边界流程的演示式走查（清单见 ACCEPTANCE_CHECKLIST
+§15），过程中发现并修复五个缺陷，全部有提交、测试与实机复验：
+
+1. **101 文件拒收完全静默**（`875dd7e`）：读取层把 over-limit HDROP 转为
+   `RejectedTooLarge`（code=file-list-too-many-paths）→ 用户可见 toast + 日志；
+   E2E 升级为断言日志行（`WaitForLogLine` helper）。
+2. **同一卡重复拖出必同名冲突**（`79bbaca`）：导出名改为"拖拽时刻 + 每拖随机
+   后缀"，复用逻辑随之移除（唯一名下不存在重写）；实机两次拖出落地
+   `…032319_798d.png` / `…032338_702f.png` / `…033106_cb01.png` 三个不同名。
+3. **UWP 前台热键被吞**（`a53cdd1` + ADR-015）：`ChordKeyboardHook` 精确过滤
+   已注册组合键（其余按键原样放行），hook 吞键 = RegisterHotKey 语义不双触发；
+   App 接线改 BeginInvoke（LL hook 回调禁止同步等 UI）。
+4. **hook 回调委托被 GC 回收 → FailFast 崩溃**（`1a231ab`，修复 3 引入的缺陷，
+   事件日志 FailFast 栈定位）：委托改 static readonly 保活 + 静态实例引用；
+   GC 压力实机复验（8 张大图采集触发 GC 后热键仍正常、进程存活）。
+5. **卡片 UIA 名是类型名**（`13663ae`）：ContentPresenter 层补
+   AutomationProperties.Name 绑定 AccessibleName——读屏用户此前听到的是
+   "ClipCardViewModel"。
+
+实机走查通过项（本轮）：空状态、五类内容卡、15 组文件类型徽章、text+PNG
+优先级、指纹去重、超长文本拒收 toast、100 文件一张卡、101 拒收、点击复制→
+UWP 记事本逐字一致、10 次快速复制压力（DB 核验）、重启持久化、深色主题晾衣绳
+与 ghost、隐私脱敏 ghost（锁图标占位，无像素泄露）、Esc 取消拖拽（无残影）、
+G15–G23 拖拽粘连预览全项（第二十一轮）。
+
+遗留（如实标注）：
+- **Explorer 预览窗格 drop 挂起**（第二十一轮发现）——待用户真实鼠标复验。
+- H 查看器本轮双击注入未打开（ClickCount 判定对注入事件的边界），沿用 §13
+  H01/H03/H07 实测记录。
+- 演示环境干扰记录：Magpie 虚拟缩放摇摆（1920↔1280 坐标系）、外部剪贴板写方
+  竞态、UWP 记事本自动化陷阱——均为工具/环境问题，非产品缺陷。
 
 ## 拖出粘连预览（2026-11-14 第二十一轮）
 
