@@ -32,6 +32,7 @@ public partial class ClotheslineWindow : Window
     private bool _isShown;
     private bool _isAnimatingHide;
     private bool _pointerOver;
+    private bool _contextMenuOpen;
 
     public ClotheslineWindow(
         ClotheslineViewModel viewModel,
@@ -48,12 +49,6 @@ public partial class ClotheslineWindow : Window
         _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint);
         _toast.Dismissed += (_, _) => RestartAutoHide();
         _autoHideTimer.Tick += (_, _) => HideShelf();
-
-        // An open card context menu holds the user's attention; the popup steals
-        // pointer-over from the shelf, so hold the countdown until it closes or
-        // the shelf would vanish out from under the menu.
-        ContextMenuOpening += (_, _) => _autoHideTimer.Stop();
-        ContextMenuClosing += (_, _) => RestartAutoHide();
     }
 
     /// <summary>
@@ -70,10 +65,14 @@ public partial class ClotheslineWindow : Window
     private void RestartAutoHide()
     {
         _autoHideTimer.Stop();
-        // Hovering the shelf means the user is reading or choosing, and a
-        // sticky failure needs time to be acted on: pause the countdown instead
-        // of yanking the rope away mid-read.
-        if (_autoHideSeconds > 0 && _isShown && !_pointerOver && !_toast.IsSticky)
+        // Hovering the shelf means the user is reading or choosing, an open card
+        // menu means they are still deciding, and a sticky failure needs time to
+        // be acted on: pause the countdown instead of yanking the rope away
+        // mid-read. The rules live in ShelfHoldPolicy so the ordering traps stay
+        // tested — see the comment there about MouseLeave firing under an open
+        // menu and Closed never reaching the window.
+        if (ShelfHoldPolicy.ShouldArmCountdown(
+                _autoHideSeconds, _isShown, _pointerOver, _toast.IsSticky, _contextMenuOpen))
         {
             _autoHideTimer.Start();
         }
@@ -311,6 +310,7 @@ public partial class ClotheslineWindow : Window
         _autoHideTimer.Stop();
         _toast.Clear();
         _isShown = false;
+        _contextMenuOpen = false; // any popup dies with the shelf; drop the hold flag
 
         if (Visibility != Visibility.Visible || _isAnimatingHide)
         {
@@ -520,10 +520,13 @@ public partial class ClotheslineWindow : Window
         }
 
         e.Handled = true;
-        RestartAutoHide();
+        _contextMenuOpen = true;
+        _autoHideTimer.Stop();
 
         if (TryFindResource("CardContextMenu") is not ContextMenu menu)
         {
+            _contextMenuOpen = false;
+            RestartAutoHide();
             return;
         }
 
@@ -541,7 +544,24 @@ public partial class ClotheslineWindow : Window
 
         menu.PlacementTarget = sender as UIElement;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        menu.Closed += OnCardMenuClosed;
         menu.IsOpen = true;
+    }
+
+    /// <summary>
+    /// The menu lives in its own popup window, so its Closed event is the only
+    /// reliable signal that the user finished choosing; the shelf resumes its
+    /// countdown from there.
+    /// </summary>
+    private void OnCardMenuClosed(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContextMenu menu)
+        {
+            menu.Closed -= OnCardMenuClosed;
+        }
+
+        _contextMenuOpen = false;
+        RestartAutoHide();
     }
 
     /// <summary>Menu entries carry stable tags because names inside a resource
