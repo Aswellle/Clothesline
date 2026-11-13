@@ -8,11 +8,35 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 112 / Storage 33 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 487
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 112 / Storage 34 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 488
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`9B004A62608EA1962E9D2A9EA11F9AF8290CA3E759AE105E153DB848431C831D`（2026-11-13 重新发布，含 OCR 模型、无色条 toast 与保持状态机，约 538 MB）
+  - SHA-256：`A299629031B99FD5E03470699CA12A3BBC2BB97CB2813802A352437CF6A7BB30`（2026-11-13 重新发布，含 OCR 模型、无色条 toast 与保持状态机，约 538 MB）
+
+## 测试架构改进（2026-11-13 第十九轮）
+
+评审中标记为"记录取舍"的三项测试架构债已清偿：
+
+- **验收测试不再自带 UI 栈**：OCR fixture 由"测试内用 WPF 渲染"改为仓库内置
+  4.7 KB PNG（`Fixtures/ocr-token.png`，`EmbeddedResource`），验收项目删除
+  `UseWpf`。收益：fixture 不再依赖已装字体与 DPI，验收项目回归"只驱动出货
+  二进制"；测试框架升级也不会波及输入生成。
+- **设置种子走真实序列化路径**：改用 `SqliteDatabase.Initialize()` +
+  `SettingsStore.SaveApp(new AppSettings{...})`，删掉手写 DDL 与第二份 JSON
+  字面量——`AppSettings` 字段或序列化变更现在会在编译期/测试期失败而不是静默
+  漂移。
+- **OCR 失败快速定位**：等待识别文本时同时读宿主日志，出现 `ocr: skip` /
+  `ocr: failed` 立即以该行失败，不再把"原生运行时或模型缺失"读成 120 秒超时。
+- **共享 STA 辅助类**：`StaHarness`（STA 线程 + `DispatcherTimer` 泵 + Join
+  超时 + `ExceptionDispatchInfo`），presenter 测试改为委托，避免第二个 UI
+  测试复制泵实现。
+- **计数语义**：`ClearUnpinned` 返回的首元素更名为 `PayloadCount`（它数的是
+  payload 文件数，多格式卡片会贡献多个），契约、实现与测试同步；新增双格式
+  卡片用例证明计数与返回路径一致。
+
+验证：Core 272 / App 112 / Storage 34 / Windows 19 / E2E 51 = **488**，
+Debug 与 Release 均 exit 0；便携包重发布 `--smoke-exit` = 0。
 
 ## 代码评审批次（2026-11-13 第十八轮）
 

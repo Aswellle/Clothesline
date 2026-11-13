@@ -39,6 +39,11 @@ Format based on Keep a Changelog; versioning follows SemVer.
   a "点击关闭" hint on persistent failures — which now hold the shelf for at
   most 30 seconds instead of indefinitely. The toast is a plain strip of text
   with no severity colour bar; persistence is the severity signal.
+- Acceptance tests stopped hosting WPF: the OCR fixture is a 4.7 KB checked-in
+  PNG, settings are seeded through `SettingsStore` instead of a hand-written
+  JSON literal, and an engine skip/failure fails the OCR test immediately with
+  the log line rather than after a 120s timeout. The STA pump moved into a
+  shared `StaHarness`.
 - Event-sequence tests for the hold machine and owner precedence
   (`ShelfHoldStateTests`), the clear-unpinned storage contract, and OCR E2E
   cases for recopy-refresh and payload-untouched-by-recognition. The negative
