@@ -239,6 +239,22 @@ public class ClipRepositoryTests
     }
 
     [Fact]
+    public void Clear_unpinned_reports_thumbnail_paths_for_the_caller_to_delete()
+    {
+        var (storage, repo) = Create();
+        using var _ = storage;
+
+        var image = TextEntry("image-card", lastCopied: 2);
+        image.Kind = ClipKind.Image;
+        image.ThumbnailRelativePath = @"thumbnails\abc123.png";
+        repo.InsertWithFormats(image);
+
+        var (_, _, thumbnails) = repo.ClearUnpinned();
+
+        Assert.Equal(new[] { @"thumbnails\abc123.png" }, thumbnails);
+    }
+
+    [Fact]
     public void Retention_evicts_oldest_unpinned()
     {
         var (storage, repo) = Create();
