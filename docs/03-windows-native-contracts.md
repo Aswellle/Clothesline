@@ -144,7 +144,7 @@ MVP 仅接受这些常见格式，格式名称/ID 要集中定义并有测试：
 
 ### Clothesline overlay
 
-- WPF Window 的 HwndSource 初始化后添加 `WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`。
+- WPF Window 的 HwndSource 初始化后添加 `WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`。 该组合意味着 MessageBox 无 owner 时会落到前台程序之后——对话框必须 owner 到应用自己的可见窗口（ADR-013）。
 - 透明窗口明确设置 AllowsTransparency / Background，并验证透明像素 hit-test。
 - `WM_MOUSEACTIVATE` 返回 `MA_NOACTIVATE`；Show 时不 activate。
 - overlay 不进入 Alt+Tab，不抢前台，不覆盖 taskbar。

@@ -5,6 +5,29 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-13 live-run + review round)
+
+- The shelf no longer disappears out from under its own popups, and a modal
+  confirmation can no longer lose its owner. Hold rules moved into a tested
+  state machine (`ShelfHoldState`): card-menu holds are identity-checked
+  (each open is a new x:Shared=False instance, so a late Closed from a
+  replaced menu cannot release the live one), modal holds are depth-counted
+  (nested confirmations release in order), a hide requested while held is
+  deferred and replayed when the last hold releases, and hiding resets the
+  pointer flag (a hidden window gets no MouseLeave).
+- Destructive confirmations ("删除", "清空未置顶历史") are owned by the window
+  the user is looking at (`ChooseConfirmOwner`: search before shelf; a window
+  mid exit-fade never owns), and the shelf is held while the box is up.
+  Previously an ownerless box opened from the topmost, non-activating shelf
+  could open behind the foreground app, so clearing unpinned history silently
+  never ran.
+- Six warning call sites dropped a dead `sticky` flag the policy silently
+  ignored; `ToastPolicy.For` is now the single presentation authority and the
+  presenter derives its hint from the resolved presentation instead of a
+  hardcoded parameter.
+- OCR copy/recognition fire-and-forget tasks report failures through the
+  status toast instead of vanishing as unobserved exceptions.
+
 ### Added (2026-11-13 ocr-ux round)
 
 - OCR becomes actionable: image cards gain "识别图中文字" (works on demand
@@ -15,22 +38,12 @@ Format based on Keep a Changelog; versioning follows SemVer.
   warning/failure) with tuned durations, click-to-dismiss on every toast, and
   a "点击关闭" hint on persistent failures — which now hold the shelf for at
   most 30 seconds instead of indefinitely. The toast is a plain strip of text
-  with no severity colour bar, and an open card context menu keeps the shelf
-  on screen until it closes.
-
-### Fixed (2026-11-13 live-run round)
-
-- The shelf no longer disappears out from under its own popups. Opening the
-  card menu fires MouseLeave, which used to re-arm the auto-hide countdown
-  under the menu; and because WPF raises the menu's Closed event inside the
-  popup, the hold is now released from the menu itself.
-- Destructive confirmations ("删除", "清空未置顶历史") are owned by the window
-  the user is looking at, and the shelf holds its countdown while the box is
-  up. Previously an ownerless box opened from the topmost, non-activating
-  shelf could open behind the foreground app, so clearing unpinned history
-  silently never ran.
-- Pinned rows, payload paths and thumbnails for "清空未置顶历史" are now
-  covered by tests, as is the payload/OCR survival of re-copying one image.
+  with no severity colour bar; persistence is the severity signal.
+- Event-sequence tests for the hold machine and owner precedence
+  (`ShelfHoldStateTests`), the clear-unpinned storage contract, and OCR E2E
+  cases for recopy-refresh and payload-untouched-by-recognition. The negative
+  OCR E2E now proves the worker never ran by asserting the log carries no
+  "ocr:" category line at all, instead of a fixed sleep.
 
 ### Added (2026-11-13 ocr round)
 
