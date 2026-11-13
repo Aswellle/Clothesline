@@ -1,0 +1,134 @@
+<!--
+    Cursor-following drag ghost: the semi-transparent preview that sticks to
+    the pointer while a card is dragged off the rope (Explorer-style drag
+    image). Content is a DragGhostContent projection, so the ghost never
+    shows more than the card it came from. The window is click-through and
+    never activates — see DragGhostWindow.xaml.cs for the window styles.
+-->
+<Window x:Class="Clothesline.App.DragGhostWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:Clothesline.App"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        Focusable="False"
+        IsHitTestVisible="False">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <app:KindToVisibilityConverter x:Key="KindToVisibility" />
+        <app:AvailableToVisibilityConverter x:Key="AvailableToVisibility" />
+        <app:FileBadgeBrushConverter x:Key="FileBadgeBrush" />
+        <app:ColorTokenBrushConverter x:Key="ColorTokenBrush" />
+    </Window.Resources>
+
+    <Border x:Name="GhostRoot"
+            CornerRadius="10"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource SurfaceBorderBrush}"
+            BorderThickness="1"
+            Padding="10"
+            Margin="6"
+            MaxWidth="272"
+            Opacity="0.92">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Direction="270"
+                              Opacity="0.35" />
+        </Border.Effect>
+
+        <StackPanel>
+            <!-- Image: thumbnail or the redacted placeholder, never hidden pixels -->
+            <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Image}">
+                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="3"
+                        BorderBrush="{DynamicResource ImageOutlineBrush}" BorderThickness="1"
+                        Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+                    <Grid MinWidth="220" MinHeight="60">
+                        <Image Source="{Binding ThumbnailPath}" Stretch="Uniform"
+                               MaxHeight="110" MaxWidth="240"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Border CornerRadius="6" Background="{DynamicResource AccentSoftBrush}"
+                                Visibility="{Binding ShowMediaPlaceholder, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10">
+                                <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                                <TextBlock Text="媒体已脱敏" FontSize="10.5" Margin="0,4,0,0"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource SubtleTextBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <!-- Files: mini type cover + summary -->
+            <StackPanel Orientation="Horizontal"
+                        Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Files}">
+                <Border Width="44" Height="56" CornerRadius="6"
+                        Background="{Binding FileBadge, Converter={StaticResource FileBadgeBrush}, ConverterParameter=soft}"
+                        BorderBrush="{Binding FileBadge, Converter={StaticResource FileBadgeBrush}}"
+                        BorderThickness="1">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,3,0,0">
+                        <TextBlock Text="{Binding FileBadge.Glyph}" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="16" HorizontalAlignment="Center"
+                                   Foreground="{Binding FileBadge, Converter={StaticResource FileBadgeBrush}}" />
+                        <TextBlock Text="{Binding FileBadge.Label}" FontSize="8"
+                                   Margin="0,2,0,0" HorizontalAlignment="Center"
+                                   Foreground="{Binding FileBadge, Converter={StaticResource FileBadgeBrush}}" />
+                    </StackPanel>
+                </Border>
+                <StackPanel Margin="8,0,0,0" VerticalAlignment="Center" MaxWidth="190">
+                    <TextBlock Text="{Binding FileSummary}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                    <Border Background="{DynamicResource WarnSoftBrush}" CornerRadius="4" Padding="5,1"
+                            Margin="0,4,0,0" HorizontalAlignment="Left"
+                            Visibility="{Binding HasMissingFiles, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding MissingFilesLabel}" FontSize="10"
+                                   Foreground="{DynamicResource WarnBrush}" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Color: the swatch is the value, neutral when redacted -->
+            <StackPanel Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter=Color}">
+                <Border Width="224" Height="44" CornerRadius="7"
+                        Background="{Binding ColorValue, Converter={StaticResource ColorTokenBrush}}"
+                        BorderBrush="{DynamicResource ImageOutlineBrush}" BorderThickness="1" />
+            </StackPanel>
+
+            <!-- Text / Link: masked first line only -->
+            <TextBlock Text="{Binding PreviewLine}" FontSize="12"
+                       Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
+                       MaxWidth="232" MaxHeight="40" TextTrimming="CharacterEllipsis"
+                       LineStackingStrategy="BlockLineHeight" LineHeight="17"
+                       Margin="0,2,0,2"
+                       FontFamily="Segoe UI, Microsoft YaHei UI"
+                       Visibility="{Binding Kind, Converter={StaticResource KindToVisibility}, ConverterParameter='Text|Link'}" />
+
+            <!-- Footer: kind chip + unavailable warning -->
+            <Grid Margin="0,8,0,0">
+                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="6,2"
+                        HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding KindGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="{Binding KindLabel}" FontSize="11" Margin="4,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="原始内容不可用" FontSize="10.5" VerticalAlignment="Center"
+                           HorizontalAlignment="Right"
+                           Foreground="{DynamicResource WarnBrush}"
+                           Visibility="{Binding IsAvailable, Converter={StaticResource AvailableToVisibility}, ConverterParameter=invert}" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

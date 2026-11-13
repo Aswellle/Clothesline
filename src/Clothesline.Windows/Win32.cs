@@ -11,6 +11,7 @@ public static class Win32
     public const int GwlExStyle = -20;
     public const long WsExToolWindow = 0x00000080;
     public const long WsExNoActivate = 0x08000000;
+    public const long WsExTransparent = 0x00000020;
     public const uint WmMouseActivate = 0x0021;
     public static readonly IntPtr MaNoActivate = new(3);
 
@@ -20,6 +21,18 @@ public static class Win32
         var exStyle = NativeMethods.GetWindowLongPtrW(hwnd, GwlExStyle).ToInt64();
         NativeMethods.SetWindowLongPtrW(hwnd, GwlExStyle,
             new IntPtr(exStyle | WsExNoActivate | WsExToolWindow));
+    }
+
+    /// <summary>
+    /// Applies the drag-ghost style: no activation, no alt-tab entry, and
+    /// click-through (WS_EX_TRANSPARENT) so the floating preview never
+    /// intercepts the mouse or blocks the drop target under the cursor.
+    /// </summary>
+    public static void ApplyDragGhostWindow(IntPtr hwnd)
+    {
+        var exStyle = NativeMethods.GetWindowLongPtrW(hwnd, GwlExStyle).ToInt64();
+        NativeMethods.SetWindowLongPtrW(hwnd, GwlExStyle,
+            new IntPtr(exStyle | WsExNoActivate | WsExToolWindow | WsExTransparent));
     }
 
     /// <summary>True when the window handle is still valid (ADR-009 target check).</summary>

@@ -24,6 +24,7 @@ public partial class ClotheslineWindow : Window
     private ClipCardViewModel? _pressCard;
     private Point _pressPos;
     private bool _dragInProgress;
+    private bool _isDarkTheme;
 
     private readonly ShelfScrollController _scroll;
     private readonly ShelfToastPresenter _toast;
@@ -115,20 +116,17 @@ public partial class ClotheslineWindow : Window
     public void ApplyTheme(string theme, string ropeTheme = "walnut")
     {
         var dark = theme == "dark";
-        SetBrush("SurfaceBrush", dark ? "#2A2B30" : "#F7F8FA");
-        SetBrush("SurfaceBorderBrush", dark ? "#3C3E46" : "#DCDEE5");
-        SetBrush("TextBrush", dark ? "#F1F2F5" : "#181A1F");
-        SetBrush("SubtleTextBrush", dark ? "#A9ADB6" : "#5C616B");
-        SetBrush("AccentBrush", dark ? "#8FB6E4" : "#2F6299");
-        SetBrush("AccentSoftBrush", dark ? "#22303F" : "#E7EFF8");
-        SetBrush("WarnBrush", dark ? "#E4B768" : "#8A5300");
-        SetBrush("WarnSoftBrush", dark ? "#3A2C14" : "#FDF1DC");
+        _isDarkTheme = dark;
+        foreach (var (key, light, darkColor) in ThemeTokens.Palette)
+        {
+            SetBrush(key, dark ? darkColor : light);
+        }
+
         var rope = RopeThemes.Resolve(ropeTheme, dark);
         SetBrush("PinBrush", rope.Pin);
         SetBrush("RopeBrush", rope.Rope);
         SetBrush("RingBrush", dark ? "#BAC4D0" : "#9BA6B4");
         SetBrush("RingHighlightBrush", dark ? "#586472" : "#E6ECF3");
-        SetBrush("ImageOutlineBrush", dark ? "#1AFFFFFF" : "#1A000000");
     }
 
     private void SetBrush(string key, string color)
@@ -492,6 +490,7 @@ public partial class ClotheslineWindow : Window
         _dragInProgress = true;
         var card = _pressCard;
         var liftedCard = FindCardRoot(sender as DependencyObject);
+        DragGhostWindow? ghost = null;
         try
         {
             // Lift the dragged card so the grab reads as "picked off the rope".
@@ -504,6 +503,11 @@ public partial class ClotheslineWindow : Window
             var data = await _dragDataBuilder(card);
             if (data is not null)
             {
+                // Explorer-style drag image: the preview sticks to the cursor
+                // for the whole drag and hides the moment the loop returns.
+                ghost = new DragGhostWindow();
+                ghost.ApplyTheme(_isDarkTheme);
+                ghost.Begin(DragGhostContent.From(card));
                 DragDrop.DoDragDrop(this, data, DragDropEffects.Copy);
             }
         }
@@ -513,6 +517,7 @@ public partial class ClotheslineWindow : Window
         }
         finally
         {
+            ghost?.End();
             if (liftedCard is not null)
             {
                 liftedCard.Opacity = 1;
