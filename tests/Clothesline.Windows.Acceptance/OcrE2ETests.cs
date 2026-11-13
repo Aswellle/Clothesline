@@ -52,6 +52,59 @@ public class OcrE2ETests
         AssertOcrLogCarriesNoBody(host);
     }
 
+    /// <summary>Re-copying the same picture refreshes the card instead of
+    /// adding one, and the recognised text has to survive that refresh — the
+    /// upsert deliberately keeps the original payload and the OCR column.</summary>
+    [RealClipboardFact]
+    public void Recopying_the_same_image_keeps_its_ocr_text_and_one_card()
+    {
+        using var temp = new TempDataRoot();
+        SeedOcrEnabledSettings(temp.Root);
+        using var host = temp.StartHost();
+
+        var png = RenderTokenPng();
+        ClipboardDriver.SetPng(png);
+        Assert.True(host.WaitForClipCount(1));
+        Assert.True(host.WaitFor(
+            () => host.Single()?.OcrText is { Length: > 0 },
+            TimeSpan.FromSeconds(120)),
+            "clips.ocr_text stayed empty within 120s.");
+        var firstOcr = host.Single()!.OcrText;
+
+        ClipboardDriver.SetPng(png);
+        Assert.True(host.WaitForClipCount(1)); // still one card: the refresh path
+        Thread.Sleep(2_000);
+
+        var row = host.Single()!;
+        Assert.Equal(1, host.CountClips());
+        Assert.Equal(firstOcr, row.OcrText);
+    }
+
+    /// <summary>Reading pixels for OCR must never rewrite what the card holds:
+    /// copy-out still has to hand back the exact bytes that were captured.</summary>
+    [RealClipboardFact]
+    public void Recognising_an_image_leaves_its_stored_payload_untouched()
+    {
+        using var temp = new TempDataRoot();
+        SeedOcrEnabledSettings(temp.Root);
+        using var host = temp.StartHost();
+
+        var png = RenderTokenPng();
+        ClipboardDriver.SetPng(png);
+        Assert.True(host.WaitForClipCount(1));
+        var before = host.Single()!;
+        Assert.True(host.WaitFor(
+            () => host.Single()?.OcrText is { Length: > 0 },
+            TimeSpan.FromSeconds(120)),
+            "clips.ocr_text stayed empty within 120s.");
+        var after = host.Single()!;
+
+        Assert.Equal(before.PayloadBytes, after.PayloadBytes);
+        Assert.Equal(before.Fingerprint, after.Fingerprint);
+        Assert.Equal(before.ThumbnailRelativePath, after.ThumbnailRelativePath);
+        AssertOcrLogCarriesNoBody(host);
+    }
+
     /// <summary>Writes the settings row the app keeps; migrations fill in the rest.</summary>
     private static void SeedOcrEnabledSettings(string dataRoot)
     {
