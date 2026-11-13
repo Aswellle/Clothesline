@@ -1,18 +1,21 @@
-using System.Globalization;
 using System.IO;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using System.Reflection;
+using Clothesline.Core;
+using Clothesline.Storage;
 using Xunit;
 
 namespace Clothesline.Windows.Acceptance;
 
 /// <summary>
 /// OCR end-to-end against the shipping process: with OcrSearchEnabled seeded
-/// in the data-root settings, a captured image card gets clips.ocr_text from
-/// the real on-device engine; with the default (off) the worker never runs
-/// (no [INFO] ocr: line in the diagnostic log at all). Recognised content
-/// must never reach the log either (docs/08 §7).
+/// through the real settings store, a captured image card gets clips.ocr_text
+/// from the on-device engine; with the default (off) the worker never runs
+/// (no [INFO] ocr: line at all). Recognised content must never reach the log
+/// either (docs/08 §7).
+///
+/// The fixture is a checked-in PNG (Fixtures/ocr-token.png) rather than a
+/// rendered one: acceptance drives the shipping binary and must not grow a
+/// UI stack, depend on installed fonts, or need a DPI to produce its input.
 /// </summary>
 public class OcrE2ETests
 {
@@ -25,14 +28,10 @@ public class OcrE2ETests
         SeedOcrEnabledSettings(temp.Root);
         using var host = temp.StartHost();
 
-        ClipboardDriver.SetPng(RenderTokenPng());
+        ClipboardDriver.SetPng(FixturePng());
 
         Assert.True(host.WaitForClipCount(1));
-        Assert.True(host.WaitFor(
-            () => host.Single()?.OcrText is { Length: > 0 },
-            TimeSpan.FromSeconds(120)),
-            "clips.ocr_text stayed empty within 120s.");
-        var ocr = host.Single()!.OcrText!;
+        var ocr = WaitForOcrText(host);
         // Two tokens, one of them the unique numeric one: a garbled pass fails.
         Assert.Contains("E2E", ocr, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("2049", ocr, StringComparison.OrdinalIgnoreCase);
@@ -45,12 +44,12 @@ public class OcrE2ETests
         using var temp = new TempDataRoot();
         using var host = temp.StartHost();
 
-        ClipboardDriver.SetPng(RenderTokenPng());
+        ClipboardDriver.SetPng(FixturePng());
 
         Assert.True(host.WaitForClipCount(1));
         // The worker logs every outcome (done/skip/failed) under the "ocr"
-        // category; the setting gates ProcessAsync before any engine call, so
-        // absence of the category is the proof — no wall-clock guessing.
+        // category; the setting gates it before any engine call, so absence of
+        // the category is the proof — no wall-clock guessing.
         AssertOcrCategoryNeverLogged(host);
         var row = host.Single()!;
         Assert.Equal("image", row.Kind);
@@ -70,13 +69,10 @@ public class OcrE2ETests
         SeedOcrEnabledSettings(temp.Root);
         using var host = temp.StartHost();
 
-        var png = RenderTokenPng();
+        var png = FixturePng();
         ClipboardDriver.SetPng(png);
         Assert.True(host.WaitForClipCount(1));
-        Assert.True(host.WaitFor(
-            () => host.Single()?.OcrText is { Length: > 0 },
-            TimeSpan.FromSeconds(120)),
-            "clips.ocr_text stayed empty within 120s.");
+        var firstOcr = WaitForOcrText(host);
         var before = host.Single()!;
 
         ClipboardDriver.SetPng(png);
@@ -87,7 +83,7 @@ public class OcrE2ETests
 
         Thread.Sleep(500); // let a hypothetical duplicate insert settle, then assert
         Assert.Equal(1, host.CountClips());
-        Assert.Equal(before.OcrText, host.Single()!.OcrText);
+        Assert.Equal(firstOcr, host.Single()!.OcrText);
     }
 
     /// <summary>Reading pixels for OCR must never rewrite what the card holds:
@@ -99,14 +95,10 @@ public class OcrE2ETests
         SeedOcrEnabledSettings(temp.Root);
         using var host = temp.StartHost();
 
-        var png = RenderTokenPng();
-        ClipboardDriver.SetPng(png);
+        ClipboardDriver.SetPng(FixturePng());
         Assert.True(host.WaitForClipCount(1));
         var before = host.Single()!;
-        Assert.True(host.WaitFor(
-            () => host.Single()?.OcrText is { Length: > 0 },
-            TimeSpan.FromSeconds(120)),
-            "clips.ocr_text stayed empty within 120s.");
+        WaitForOcrText(host);
         var after = host.Single()!;
 
         Assert.Equal(before.PayloadBytes, after.PayloadBytes);
@@ -115,75 +107,71 @@ public class OcrE2ETests
         AssertOcrLogCarriesNoBody(host);
     }
 
-    /// <summary>Writes the settings row the app keeps; migrations fill in the rest.</summary>
+    /// <summary>
+    /// Seeds the setting through the shipping <see cref="SettingsStore"/>
+    /// after <see cref="SqliteDatabase"/> migrations, so a serialization or
+    /// schema change fails here instead of drifting into a second JSON
+    /// implementation inside the test.
+    /// </summary>
     private static void SeedOcrEnabledSettings(string dataRoot)
     {
-        var dbFile = Path.Combine(dataRoot, "history.sqlite");
-        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(
-            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = dbFile }.ToString());
-        connection.Open();
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            INSERT INTO settings (key, value) VALUES ('app', '{"OcrSearchEnabled":true}');
-            """;
-        cmd.ExecuteNonQuery();
+        var database = new SqliteDatabase(Path.Combine(dataRoot, "history.sqlite"));
+        database.Initialize();
+        new SettingsStore(database).SaveApp(new AppSettings { OcrSearchEnabled = true });
     }
 
-    /// <summary>Renders the token on a white card and returns the PNG bytes.
-    /// Runs on a dedicated STA thread; a render failure is captured and
-    /// rethrown on the joining thread so it fails the test instead of
-    /// tearing down the host.</summary>
-    private static byte[] RenderTokenPng()
+    /// <summary>
+    /// Waits for the worker's result. If the log already shows the engine
+    /// skipped or failed, fail immediately with that line instead of burning
+    /// the full timeout — a missing native runtime or model used to read as
+    /// "ocr_text stayed empty".
+    /// </summary>
+    private static string WaitForOcrText(ClotheslineAppHost host)
     {
-        byte[]? png = null;
-        Exception? failure = null;
-        var thread = new Thread(() =>
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(120);
+        while (DateTime.UtcNow < deadline)
         {
-            try
+            var ocr = host.Single()?.OcrText;
+            if (ocr is { Length: > 0 })
             {
-                var typeface = new Typeface(
-                    new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-                var text = new FormattedText(
-                    RenderedToken,
-                    CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight,
-                    typeface,
-                    48,
-                    Brushes.Black,
-                    1.25);
-                var width = (int)Math.Ceiling(text.Width) + 80;
-                var height = (int)Math.Ceiling(text.Height) + 80;
-
-                var visual = new DrawingVisual();
-                using (var dc = visual.RenderOpen())
-                {
-                    dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
-                    dc.DrawText(text, new Point(40, 40));
-                }
-
-                var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(visual);
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using var stream = new MemoryStream();
-                encoder.Save(stream);
-                png = stream.ToArray();
+                return ocr;
             }
-            catch (Exception e)
+
+            var failure = FindOcrOutcomeLine(host, "ocr: skip") ?? FindOcrOutcomeLine(host, "ocr: failed");
+            if (failure is not null)
             {
-                failure = e;
+                Assert.Fail($"OCR worker gave up before writing text: {failure}");
             }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join(TimeSpan.FromSeconds(30));
-        if (failure is not null)
-        {
-            throw new InvalidOperationException("Fixture rendering failed.", failure);
+
+            Thread.Sleep(250);
         }
 
-        return png ?? throw new InvalidOperationException("Fixture rendering produced no PNG.");
+        Assert.Fail("clips.ocr_text stayed empty within 120s.");
+        return string.Empty; // unreachable
+    }
+
+    private static string? FindOcrOutcomeLine(ClotheslineAppHost host, string marker)
+    {
+        var logPath = Path.Combine(host.DataRoot, "logs", "clothesline.log");
+        if (!File.Exists(logPath))
+        {
+            return null;
+        }
+
+        return File.ReadAllLines(logPath)
+            .FirstOrDefault(line => line.Contains(marker, StringComparison.Ordinal));
+    }
+
+    /// <summary>The checked-in fixture, loaded from this test assembly.</summary>
+    private static byte[] FixturePng()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        using var stream = assembly.GetManifestResourceStream(
+            "Clothesline.Windows.Acceptance.Fixtures.ocr-token.png")
+            ?? throw new InvalidOperationException("Embedded OCR fixture is missing.");
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 
     private static void AssertOcrLogCarriesNoBody(ClotheslineAppHost host)

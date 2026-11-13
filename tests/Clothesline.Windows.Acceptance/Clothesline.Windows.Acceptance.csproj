@@ -3,7 +3,6 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
-    <UseWpf>true</UseWpf>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +15,12 @@
     <ProjectReference Include="..\..\src\Clothesline.Core\Clothesline.Core.csproj" />
     <ProjectReference Include="..\..\src\Clothesline.Storage\Clothesline.Storage.csproj" />
     <ProjectReference Include="..\..\src\Clothesline.Windows\Clothesline.Windows.csproj" />
+  </ItemGroup>
+
+  <!-- Input fixtures are data, not code: acceptance drives the shipping binary
+       and must not host a UI stack to manufacture its own clipboard image. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures\ocr-token.png" />
   </ItemGroup>
 
 </Project>
