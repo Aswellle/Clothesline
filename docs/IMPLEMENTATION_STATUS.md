@@ -8,11 +8,41 @@
 - Latest commit: (见 git log)
 - Git status: clean
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 103 / Storage 33 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 478
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 112 / Storage 33 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 487
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`11C4267A58393F2076F37F72CF63B68E1BDC2EADF91B5EE5F1C00EFE254B31DC`（2026-11-13 重新发布，含 OCR 模型、无色条 toast 与弹窗保持修复，约 538 MB）
+  - SHA-256：`9B004A62608EA1962E9D2A9EA11F9AF8290CA3E759AE105E153DB848431C831D`（2026-11-13 重新发布，含 OCR 模型、无色条 toast 与保持状态机，约 538 MB）
+
+## 代码评审批次（2026-11-13 第十八轮）
+
+两路评审（code-reviewer 规范/安全 + architect 权衡）对第十七轮改动给出
+REQUEST CHANGES / WATCH，核心结论一致：保持机制用布尔旗标表达不了实测出的
+事件顺序，且修复本身没有接线级测试。已逐项修复：
+
+- **保持改为状态机**（`ShelfHoldState`）：菜单保持做身份校验（`x:Shared="False"`
+  每次新建实例，迟到的 `Closed` 不得释放当前菜单的保持）；模态保持改为深度计数
+  的可释放作用域（嵌套确认按序释放）；保持期间 `TryHide` 暂存隐藏请求并在最后一
+  个保持释放后重放；真正隐藏时重置指针旗标（隐藏窗口收不到 `MouseLeave`）。
+  测试从"真值表"升级为**事件序列**（菜单打开→指针离开、嵌套模态、迟到 Closed、
+  延迟隐藏重放），共 17 项。写测试时立刻抓到 `BeginModal` 忘记自增的实现缺陷。
+- **确认框 owner 抽为纯决策**（`ChooseConfirmOwner`）：搜索窗优先、退场淡出中
+  的窗口不参与、无 owner 可表达；配 7 项测试。
+- **Toast 单一权威**：`ToastPolicy.For` 一次决定时长/是否保持/提示文案，presenter
+  只读结果；清掉 6 处对 Warning 传入 `sticky: true` 的死旗标（策略本就会丢弃，
+  API 一直在说谎）。
+- **异步失败可见**：OCR 识别/复制两条 fire-and-forget 链路用 `GuardAsync` 包裹，
+  异常变失败 toast 而不是未观察任务。
+- **测试可靠性**：STA 泵改为 `DispatcherTimer` 驱动（不再占满一个核）、`Join`
+  带超时、`ExceptionDispatchInfo` 保留原始栈、退出时 `InvokeShutdown`；重复复制
+  的 E2E 改为等 `last_copied_at_utc` 真正前进而非固定 sleep；OCR 关闭态改为断言
+  日志里根本没有 `ocr:` 类别行；OCR 断言覆盖两个词（含唯一数字）；fixture 渲染
+  异常不再拖垮测试宿主。
+- **文档**：新增 ADR-013（为何确认框必须 owner、保持语义），docs/06 §9.1 记录
+  toast 与保持规则，docs/03 记录 tool window 的对话框陷阱；CHANGELOG 去重分组。
+
+实机复验（重构后）：菜单打开 11s（超过 8s 自动收起）晾衣绳仍在位；删除确认框
+在晾衣绳之上可见，取消不删除。
 
 ## 实机联调修复（2026-11-13 第十七轮）
 
