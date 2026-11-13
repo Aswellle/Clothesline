@@ -28,12 +28,14 @@ public partial class ClotheslineWindow : Window
     private readonly ShelfScrollController _scroll;
     private readonly ShelfToastPresenter _toast;
     private readonly System.Windows.Threading.DispatcherTimer _autoHideTimer = new();
+    private readonly ShelfHoldState _holds = new();
     private int _autoHideSeconds;
     private bool _isShown;
     private bool _isAnimatingHide;
-    private bool _pointerOver;
-    private bool _contextMenuOpen;
-    private bool _modalHold;
+
+    /// <summary>True during the 140ms exit fade: Visibility is still Visible
+    /// but the window is leaving, so it must not own a confirmation.</summary>
+    public bool IsFadingOut => _isAnimatingHide;
 
     public ClotheslineWindow(
         ClotheslineViewModel viewModel,
@@ -49,8 +51,12 @@ public partial class ClotheslineWindow : Window
         _scroll = new ShelfScrollController(CardsScroll, CardsHost, ScrollLeftHint, ScrollRightHint);
         _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint);
         _toast.Dismissed += (_, _) => RestartAutoHide();
+        _holds.ToastChanged(_toast.IsSticky);
+        ShelfHoldState.ModalScope.ModalReleasedToEndDeferred += OnModalReleasedDeferredHide;
         _autoHideTimer.Tick += (_, _) => HideShelf();
     }
+
+    private void OnModalReleasedDeferredHide(ShelfHoldState state) => HideShelf();
 
     /// <summary>
     /// Configures the inactivity auto-hide delay (0 disables it). Called when
@@ -69,11 +75,10 @@ public partial class ClotheslineWindow : Window
         // Hovering the shelf means the user is reading or choosing, an open card
         // menu means they are still deciding, and a sticky failure needs time to
         // be acted on: pause the countdown instead of yanking the rope away
-        // mid-read. The rules live in ShelfHoldPolicy so the ordering traps stay
-        // tested — see the comment there about MouseLeave firing under an open
-        // menu and Closed never reaching the window.
-        if (ShelfHoldPolicy.ShouldArmCountdown(
-                _autoHideSeconds, _isShown, _pointerOver, _toast.IsSticky, _contextMenuOpen, _modalHold))
+        // mid-read. The event sequences that set these live in ShelfHoldState
+        // tests — see the comment there about MouseLeave under a popup and
+        // Closed never reaching the window.
+        if (_holds.CountdownAllowed(_autoHideSeconds, _isShown))
         {
             _autoHideTimer.Start();
         }
@@ -83,18 +88,15 @@ public partial class ClotheslineWindow : Window
     /// Holds the shelf while a modal dialog it owns is up. The box is owned by
     /// this window so it stays above the topmost shelf; if the shelf hid on its
     /// countdown mid-dialog the box would lose that owner and fall behind the
-    /// foreground app, leaving a destructive action stuck unanswered.
+    /// foreground app, leaving a destructive action stuck unanswered. Dispose
+    /// the returned scope when the box closes — hides requested meanwhile are
+    /// replayed at that point.
     /// </summary>
-    public void BeginModalHold()
+    internal ShelfHoldState.ModalScope HoldForModal()
     {
-        _modalHold = true;
+        var scope = _holds.BeginModal();
         _autoHideTimer.Stop();
-    }
-
-    public void EndModalHold()
-    {
-        _modalHold = false;
-        RestartAutoHide();
+        return scope;
     }
 
     public ClotheslineViewModel ViewModel => _viewModel;
@@ -323,14 +325,19 @@ public partial class ClotheslineWindow : Window
         Width = width / scale;
     }
 
-    /// <summary>Hides the shelf with a quick, softer exit (140ms) than the enter.</summary>
+    /// <summary>Hides the shelf with a quick, softer exit (140ms) than the
+    /// enter. While a menu or a confirmation holds the shelf the request is
+    /// deferred instead: the owner of a modal box must not vanish under it.</summary>
     public void HideShelf()
     {
+        if (!_holds.TryHide())
+        {
+            return; // deferred; replayed when the last hold releases
+        }
+
         _autoHideTimer.Stop();
         _toast.Clear();
         _isShown = false;
-        _contextMenuOpen = false; // any popup dies with the shelf; drop the hold flag
-        _modalHold = false;
 
         if (Visibility != Visibility.Visible || _isAnimatingHide)
         {
@@ -372,13 +379,13 @@ public partial class ClotheslineWindow : Window
 
     private void RootContent_MouseEnter(object sender, MouseEventArgs e)
     {
-        _pointerOver = true;
+        _holds.PointerEntered();
         _autoHideTimer.Stop(); // reading or choosing: hold the rope in place
     }
 
     private void RootContent_MouseLeave(object sender, MouseEventArgs e)
     {
-        _pointerOver = false;
+        _holds.PointerLeft();
         RestartAutoHide();
     }
 
@@ -540,15 +547,15 @@ public partial class ClotheslineWindow : Window
         }
 
         e.Handled = true;
-        _contextMenuOpen = true;
         _autoHideTimer.Stop();
 
         if (TryFindResource("CardContextMenu") is not ContextMenu menu)
         {
-            _contextMenuOpen = false;
             RestartAutoHide();
             return;
         }
+
+        _holds.MenuOpened(menu);
 
         menu.DataContext = card;
         SetMenuGroupVisible(menu, "only-text", card.Kind is ClipKind.Text or ClipKind.Link);
@@ -571,7 +578,9 @@ public partial class ClotheslineWindow : Window
     /// <summary>
     /// The menu lives in its own popup window, so its Closed event is the only
     /// reliable signal that the user finished choosing; the shelf resumes its
-    /// countdown from there.
+    /// countdown from there. The resource is x:Shared="False" — each open is a
+    /// new instance — so only the menu currently holding the shelf may release
+    /// it; a late Closed from a replaced menu is ignored.
     /// </summary>
     private void OnCardMenuClosed(object sender, RoutedEventArgs e)
     {
@@ -580,7 +589,7 @@ public partial class ClotheslineWindow : Window
             menu.Closed -= OnCardMenuClosed;
         }
 
-        _contextMenuOpen = false;
+        _holds.MenuClosed(sender);
         RestartAutoHide();
     }
 
@@ -681,6 +690,7 @@ public partial class ClotheslineWindow : Window
     public void ShowStatus(string message, ToastCategory category, bool sticky = false)
     {
         _toast.Show(message, category, sticky);
+        _holds.ToastChanged(_toast.IsSticky);
 
         // A sticky failure holds the shelf open until the next status or an
         // explicit dismissal; everything else keeps the normal countdown.
