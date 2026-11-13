@@ -227,7 +227,7 @@ public class CardDragServiceTests : IDisposable
         public (IReadOnlyList<string> Paths, string? ThumbnailPath) Delete(Guid id) =>
             throw new NotSupportedException();
 
-        public (int Count, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned() =>
+        public (int PayloadCount, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned() =>
             throw new NotSupportedException();
 
         public IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths, string? ThumbnailPath)> ApplyRetention(

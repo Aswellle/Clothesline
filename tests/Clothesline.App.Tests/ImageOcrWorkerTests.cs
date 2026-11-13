@@ -45,7 +45,7 @@ public class ImageOcrWorkerTests
         public IReadOnlyList<ClipEntry> GetAll() => All;
         public void SetPinned(Guid id, bool pinned) => throw new NotSupportedException();
         public (IReadOnlyList<string> Paths, string? ThumbnailPath) Delete(Guid id) => throw new NotSupportedException();
-        public (int Count, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned() => throw new NotSupportedException();
+        public (int PayloadCount, IReadOnlyList<string> PayloadPaths, IReadOnlyList<string> ThumbnailPaths) ClearUnpinned() => throw new NotSupportedException();
         public IReadOnlyList<(Guid Id, IReadOnlyList<string> Paths, string? ThumbnailPath)> ApplyRetention(RetentionOptions options) => throw new NotSupportedException();
         public IReadOnlySet<Guid> GetAllIds() => throw new NotSupportedException();
         public long GetTotalPayloadBytes() => throw new NotSupportedException();
