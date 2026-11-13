@@ -132,6 +132,12 @@
                                         <TextBlock Text="{Binding MissingFilesLabel}" FontSize="10"
                                                    Foreground="{StaticResource WarnBrush}" />
                                     </Border>
+                                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
+                                            Margin="8,0,0,0"
+                                            ToolTip="已识别图中文字，可用文字搜到这张图片"
+                                            Visibility="{Binding HasOcrText, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="文字识别" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                                    </Border>
                                 </StackPanel>
                             </StackPanel>
 

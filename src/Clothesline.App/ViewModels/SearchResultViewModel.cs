@@ -14,10 +14,11 @@ public sealed class SearchResultViewModel
         Id = projection.Id;
         Kind = projection.Kind;
         DisplayTitle = projection.DisplayTitle;
-        SourceName = projection.SourceName;
+        SourceName = projection.ShowSource ? projection.SourceName : string.Empty;
         ShowSource = projection.ShowSource;
         TimeText = projection.TimeText;
         PreviewText = projection.PreviewText;
+        HasOcrText = projection.HasOcrText;
         ThumbnailPath = projection.ThumbnailPath;
         IsAvailable = projection.IsAvailable;
         IsPinned = projection.IsPinned;
@@ -41,6 +42,11 @@ public sealed class SearchResultViewModel
     public string? CodeLanguage { get; }
     public string MissingFilesLabel { get; }
     public bool HasMissingFiles { get; }
+
+    /// <summary>True when an image card carries recognised OCR text — the
+    /// badge explains why it matched a text query (docs/06 §9.1 symmetry
+    /// with the shelf card's OCR affordances).</summary>
+    public bool HasOcrText { get; }
 
     public string KindLabel => Kind switch
     {

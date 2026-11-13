@@ -190,6 +190,21 @@ public class ClipProjectionTests
     }
 
     [Fact]
+    public void Search_row_exposes_the_ocr_badge_only_for_images_with_recognised_text()
+    {
+        var plain = Image();
+        var recognised = Image();
+        recognised.OcrText = "LIVE CHECK 7319";
+        var textCard = Text("just words");
+
+        Assert.False(new SearchResultViewModel(plain, null, true).HasOcrText);
+        Assert.True(new SearchResultViewModel(recognised, null, true).HasOcrText);
+        // The badge marks searchable pictures only; a text card that merely
+        // contains words must not advertise OCR.
+        Assert.False(new SearchResultViewModel(textCard, null, true).HasOcrText);
+    }
+
+    [Fact]
     public void Rich_text_badge_yields_to_the_redaction_chip()
     {
         var entry = Text("styled");
