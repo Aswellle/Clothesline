@@ -4,15 +4,45 @@
 
 ## 当前状态
 
-- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭，见第十四/十五轮），其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓；真实桌面验收项待用户实机执行
+- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
 - Latest commit: (见 git log)
 - Git status: clean（tests/TestingFiles/ 为用户二进制，不入库）
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 272 / App 113 / Storage 35 / Windows 19 / Acceptance 51（E2E，需 opt-in），共 490
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 280 / App 131 / Storage 35 / Windows 19 = 465（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`
-  - SHA-256：`5B3C75F173078CA36B4D05152D88F847EF25FED8CCA895CB9321339681A0C323`（2026-11-13 第二轮实机走查后重新发布，约 538 MB）
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB）
+  - SHA-256：`B2566DF63673534EF192409F7BD241BA42A04AF57FB9B71589F12664ABC92781`（2026-11-14 拖出粘连预览轮重新发布，`--smoke-exit` = 0）
+
+## 拖出粘连预览（2026-11-14 第二十一轮）
+
+按用户需求实施"拖出卡片的鼠标粘连预览"（Explorer 式拖拽图像，ADR-014），并完成
+端到端实机验证。此前轮次记录的"合成注入无法触发 DoDragDrop"结论被推翻：注入按下
+前补一次 1px 鼠标晃动并按住 250ms 即可稳定触发 OLE 拖出循环。
+
+- **实现切片**（各有独立提交与测试）：
+  - `DragGhostPlacement`（Core 纯数学）：光标右下偏好放置 + 越界翻转到对侧 +
+    夹取在所在显示器内；物理像素计算，8 项单测。
+  - `DragGhostContent`（App 投影）：从 `ClipCardViewModel` 投影 ghost 内容，隐私
+    规则与卡片完全一致——隐藏缩略图 → 占位、隐藏路径 → 仅"N 个文件"、隐藏预览
+    → 不渲染正文；14 项单测。
+  - `DragGhostWindow`（App）：无边框置顶点击穿透窗口
+    （`WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW`），15ms DispatcherTimer
+    轮询 `GetCursorPos` 跟随（OLE 模态循环泵消息期间 DispatcherTimer 正常触发），
+    `MonitorGeometry.FromPoint` 提供光标所在显示器全矩形与 DPI 换算；
+    `ThemeTokens` 抽取共享明暗画刷映射（晾衣绳与 ghost 同源）；STA 冒烟 4 项。
+  - 接线：`Card_PreviewMouseMove` 在拖拽数据构建成功后 Begin/End ghost。
+- **实机验证**（ACCEPTANCE_CHECKLIST §14，证据 `artifacts/evidence/drag-ghost/`）：
+  四类卡 ghost（图片/文件/文本/颜色）全部按设计渲染并跟随；图片落地资源管理器
+  （友好命名 PNG）、文件卡复制落地、文本卡拖入记事本插入 29 字符；边缘翻转、
+  松手即收、连续拖拽回归通过。
+- **实机发现并修复**：第一次拖出后所有后续拖拽静默失效——OLE 循环吞掉鼠标松开
+  导致 `_dragInProgress` 永不复位；改为拖拽 `finally` 中后台优先级延迟复位
+  （`b136c10`）。
+- **新风险（待用户真实鼠标复验）**：拖到资源管理器预览窗格松手，Explorer 侧挂起
+  整个拖拽（UI 线程栈证据 `DoDragDrop` 未返回，dump 提取后已删除），ghost 冻结、
+  自动收起停摆；三次正常 drop 的拖拽无此现象，仅该目标复现一次。Esc 取消路径、
+  隐私脱敏 ghost、深色主题 ghost 本轮未注入验证（G21/G22/G23），待用户复验。
 
 ## 实机验收清单与第二轮走查（2026-11-13 第二十轮）
 

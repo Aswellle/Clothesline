@@ -23,6 +23,15 @@ Format based on Keep a Changelog; versioning follows SemVer.
   is a tested projection (`DragGhostContent`, 14 unit tests), and the window
   itself has STA smoke tests for theming, show/close and the double-end guard.
 
+### Fixed (2026-11-14 drag ghost live round)
+
+- The first drag-out used to silently kill every later drag: the OLE loop
+  swallows the mouse-up (it lands on the drop target, not the card), so the
+  drag-in-progress flag never reset. The drag path now resets it at a
+  background dispatcher priority, after any genuinely queued mouse-up has
+  had its input-priority chance to consume the gesture. Found by live
+  coordinate-injection verification.
+
 ### Fixed (2026-11-13 second live-run round)
 
 - Dark theme no longer flashes a hardcoded white rectangle around image
