@@ -236,8 +236,9 @@ public partial class App : Application
         _coordinator.GenerationProcessed += OnGenerationProcessed;
         // The startup catch-up re-reads the clipboard's current state once:
         // content copied before launch (autostart + immediate copy) or while
-        // the pipeline was still coming up is not silently lost.
-        _coordinator.Start(_listener, runStartupCatchUp: true);
+        // the pipeline was still coming up is not silently lost. User can
+        // turn this off in settings ("启动时捕获当前剪贴板").
+        _coordinator.Start(_listener, runStartupCatchUp: _settings.StartupCatchUpEnabled);
 
         if (_e2eHeadless)
         {

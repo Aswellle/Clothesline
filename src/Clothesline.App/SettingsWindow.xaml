@@ -124,6 +124,11 @@
                           AutomationProperties.Name="捕获图片" />
                 <CheckBox x:Name="CaptureFilesCheck" Content="捕获文件列表" Style="{StaticResource OptionCheck}"
                           AutomationProperties.Name="捕获文件列表" />
+                <CheckBox x:Name="StartupCatchUpCheck" Content="启动时捕获当前剪贴板" Style="{StaticResource OptionCheck}"
+                          AutomationProperties.Name="启动时捕获当前剪贴板"
+                          AutomationProperties.HelpText="应用启动时读取一次剪贴板现状并挂上架子，启动前复制的内容不会丢失；已入库的卡片保持原时间戳。" />
+                <TextBlock Style="{StaticResource HelpText}"
+                           Text="启动补采：开机自启后立刻复制的内容不会因为采集尚未就绪而丢失。已入库的卡片不会因此被改写时间；读取失败静默处理。" />
                 <CheckBox x:Name="OcrSearchCheck" Content="图片文字识别（本地 OCR，供搜索使用）"
                           Style="{StaticResource OptionCheck}"
                           AutomationProperties.Name="图片文字识别"

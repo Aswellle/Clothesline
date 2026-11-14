@@ -15,6 +15,14 @@ public sealed record AppSettings
     public bool AutoStart { get; init; }
     public bool AutoPaste { get; init; }
 
+    /// <summary>
+    /// Startup catch-up: read the clipboard's current state once on launch so
+    /// content copied before launch or while the pipeline was still starting
+    /// up is not silently lost. On by default; an already-stored card keeps
+    /// its original timestamps when the catch-up re-reads it.
+    /// </summary>
+    public bool StartupCatchUpEnabled { get; init; } = true;
+
     /// <summary>Local OCR of image cards for search (docs/00 §5.2 P2). Off by
     /// default; runs on-device only and never sends pixels anywhere.</summary>
     public bool OcrSearchEnabled { get; init; }
