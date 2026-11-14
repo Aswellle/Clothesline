@@ -20,6 +20,7 @@ public sealed class ShelfScrollController
     private readonly Button _left;
     private readonly Button _right;
     private readonly FrameworkElement? _rightCutLine;
+    private readonly FrameworkElement? _leftCutLine;
     private int _animationId;
 
     public ShelfScrollController(
@@ -27,13 +28,15 @@ public sealed class ShelfScrollController
         ItemsControl cards,
         Button left,
         Button right,
-        FrameworkElement? rightCutLine = null)
+        FrameworkElement? rightCutLine = null,
+        FrameworkElement? leftCutLine = null)
     {
         _viewer = viewer;
         _cards = cards;
         _left = left;
         _right = right;
         _rightCutLine = rightCutLine;
+        _leftCutLine = leftCutLine;
 
         viewer.ScrollChanged += (_, _) => UpdateHints();
         viewer.SizeChanged += (_, _) => UpdateHints();
@@ -66,11 +69,16 @@ public sealed class ShelfScrollController
         _left.Visibility = canLeft ? Visibility.Visible : Visibility.Hidden;
         _right.Visibility = canRight ? Visibility.Visible : Visibility.Hidden;
 
-        // The dashed cut line marks the same boundary as the right chevron:
-        // visible exactly while a card is truncated by the viewport edge.
+        // The dashed cut lines mark the same boundaries as the chevrons:
+        // visible exactly while a card is truncated by that viewport edge.
         if (_rightCutLine is not null)
         {
             _rightCutLine.Visibility = canRight ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        if (_leftCutLine is not null)
+        {
+            _leftCutLine.Visibility = canLeft ? Visibility.Visible : Visibility.Hidden;
         }
     }
 

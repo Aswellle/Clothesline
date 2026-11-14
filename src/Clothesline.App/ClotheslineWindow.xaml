@@ -589,6 +589,24 @@
             </TextBlock>
         </Grid>
 
+        <!-- Left viewport cut: the mirror of RightCutLine for the older cards
+             truncated at the left edge once the strip has been scrolled. -->
+        <Grid x:Name="LeftCutLine" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+              Width="26" Margin="24,44,0,10" Panel.ZIndex="2" Visibility="Hidden"
+              IsHitTestVisible="False" AutomationProperties.Name="左侧还有更早卡片">
+            <Rectangle HorizontalAlignment="Left" Margin="0,16,0,0" Width="1.6"
+                       Stroke="{DynamicResource RopeBrush}" StrokeThickness="1.6"
+                       StrokeDashArray="3 2.6" Opacity="0.6" />
+            <TextBlock Text="&#x2702;" FontFamily="Segoe UI Symbol" FontSize="11"
+                       HorizontalAlignment="Left" VerticalAlignment="Top"
+                       Margin="12,1,0,0" Foreground="{DynamicResource RopeBrush}"
+                       Opacity="0.8" RenderTransformOrigin="0.5,0.5">
+                <TextBlock.RenderTransform>
+                    <RotateTransform Angle="45" />
+                </TextBlock.RenderTransform>
+            </TextBlock>
+        </Grid>
+
         <!-- Overflow affordances: edge chevrons reveal cards beyond the strip -->
         <Button x:Name="ScrollLeftHint" Style="{StaticResource ScrollHintButton}"
                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="26,96,0,0"
