@@ -578,13 +578,13 @@
               Height="178" Width="26" Margin="0,28,104,0" Panel.ZIndex="2" Visibility="Hidden"
               IsHitTestVisible="False" AutomationProperties.Name="右侧还有更多卡片">
             <Rectangle HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                       Margin="0,14,0,0" Width="1.6"
-                       Stroke="{DynamicResource RopeBrush}" StrokeThickness="1.6"
-                       StrokeDashArray="3 2.6" Opacity="0.6" />
+                       Margin="0,14,0,0" Width="2.2"
+                       Stroke="{DynamicResource RopeBrush}" StrokeThickness="2.2"
+                       StrokeDashArray="3 2.6" Opacity="0.85" />
             <TextBlock Text="&#x2702;" FontFamily="Segoe UI Symbol" FontSize="11"
                        HorizontalAlignment="Right" VerticalAlignment="Top"
                        Margin="0,0,10,0" Foreground="{DynamicResource RopeBrush}"
-                       Opacity="0.8" RenderTransformOrigin="0.5,0.5">
+                       Opacity="0.95" RenderTransformOrigin="0.5,0.5">
                 <TextBlock.RenderTransform>
                     <RotateTransform Angle="-45" />
                 </TextBlock.RenderTransform>
@@ -597,13 +597,13 @@
               Height="178" Width="26" Margin="24,28,0,0" Panel.ZIndex="2" Visibility="Hidden"
               IsHitTestVisible="False" AutomationProperties.Name="左侧还有更早卡片">
             <Rectangle HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                       Margin="0,14,0,0" Width="1.6"
-                       Stroke="{DynamicResource RopeBrush}" StrokeThickness="1.6"
-                       StrokeDashArray="3 2.6" Opacity="0.6" />
+                       Margin="0,14,0,0" Width="2.2"
+                       Stroke="{DynamicResource RopeBrush}" StrokeThickness="2.2"
+                       StrokeDashArray="3 2.6" Opacity="0.85" />
             <TextBlock Text="&#x2702;" FontFamily="Segoe UI Symbol" FontSize="11"
                        HorizontalAlignment="Left" VerticalAlignment="Top"
                        Margin="10,0,0,0" Foreground="{DynamicResource RopeBrush}"
-                       Opacity="0.8" RenderTransformOrigin="0.5,0.5">
+                       Opacity="0.95" RenderTransformOrigin="0.5,0.5">
                 <TextBlock.RenderTransform>
                     <RotateTransform Angle="45" />
                 </TextBlock.RenderTransform>
