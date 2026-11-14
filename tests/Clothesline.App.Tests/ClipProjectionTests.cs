@@ -388,12 +388,22 @@ public class ClipProjectionTests
     {
         // File lists can carry directories: File.Exists alone reports a real,
         // present folder as missing. The composed probe accepts both.
-        var p = Project(
-            Files(@"D:\AI\Prod\PasteLine\PL\artifacts\walk-final\files\walk-folder"),
-            exists: path => File.Exists(path) || Directory.Exists(path));
+        var dir = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "clothesline-probe-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var p = Project(
+                Files(dir),
+                exists: path => File.Exists(path) || Directory.Exists(path));
 
-        Assert.False(p.HasMissingFiles);
-        Assert.Equal(string.Empty, p.MissingFilesLabel);
+            Assert.False(p.HasMissingFiles);
+            Assert.Equal(string.Empty, p.MissingFilesLabel);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
