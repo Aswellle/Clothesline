@@ -1,3 +1,4 @@
+using System.IO;
 using Clothesline.App.ViewModels;
 using Clothesline.Core;
 using Xunit;
@@ -380,6 +381,39 @@ public class ClipProjectionTests
         Assert.True(p.HasMissingFiles);
         Assert.Contains("1", p.MissingFilesLabel);
         Assert.Equal("one.txt 等 2 项", p.FileSummaryText);
+    }
+
+    [Fact]
+    public void Folder_paths_count_as_existing_for_the_missing_files_probe()
+    {
+        // File lists can carry directories: File.Exists alone reports a real,
+        // present folder as missing. The composed probe accepts both.
+        var p = Project(
+            Files(@"D:\AI\Prod\PasteLine\PL\artifacts\walk-final\files\walk-folder"),
+            exists: path => File.Exists(path) || Directory.Exists(path));
+
+        Assert.False(p.HasMissingFiles);
+        Assert.Equal(string.Empty, p.MissingFilesLabel);
+    }
+
+    [Fact]
+    public void Card_viewmodel_folder_probe_does_not_flag_present_folders()
+    {
+        // Regression for the live-walk finding: a freshly created folder copied
+        // onto the shelf showed "文件已不存在" because the probe was File.Exists.
+        var dir = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "clothesline-probe-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var entry = Files(dir);
+            var vm = new ClipCardViewModel(entry, thumbnailPath: null, isAvailable: true);
+            Assert.False(vm.HasMissingFiles);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
