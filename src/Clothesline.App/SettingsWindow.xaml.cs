@@ -21,6 +21,8 @@ public partial class SettingsWindow : Window
     private uint _modifiers;
     private uint _virtualKey;
     private int _scrollAnimationId;
+    private double _scrollTarget;
+    private EventHandler? _scrollTick;
 
     public SettingsWindow(Func<AppSettings> load, Func<AppSettings, Task<bool>> save)
     {
@@ -28,8 +30,8 @@ public partial class SettingsWindow : Window
         _load = load;
         _save = save;
         // A thumb drag or a section jump takes over from any wheel animation.
-        SectionScroll.PreviewMouseLeftButtonDown += (_, _) => _scrollAnimationId++;
-        Closed += (_, _) => _scrollAnimationId++;
+        SectionScroll.PreviewMouseLeftButtonDown += (_, _) => StopScrollAnimation();
+        Closed += (_, _) => StopScrollAnimation();
         Loaded += (_, _) =>
         {
             ClampToWorkArea();
@@ -46,17 +48,19 @@ public partial class SettingsWindow : Window
 
         if (FindName(name) is FrameworkElement section && SectionScroll is not null)
         {
-            _scrollAnimationId++;
             var offset = section.TranslatePoint(new Point(0, 0), SectionScroll).Y;
-            SectionScroll.ScrollToVerticalOffset(Math.Max(0, offset - 8));
+            AnimateScrollTo(Math.Max(0, offset - 8));
         }
     }
 
     /// <summary>
-    /// Long-form scrolling: one notch moves 30 DIP instead of the platform's
-    /// three-line jump, and the move is eased. Handling the preview here also
-    /// stops a wheel tick from changing a ComboBox the pointer happens to be
-    /// over, which used to alter a setting when the user only meant to scroll.
+    /// Wheel scrolling: each notch stacks onto the running animation target
+    /// (150 DIP per notch) and the offset approaches it with a short
+    /// frame-rate-independent exponential ease, so fast successive notches
+    /// read as one light continuous glide instead of heavy restarts. Handling
+    /// the preview here also stops a wheel tick from changing a ComboBox the
+    /// pointer happens to be over, which used to alter a setting when the user
+    /// only meant to scroll.
     /// </summary>
     private void SectionScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
@@ -67,9 +71,11 @@ public partial class SettingsWindow : Window
         }
 
         e.Handled = true;
-        var target = FineScrollMath.FromWheel(
-            SectionScroll.VerticalOffset, e.Delta, SectionScroll.ScrollableHeight);
-        AnimateScrollTo(target);
+        var baseTarget = _scrollTick is not null
+            ? _scrollTarget
+            : SectionScroll.VerticalOffset;
+        AnimateScrollTo(FineScrollMath.NextTarget(
+            baseTarget, e.Delta, SectionScroll.ScrollableHeight));
     }
 
     private static bool IsInsideTextBox(DependencyObject? source)
@@ -87,13 +93,19 @@ public partial class SettingsWindow : Window
         return false;
     }
 
+    /// <summary>
+    /// Glides the viewport toward <paramref name="target"/> with a short
+    /// frame-rate-independent exponential approach (reaches ~90% of the
+    /// distance in about 130 ms at 60 fps). Successive calls simply move the
+    /// target; the running tick follows it, which keeps fast wheel bursts
+    /// smooth. Stopped by any mouse press or window close.
+    /// </summary>
     private void AnimateScrollTo(double target)
     {
-        var start = SectionScroll.VerticalOffset;
-        var distance = target - start;
-        if (Math.Abs(distance) < 0.5)
+        _scrollTarget = Math.Max(0, Math.Min(target, SectionScroll.ScrollableHeight));
+        if (_scrollTick is not null)
         {
-            return;
+            return; // already following; the new target is picked up next frame
         }
 
         var id = ++_scrollAnimationId;
@@ -107,16 +119,33 @@ public partial class SettingsWindow : Window
                 return;
             }
 
-            var t = Math.Min(1, watch.Elapsed.TotalMilliseconds / 160);
-            var eased = 1 - Math.Pow(1 - t, 3);
-            SectionScroll.ScrollToVerticalOffset(start + distance * eased);
-            if (t >= 1)
+            var current = SectionScroll.VerticalOffset;
+            var remaining = _scrollTarget - current;
+            if (Math.Abs(remaining) < 0.5)
             {
+                SectionScroll.ScrollToVerticalOffset(_scrollTarget);
+                _scrollTick = null;
                 _scrollAnimationId++;
                 CompositionTarget.Rendering -= tick;
+                return;
             }
+
+            // Exponential approach: e^(-k*dt) keeps the glide identical at
+            // any frame rate; k = 0.018/ms reaches ~90% in ~130 ms.
+            var dtMs = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            var factor = 1 - Math.Exp(-0.018 * dtMs);
+            SectionScroll.ScrollToVerticalOffset(current + remaining * factor);
         };
+        _scrollTick = tick;
         CompositionTarget.Rendering += tick;
+    }
+
+    private void StopScrollAnimation()
+    {
+        _scrollAnimationId++;
+        _scrollTick = null;
+        _scrollTarget = SectionScroll.VerticalOffset;
     }
 
     /// <summary>Keeps the whole window (title bar included) inside the work area.</summary>
