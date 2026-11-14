@@ -20,18 +20,17 @@ public partial class SettingsWindow : Window
     private readonly Func<AppSettings, Task<bool>> _save; // false = hotkey conflict
     private uint _modifiers;
     private uint _virtualKey;
-    private int _scrollAnimationId;
-    private double _scrollTarget;
-    private EventHandler? _scrollTick;
+    private double _glideVelocity;
+    private EventHandler? _glideTick;
 
     public SettingsWindow(Func<AppSettings> load, Func<AppSettings, Task<bool>> save)
     {
         InitializeComponent();
         _load = load;
         _save = save;
-        // A thumb drag or a section jump takes over from any wheel animation.
-        SectionScroll.PreviewMouseLeftButtonDown += (_, _) => StopScrollAnimation();
-        Closed += (_, _) => StopScrollAnimation();
+        // A thumb drag or a section jump takes over from any wheel glide.
+        SectionScroll.PreviewMouseLeftButtonDown += (_, _) => StopGlide();
+        Closed += (_, _) => StopGlide();
         Loaded += (_, _) =>
         {
             ClampToWorkArea();
@@ -48,19 +47,19 @@ public partial class SettingsWindow : Window
 
         if (FindName(name) is FrameworkElement section && SectionScroll is not null)
         {
+            StopGlide();
             var offset = section.TranslatePoint(new Point(0, 0), SectionScroll).Y;
-            AnimateScrollTo(Math.Max(0, offset - 8));
+            SectionScroll.ScrollToVerticalOffset(Math.Max(0, offset - 8));
         }
     }
 
     /// <summary>
-    /// Wheel scrolling: each notch stacks onto the running animation target
-    /// (150 DIP per notch) and the offset approaches it with a short
-    /// frame-rate-independent exponential ease, so fast successive notches
-    /// read as one light continuous glide instead of heavy restarts. Handling
-    /// the preview here also stops a wheel tick from changing a ComboBox the
-    /// pointer happens to be over, which used to alter a setting when the user
-    /// only meant to scroll.
+    /// Inertial wheel scrolling: each notch adds velocity and the viewport
+    /// glides, bleeding that velocity off with exponential friction — one
+    /// continuous glide whose swept distance matches how fast the user spun
+    /// the wheel. Handling the preview here also stops a wheel tick from
+    /// changing a ComboBox the pointer happens to be over, which used to
+    /// alter a setting when the user only meant to scroll.
     /// </summary>
     private void SectionScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
@@ -71,11 +70,8 @@ public partial class SettingsWindow : Window
         }
 
         e.Handled = true;
-        var baseTarget = _scrollTick is not null
-            ? _scrollTarget
-            : SectionScroll.VerticalOffset;
-        AnimateScrollTo(FineScrollMath.NextTarget(
-            baseTarget, e.Delta, SectionScroll.ScrollableHeight));
+        _glideVelocity += WheelGlideMath.Pulse(e.Delta);
+        EnsureGlideTick();
     }
 
     private static bool IsInsideTextBox(DependencyObject? source)
@@ -94,58 +90,50 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Glides the viewport toward <paramref name="target"/> with a short
-    /// frame-rate-independent exponential approach (reaches ~90% of the
-    /// distance in about 130 ms at 60 fps). Successive calls simply move the
-    /// target; the running tick follows it, which keeps fast wheel bursts
-    /// smooth. Stopped by any mouse press or window close.
+    /// One rendering frame of the inertial glide: advance the offset by the
+    /// current velocity with friction bleed-off (frame-rate independent) and
+    /// land cleanly at the edges or when the velocity runs out. The tick
+    /// exists only while the glide is moving.
     /// </summary>
-    private void AnimateScrollTo(double target)
+    private void EnsureGlideTick()
     {
-        _scrollTarget = Math.Max(0, Math.Min(target, SectionScroll.ScrollableHeight));
-        if (_scrollTick is not null)
+        if (_glideTick is not null)
         {
-            return; // already following; the new target is picked up next frame
+            return;
         }
 
-        var id = ++_scrollAnimationId;
         var watch = Stopwatch.StartNew();
         EventHandler? tick = null;
         tick = (_, _) =>
         {
-            if (id != _scrollAnimationId)
-            {
-                CompositionTarget.Rendering -= tick;
-                return;
-            }
-
-            var current = SectionScroll.VerticalOffset;
-            var remaining = _scrollTarget - current;
-            if (Math.Abs(remaining) < 0.5)
-            {
-                SectionScroll.ScrollToVerticalOffset(_scrollTarget);
-                _scrollTick = null;
-                _scrollAnimationId++;
-                CompositionTarget.Rendering -= tick;
-                return;
-            }
-
-            // Exponential approach: e^(-k*dt) keeps the glide identical at
-            // any frame rate; k = 0.018/ms reaches ~90% in ~130 ms.
-            var dtMs = watch.Elapsed.TotalMilliseconds;
+            var dt = Math.Min(watch.Elapsed.TotalSeconds, 0.1);
             watch.Restart();
-            var factor = 1 - Math.Exp(-0.018 * dtMs);
-            SectionScroll.ScrollToVerticalOffset(current + remaining * factor);
+
+            var max = SectionScroll.ScrollableHeight;
+            var (offset, velocity) = WheelGlideMath.Advance(
+                SectionScroll.VerticalOffset, _glideVelocity, dt, max);
+            SectionScroll.ScrollToVerticalOffset(offset);
+            _glideVelocity = velocity;
+
+            if (_glideVelocity == 0)
+            {
+                _glideTick = null;
+                CompositionTarget.Rendering -= tick;
+            }
         };
-        _scrollTick = tick;
+        _glideTick = tick;
         CompositionTarget.Rendering += tick;
     }
 
-    private void StopScrollAnimation()
+    private void StopGlide()
     {
-        _scrollAnimationId++;
-        _scrollTick = null;
-        _scrollTarget = SectionScroll.VerticalOffset;
+        _glideVelocity = 0;
+        if (_glideTick is not null)
+        {
+            CompositionTarget.Rendering -= _glideTick;
+            _glideTick = null;
+        }
+
     }
 
     /// <summary>Keeps the whole window (title bar included) inside the work area.</summary>
