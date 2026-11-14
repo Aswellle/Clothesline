@@ -567,21 +567,23 @@
             </ItemsControl>
         </ScrollViewer>
 
-        <!-- Right viewport cut: where the strip is truncated, a dashed rope-
-             colored "cut here" line marks the edge instead of a hard clip;
-             the scissors sit at the line's top like on a coupon. Shown only
-             while cards extend beyond the right edge (same condition as the
-             right chevron), hidden once the strip fits or is scrolled to its
-             end. -->
-        <Grid x:Name="RightCutLine" HorizontalAlignment="Right" VerticalAlignment="Stretch"
-              Width="26" Margin="0,44,104,10" Panel.ZIndex="2" Visibility="Hidden"
+        <!-- Right viewport cut: where the strip is truncated, the scissors
+             hang right under the card's pin ring and a dashed rope-colored
+             line runs down the card edge to the card bottom - exactly the
+             card surface span (28..206 DIP, same as CardRoot), never into
+             the empty strip below the shelf content. A small gap above the
+             dashes reads as the cut itself. Shown only while cards extend
+             beyond the right edge (same condition as the right chevron). -->
+        <Grid x:Name="RightCutLine" HorizontalAlignment="Right" VerticalAlignment="Top"
+              Height="178" Width="26" Margin="0,28,104,0" Panel.ZIndex="2" Visibility="Hidden"
               IsHitTestVisible="False" AutomationProperties.Name="右侧还有更多卡片">
-            <Rectangle HorizontalAlignment="Right" Margin="0,16,0,0" Width="1.6"
+            <Rectangle HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                       Margin="0,14,0,0" Width="1.6"
                        Stroke="{DynamicResource RopeBrush}" StrokeThickness="1.6"
                        StrokeDashArray="3 2.6" Opacity="0.6" />
             <TextBlock Text="&#x2702;" FontFamily="Segoe UI Symbol" FontSize="11"
                        HorizontalAlignment="Right" VerticalAlignment="Top"
-                       Margin="0,1,12,0" Foreground="{DynamicResource RopeBrush}"
+                       Margin="0,0,10,0" Foreground="{DynamicResource RopeBrush}"
                        Opacity="0.8" RenderTransformOrigin="0.5,0.5">
                 <TextBlock.RenderTransform>
                     <RotateTransform Angle="-45" />
@@ -591,15 +593,16 @@
 
         <!-- Left viewport cut: the mirror of RightCutLine for the older cards
              truncated at the left edge once the strip has been scrolled. -->
-        <Grid x:Name="LeftCutLine" HorizontalAlignment="Left" VerticalAlignment="Stretch"
-              Width="26" Margin="24,44,0,10" Panel.ZIndex="2" Visibility="Hidden"
+        <Grid x:Name="LeftCutLine" HorizontalAlignment="Left" VerticalAlignment="Top"
+              Height="178" Width="26" Margin="24,28,0,0" Panel.ZIndex="2" Visibility="Hidden"
               IsHitTestVisible="False" AutomationProperties.Name="左侧还有更早卡片">
-            <Rectangle HorizontalAlignment="Left" Margin="0,16,0,0" Width="1.6"
+            <Rectangle HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                       Margin="0,14,0,0" Width="1.6"
                        Stroke="{DynamicResource RopeBrush}" StrokeThickness="1.6"
                        StrokeDashArray="3 2.6" Opacity="0.6" />
             <TextBlock Text="&#x2702;" FontFamily="Segoe UI Symbol" FontSize="11"
                        HorizontalAlignment="Left" VerticalAlignment="Top"
-                       Margin="12,1,0,0" Foreground="{DynamicResource RopeBrush}"
+                       Margin="10,0,0,0" Foreground="{DynamicResource RopeBrush}"
                        Opacity="0.8" RenderTransformOrigin="0.5,0.5">
                 <TextBlock.RenderTransform>
                     <RotateTransform Angle="45" />
