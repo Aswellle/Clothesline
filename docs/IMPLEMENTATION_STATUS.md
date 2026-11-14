@@ -11,8 +11,8 @@
 - Unit tests: Debug 与 Release 均 exit 0 —— Core 281 / App 131 / Storage 35 / Windows 27 = 474（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB，2026-11-14 重打包，`--smoke-exit` = 0，含本轮 5 个修复与右缘虚线裁切线）
-  - ZIP SHA-256：`C189AA40B66AA59846FAF8B796E162F48BEBFA762246D0F180F7C6A149405B73`
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB，2026-11-14 重打包，`--smoke-exit` = 0，含本轮 5 个修复与左右两缘虚线裁切线）
+  - ZIP SHA-256：`4D40F0D2B8A3FCAD8B1240CEFC34F2BE3637AF4FB1B996C331FF3E43CBB95734`
   - 收尾复核演示轮见 ACCEPTANCE_CHECKLIST §16（空状态/四类上绳/点击复制/写字板粘贴/拖出 ghost/落地/Esc 取消一次跑通；测试中间产物已按用户要求删除）
 - UI 视口截断标记：左右两缘绳色虚线裁切线 + 镜像剪刀符（右缘 `d1273d2`，
   左缘镜像 `0c25cee`，与两侧箭头同源 `ScrollHints.CanScrollLeft/CanScrollRight`
