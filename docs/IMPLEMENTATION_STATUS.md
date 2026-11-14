@@ -11,7 +11,9 @@
 - Unit tests: Debug 与 Release 均 exit 0 —— Core 281 / App 131 / Storage 35 / Windows 27 = 474（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB；**第二十二轮后未重打包**——本轮 5 个修复后需重新发布并刷新 SHA-256）
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB，2026-11-14 重打包，`--smoke-exit` = 0，含本轮 5 个修复）
+  - ZIP SHA-256：`F75C270C2AC19F32095EE72BA390FC0DCBB648AE4902DAEFE035649FA06D193B`
+  - 收尾复核演示轮见 ACCEPTANCE_CHECKLIST §16（空状态/四类上绳/点击复制/写字板粘贴/拖出 ghost/落地/Esc 取消一次跑通；测试中间产物已按用户要求删除）
 
 ## 全流程实机走查与缺陷修复（2026-11-14 第二十二/二十三轮）
 
