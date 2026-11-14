@@ -32,7 +32,13 @@ public sealed record CapturedGeneration(
     long CopiedAtUtcMs,
     string SourceName,
     string? SourceExecutable,
-    IReadOnlyList<ClipboardPayload> Payloads);
+    IReadOnlyList<ClipboardPayload> Payloads)
+{
+    /// <summary>True for the startup catch-up read: if the content is already
+    /// stored the card keeps its original timestamps and source — the user did
+    /// not copy it again, the read only guarantees nothing was lost.</summary>
+    public bool IsCatchUp { get; init; }
+}
 
 /// <summary>Persistence side of the capture pipeline (implemented by the App composition).</summary>
 public interface IClipHistorySink

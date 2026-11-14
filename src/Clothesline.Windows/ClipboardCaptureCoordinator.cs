@@ -17,6 +17,7 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
 
     private readonly IClipboardReader _reader;
     private readonly IClipHistorySink _sink;
+    private readonly Func<uint> _sequenceProbe;
     private readonly Channel<uint> _channel;
     private readonly CancellationTokenSource _cts = new();
     private readonly Thread _worker;
@@ -41,10 +42,14 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
     /// </summary>
     public event EventHandler<CaptureOutcome>? GenerationProcessed;
 
-    public ClipboardCaptureCoordinator(IClipboardReader reader, IClipHistorySink sink)
+    public ClipboardCaptureCoordinator(
+        IClipboardReader reader,
+        IClipHistorySink sink,
+        Func<uint>? sequenceProbe = null)
     {
         _reader = reader;
         _sink = sink;
+        _sequenceProbe = sequenceProbe ?? NativeMethods.GetClipboardSequenceNumber;
         _channel = Channel.CreateBounded<uint>(new BoundedChannelOptions(ChannelCapacity)
         {
             SingleReader = true,
@@ -57,11 +62,28 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
         };
     }
 
-    /// <summary>Subscribes to the listener and starts the capture worker.</summary>
-    public void Start(IClipboardListener listener)
+    /// <summary>Subscribes to the listener and starts the capture worker. With
+    /// <paramref name="runStartupCatchUp"/> the current clipboard state is read
+    /// once through the normal generation path (privacy filter, dedup and
+    /// format whitelists all apply): content copied before launch or while the
+    /// pipeline was still coming up is not silently lost. The catch-up
+    /// generation is marked as such, so an already-stored card keeps its
+    /// original timestamps instead of pretending the user copied it again;
+    /// read failures stay silent — no user action to report at launch time.</summary>
+    public void Start(IClipboardListener listener, bool runStartupCatchUp = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         AttachListener(listener);
+
+        // Synchronous catch-up BEFORE the worker starts: single-threaded by
+        // construction, and notifications queued by the just-attached listener
+        // are deduplicated against the catch-up's _lastHandledSequence below.
+        if (runStartupCatchUp && !Paused)
+        {
+            Diagnostic?.Invoke("startup catch-up: reading the current clipboard state");
+            ProcessGeneration(_sequenceProbe(), isCatchUp: true);
+        }
+
         _worker.Start();
     }
 
@@ -159,13 +181,14 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
         return result;
     }
 
-    private void ProcessGeneration(uint sequence)
+    private void ProcessGeneration(uint sequence, bool isCatchUp = false)
     {
         try
         {
             // Burst duplicates may already be queued before the first processing
-            // finished; drop them here as well as at enqueue time.
-            if (sequence == _lastHandledSequence)
+            // finished; drop them here as well as at enqueue time. The catch-up
+            // read never deduplicates: it runs once, before the worker starts.
+            if (!isCatchUp && sequence == _lastHandledSequence)
             {
                 return;
             }
@@ -183,7 +206,9 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
             if (result.Decision != ClipboardAdmissionDecision.Accepted)
             {
                 Diagnostic?.Invoke($"generation seq={result.SequenceBefore} decision={result.Decision} code={result.FailureCode}");
-                var userRelevant = result.Decision is ClipboardAdmissionDecision.ReadFailed
+                // Catch-up reads run once at launch with no user action behind
+                // them, so their failures stay silent by design.
+                var userRelevant = !isCatchUp && result.Decision is ClipboardAdmissionDecision.ReadFailed
                     or ClipboardAdmissionDecision.RejectedTooLarge;
                 GenerationProcessed?.Invoke(this, new CaptureOutcome(null, result.Decision, userRelevant, result.FailureCode));
                 return;
@@ -194,7 +219,10 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 result.SourceName,
                 result.SourceExecutable,
-                result.Payloads);
+                result.Payloads)
+            {
+                IsCatchUp = isCatchUp,
+            };
 
             var entry = _sink.CaptureAsync(generation, _cts.Token).GetAwaiter().GetResult();
             GenerationProcessed?.Invoke(this, new CaptureOutcome(entry, ClipboardAdmissionDecision.Accepted, false, null));

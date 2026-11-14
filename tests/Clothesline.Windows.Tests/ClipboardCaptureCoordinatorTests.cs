@@ -261,6 +261,58 @@ public class ClipboardCaptureCoordinatorTests
         }
     }
 
+    [Fact]
+    public async Task Startup_catchup_reads_the_current_state_on_launch()
+    {
+        // Content copied before launch or while the pipeline was still starting
+        // must not be lost: one catch-up read runs through the normal path.
+        var reader = new FakeReader { Result = AcceptedResult(12) };
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink, sequenceProbe: () => 12);
+        var listener = new FakeListener();
+        coordinator.Start(listener, runStartupCatchUp: true);
+
+        await WaitForCondition(() => sink.Captured.Count == 1);
+        Assert.Equal(12u, sink.Captured[0].Sequence);
+        Assert.True(sink.Captured[0].IsCatchUp);
+    }
+
+    [Fact]
+    public async Task Startup_catchup_failure_stays_silent()
+    {
+        // A failed catch-up read reports no user-facing toast: there is no user
+        // action behind it, and the next real copy works through the listener.
+        var reader = new FakeReader
+        {
+            Result = ClipboardReadResult.Failure(ClipboardAdmissionDecision.ReadFailed, 12, "clipboard-open-failed"),
+        };
+        var sink = new FakeSink();
+        var outcomes = new List<CaptureOutcome>();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink, sequenceProbe: () => 12);
+        coordinator.GenerationProcessed += (_, outcome) => outcomes.Add(outcome);
+        var listener = new FakeListener();
+        coordinator.Start(listener, runStartupCatchUp: true);
+
+        await Task.Delay(250);
+        Assert.Empty(sink.Captured);
+        Assert.Single(outcomes);
+        Assert.False(outcomes[0].UserRelevantFailure);
+    }
+
+    [Fact]
+    public async Task Startup_catchup_skips_while_capture_is_paused()
+    {
+        var reader = new FakeReader { Result = AcceptedResult(12) };
+        var sink = new FakeSink();
+        using var coordinator = new ClipboardCaptureCoordinator(reader, sink, sequenceProbe: () => 12);
+        coordinator.Paused = true;
+        var listener = new FakeListener();
+        coordinator.Start(listener, runStartupCatchUp: true);
+
+        await Task.Delay(250);
+        Assert.Empty(sink.Captured);
+    }
+
     private static async Task WaitForCondition(Func<bool> condition, TimeSpan? timeout = null)
     {
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(5));

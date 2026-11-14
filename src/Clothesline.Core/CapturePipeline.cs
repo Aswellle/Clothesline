@@ -217,6 +217,14 @@ public sealed class CapturePipeline : IClipHistorySink
 
     private ClipEntry? RefreshExisting(ClipEntry existing, CapturedGeneration generation)
     {
+        // The startup catch-up re-reads content that may already be stored: the
+        // user did not copy it again, so the card keeps its original timestamps
+        // and source — the read only guarantees nothing was lost.
+        if (generation.IsCatchUp)
+        {
+            return existing;
+        }
+
         _repository.UpsertByFingerprint(new ClipEntry
         {
             Id = existing.Id,

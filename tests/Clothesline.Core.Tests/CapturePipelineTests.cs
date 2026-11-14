@@ -161,6 +161,25 @@ public class CapturePipelineTests
     }
 
     [Fact]
+    public async Task Catchup_read_of_stored_content_keeps_the_original_timestamps()
+    {
+        // The startup catch-up must not pretend the user copied again: an
+        // already-stored card keeps its timestamps and source untouched.
+        var (pipeline, repo, _, _) = Create();
+        var first = await pipeline.CaptureAsync(Gen(TextPayload("already stored")), CancellationToken.None);
+        Assert.NotNull(first);
+        var originalLastCopied = first!.LastCopiedAtUtcMs;
+
+        var catchUp = Gen(TextPayload("already stored")) with { IsCatchUp = true, CopiedAtUtcMs = 999_999 };
+        var second = await pipeline.CaptureAsync(catchUp, CancellationToken.None);
+
+        Assert.NotNull(second);
+        Assert.Equal(first.Id, second!.Id);
+        Assert.Equal(originalLastCopied, second.LastCopiedAtUtcMs);
+        Assert.Equal(0, repo.UpsertCalls); // no timestamp rewrite for catch-up reads
+    }
+
+    [Fact]
     public async Task Whitespace_only_text_is_not_captured()
     {
         var (pipeline, repo, _, _) = Create();

@@ -234,7 +234,10 @@ public partial class App : Application
         _coordinator = new ClipboardCaptureCoordinator(new NativeClipboardReader(), _pipeline);
         _coordinator.Diagnostic = code => _log?.Info("capture", code);
         _coordinator.GenerationProcessed += OnGenerationProcessed;
-        _coordinator.Start(_listener);
+        // The startup catch-up re-reads the clipboard's current state once:
+        // content copied before launch (autostart + immediate copy) or while
+        // the pipeline was still coming up is not silently lost.
+        _coordinator.Start(_listener, runStartupCatchUp: true);
 
         if (_e2eHeadless)
         {
