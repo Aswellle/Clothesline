@@ -146,6 +146,51 @@ public partial class SettingsWindow : Window
         Top = Math.Max(area.Top, Math.Min(Top, area.Bottom - Height));
     }
 
+    /// <summary>
+    /// Live preview for the privacy-display section: an aggregate sample card
+    /// (source, preview text, link with query, files line, thumbnail) mirrors
+    /// the shelf's redaction rules so every switch shows its before/after in
+    /// place, without leaving the settings window.
+    /// </summary>
+    private void PrivacyPreview_ValueChanged(object sender, RoutedEventArgs e) => UpdatePrivacyPreview();
+
+    private void UpdatePrivacyPreview()
+    {
+        // XAML parses the ComboBox (and fires SelectionChanged) before the
+        // preview elements below it exist; skip until the window is built.
+        if (PreviewSourceRow is null || RedactionCombo is null)
+        {
+            return;
+        }
+
+        var options = new DisplayOptions
+        {
+            ShowSourceName = HideSourceCheck.IsChecked != true,
+            ShowPreviewText = HidePreviewCheck.IsChecked != true,
+            HideFilePaths = HidePathsCheck.IsChecked == true,
+            ShowImageThumbnails = HideThumbCheck.IsChecked != true,
+            MaskUrlQuery = MaskUrlCheck.IsChecked == true && HidePreviewCheck.IsChecked != true,
+            HiddenContentStyle = (RedactionCombo.SelectedItem as ComboBoxItem)?.Tag as string == "remove"
+                ? RedactionStyle.Remove
+                : RedactionStyle.Blur,
+        };
+
+        var state = PrivacyPreviewState.From(options);
+        const System.Windows.Visibility On = System.Windows.Visibility.Visible;
+        const System.Windows.Visibility Off = System.Windows.Visibility.Collapsed;
+
+        PreviewSourceRow.Visibility = state.ShowSource ? On : Off;
+        PreviewTextVisible.Visibility = state.Preview == PrivacyPreviewState.PreviewPresentation.Visible ? On : Off;
+        PreviewTextBlurred.Visibility = state.Preview == PrivacyPreviewState.PreviewPresentation.Blurred ? On : Off;
+        PreviewTextRemoved.Visibility = state.Preview == PrivacyPreviewState.PreviewPresentation.Removed ? On : Off;
+        // The link line is part of the link card's preview content: it shows
+        // (query-stripped when masked) only while the preview is visible.
+        PreviewUrl.Visibility = state.Preview == PrivacyPreviewState.PreviewPresentation.Visible ? On : Off;
+        PreviewUrlBlurred.Visibility = state.Preview == PrivacyPreviewState.PreviewPresentation.Blurred ? On : Off;
+        PreviewFiles.Text = state.FilesLine;
+        PreviewThumbHidden.Visibility = state.ShowThumbnail ? Off : On;
+    }
+
     private void LoadSettings()
     {
         var s = _load();
@@ -173,6 +218,7 @@ public partial class SettingsWindow : Window
         MaxEntriesBox.Text = s.MaxEntries.ToString();
         BudgetBox.Text = (s.TotalBudgetBytes / (1024 * 1024)).ToString();
         ExclusionsBox.Text = string.Join("\n", s.ExcludedProcesses);
+        UpdatePrivacyPreview();
     }
 
     private static string DescribeHotkey(uint modifiers, uint vk) => HotkeyText.Describe(modifiers, vk);

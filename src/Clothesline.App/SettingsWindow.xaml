@@ -174,59 +174,157 @@
 
                 <TextBlock x:Name="SectionPrivacy" Text="隐私显示" Style="{StaticResource SectionHeader}" />
                 <TextBlock Style="{StaticResource HelpText}" Margin="0,4,0,0"
-                           Text="只影响卡片与搜索结果的显示；复制、拖出与自动粘贴始终使用原始内容。" />
+                           Text="只影响卡片与搜索结果的显示；复制、拖出与自动粘贴始终使用原始内容。右侧示例卡实时反映每项开关的效果。" />
 
-                <Border Background="#F4F6F9" CornerRadius="8" Padding="12,10" Margin="0,8,0,0">
-                    <StackPanel>
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- switches column -->
+                    <StackPanel Grid.Column="0">
                         <TextBlock Text="始终可见" FontSize="11.5" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextBrush}" />
                         <TextBlock Text="卡片类型 · 复制时间 · 置顶与可用状态 · 文件数量 · 富文本标记"
-                                   FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Foreground="{StaticResource TextBrush}" />
-                        <TextBlock Text="这些是识别和取用卡片所需的结构信息，不随隐私开关变化，也不包含可识别的内容。"
-                                   FontSize="10.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                   FontSize="10.5" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Foreground="{StaticResource SubtleTextBrush}" />
+
+                        <TextBlock Text="可选择隐藏（只列出常见的隐私顾虑）" FontSize="11.5" FontWeight="SemiBold"
+                                   Margin="0,14,0,0" Foreground="{StaticResource TextBrush}" />
+                        <CheckBox x:Name="HideSourceCheck" Content="来源应用" Style="{StaticResource OptionCheck}"
+                                  AutomationProperties.Name="隐藏来源应用"
+                                  AutomationProperties.HelpText="避免暴露内容来自哪个聊天、浏览或办公应用"
+                                  Checked="PrivacyPreview_ValueChanged" Unchecked="PrivacyPreview_ValueChanged" />
+                        <CheckBox x:Name="HidePreviewCheck" Content="文本与链接内容（正文、域名）"
+                                  Style="{StaticResource OptionCheck}"
+                                  AutomationProperties.Name="隐藏文本与链接内容"
+                                  Checked="PrivacyPreview_ValueChanged" Unchecked="PrivacyPreview_ValueChanged" />
+                        <CheckBox x:Name="HidePathsCheck" Content="文件名称与路径（只保留文件数量）"
+                                  Style="{StaticResource OptionCheck}"
+                                  AutomationProperties.Name="隐藏文件名称与路径"
+                                  Checked="PrivacyPreview_ValueChanged" Unchecked="PrivacyPreview_ValueChanged" />
+                        <CheckBox x:Name="HideThumbCheck" Content="图片与视频画面（显示中性占位）"
+                                  Style="{StaticResource OptionCheck}"
+                                  AutomationProperties.Name="隐藏图片与视频画面"
+                                  Checked="PrivacyPreview_ValueChanged" Unchecked="PrivacyPreview_ValueChanged" />
+                        <CheckBox x:Name="MaskUrlCheck" Content="链接查询参数（? 与 # 之后）"
+                                  AutomationProperties.Name="隐藏链接查询参数"
+                                  AutomationProperties.HelpText="仅在显示链接内容时生效"
+                                  Checked="PrivacyPreview_ValueChanged" Unchecked="PrivacyPreview_ValueChanged">
+                            <CheckBox.Style>
+                                <Style TargetType="CheckBox" BasedOn="{StaticResource OptionCheck}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=HidePreviewCheck}" Value="True">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </CheckBox.Style>
+                        </CheckBox>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <TextBlock Text="隐藏文本的呈现" Style="{StaticResource FieldLabel}" Width="108" />
+                            <ComboBox x:Name="RedactionCombo" Width="176" FontSize="12"
+                                      SelectedValuePath="Tag" AutomationProperties.Name="隐藏文本的呈现方式"
+                                      SelectionChanged="PrivacyPreview_ValueChanged">
+                                <ComboBoxItem Content="模糊遮罩（可见但不可读）" Tag="blur" />
+                                <ComboBoxItem Content="完全移除（不占位）" Tag="remove" />
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource HelpText}"
+                                   Text="模糊遮罩只绘制装饰色块，不渲染原文；完全移除会连占位一起省略。两者都不影响复制与拖出。" />
                     </StackPanel>
-                </Border>
 
-                <TextBlock Text="可选择隐藏（只列出常见的隐私顾虑）" FontSize="11.5" FontWeight="SemiBold"
-                           Margin="0,12,0,0" Foreground="{StaticResource TextBrush}" />
-                <CheckBox x:Name="HideSourceCheck" Content="来源应用" Style="{StaticResource OptionCheck}"
-                          AutomationProperties.Name="隐藏来源应用"
-                          AutomationProperties.HelpText="避免暴露内容来自哪个聊天、浏览或办公应用" />
-                <CheckBox x:Name="HidePreviewCheck" Content="文本与链接内容（正文、域名）"
-                          Style="{StaticResource OptionCheck}"
-                          AutomationProperties.Name="隐藏文本与链接内容" />
-                <CheckBox x:Name="HidePathsCheck" Content="文件名称与路径（只保留文件数量）"
-                          Style="{StaticResource OptionCheck}"
-                          AutomationProperties.Name="隐藏文件名称与路径" />
-                <CheckBox x:Name="HideThumbCheck" Content="图片与视频画面（显示中性占位）"
-                          Style="{StaticResource OptionCheck}"
-                          AutomationProperties.Name="隐藏图片与视频画面" />
-                <CheckBox x:Name="MaskUrlCheck" Content="链接查询参数（? 与 # 之后）"
-                          AutomationProperties.Name="隐藏链接查询参数"
-                          AutomationProperties.HelpText="仅在显示链接内容时生效">
-                    <CheckBox.Style>
-                        <Style TargetType="CheckBox" BasedOn="{StaticResource OptionCheck}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsChecked, ElementName=HidePreviewCheck}" Value="True">
-                                    <Setter Property="IsEnabled" Value="False" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </CheckBox.Style>
-                </CheckBox>
+                    <!-- live preview column: an aggregate sample card mirroring the
+                         shelf's redaction rules (decorative bars for blur, a
+                         placeholder for remove, query stripping, "N 个文件") -->
+                    <Border x:Name="PrivacyPreviewCard" Grid.Column="2" Width="238" VerticalAlignment="Top"
+                            Background="#FFFFFF" BorderBrush="#D8DEE6" BorderThickness="1"
+                            CornerRadius="10" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="示例预览" FontSize="10.5"
+                                       Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <Border Background="#2F6299" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="文本" FontSize="10.5" Foreground="White" />
+                                </Border>
+                                <TextBlock Text="始终可见" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{StaticResource SubtleTextBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="PreviewSourceRow" Text="来源 · Chrome" FontSize="11"
+                                       Margin="0,12,0,0" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="2026-11-14 15:18" FontSize="10.5" Margin="0,4,0,0"
+                                       Foreground="{StaticResource SubtleTextBrush}" />
 
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                    <TextBlock Text="隐藏文本的呈现" Style="{StaticResource FieldLabel}" Width="108" />
-                    <ComboBox x:Name="RedactionCombo" Width="188" FontSize="12"
-                              SelectedValuePath="Tag" AutomationProperties.Name="隐藏文本的呈现方式">
-                        <ComboBoxItem Content="模糊遮罩（可见但不可读）" Tag="blur" />
-                        <ComboBoxItem Content="完全移除（不占位）" Tag="remove" />
-                    </ComboBox>
-                </StackPanel>
-                <TextBlock Style="{StaticResource HelpText}"
-                           Text="模糊遮罩只绘制装饰色块，不渲染原文；完全移除会连占位一起省略。两者都不影响复制与拖出。" />
+                            <Border Height="64" CornerRadius="6" Margin="0,10,0,0" Background="#4A90D9">
+                                <TextBlock Text="示例图片画面" FontSize="10.5" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <Border x:Name="PreviewThumbHidden" Height="64" CornerRadius="6" Margin="0,10,0,0"
+                                    Background="#C9D2DC" Visibility="Collapsed">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                               Foreground="#5A6B7E" HorizontalAlignment="Center" />
+                                    <TextBlock Text="媒体画面已隐藏" FontSize="10.5" Foreground="#5A6B7E"
+                                               HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- visible preview text -->
+                            <TextBlock x:Name="PreviewTextVisible" TextWrapping="Wrap" FontSize="11.5" Margin="0,10,0,0"
+                                       Text="季度报表 Q3 的销售明细已同步到共享盘，请查收。"
+                                       Foreground="{StaticResource TextBrush}" />
+                            <!-- blurred: decorative bars only (never the original string) -->
+                            <StackPanel x:Name="PreviewTextBlurred" Margin="0,12,0,0" Visibility="Collapsed">
+                                <Border Height="10" Width="170" HorizontalAlignment="Left" CornerRadius="5"
+                                        Background="{StaticResource TextBrush}" Opacity="0.15">
+                                    <Border.Effect>
+                                        <BlurEffect Radius="4" />
+                                    </Border.Effect>
+                                </Border>
+                                <Border Height="10" Width="140" HorizontalAlignment="Left" CornerRadius="5"
+                                        Margin="0,6,0,0" Background="{StaticResource TextBrush}" Opacity="0.13">
+                                    <Border.Effect>
+                                        <BlurEffect Radius="4" />
+                                    </Border.Effect>
+                                </Border>
+                                <Border Height="10" Width="104" HorizontalAlignment="Left" CornerRadius="5"
+                                        Margin="0,6,0,0" Background="{StaticResource TextBrush}" Opacity="0.11">
+                                    <Border.Effect>
+                                        <BlurEffect Radius="4" />
+                                    </Border.Effect>
+                                </Border>
+                            </StackPanel>
+                            <!-- removed: placeholder text -->
+                            <TextBlock x:Name="PreviewTextRemoved" Text="内容已隐藏" FontSize="11.5" Margin="0,12,0,0"
+                                       Foreground="{StaticResource SubtleTextBrush}" Visibility="Collapsed" />
+
+                            <!-- link line with the query part: follows the same
+                                 presentation as the preview text (bars for blur,
+                                 gone for remove), like real link cards do -->
+                            <TextBlock x:Name="PreviewUrl" FontSize="11" Margin="0,10,0,0" TextTrimming="CharacterEllipsis"
+                                       Foreground="#2F6299" Text="https://example.com/report?q=secret&amp;lang=zh" />
+                            <Border x:Name="PreviewUrlBlurred" Margin="0,10,0,0" Visibility="Collapsed">
+                                <Border Height="10" Width="168" HorizontalAlignment="Left" CornerRadius="5"
+                                        Background="{StaticResource TextBrush}" Opacity="0.12">
+                                    <Border.Effect>
+                                        <BlurEffect Radius="4" />
+                                    </Border.Effect>
+                                </Border>
+                            </Border>
+
+                            <!-- files line -->
+                            <TextBlock x:Name="PreviewFiles" FontSize="11" Margin="0,10,0,0"
+                                       Text="Q3销售明细.xlsx 等 2 项" Foreground="{StaticResource TextBrush}" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="点击复制" FontSize="11" Foreground="#2F6299" Margin="0,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
                 <TextBlock x:Name="SectionAppearance" Text="外观与启动" Style="{StaticResource SectionHeader}" />
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
