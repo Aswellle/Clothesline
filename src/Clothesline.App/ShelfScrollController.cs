@@ -19,14 +19,21 @@ public sealed class ShelfScrollController
     private readonly ItemsControl _cards;
     private readonly Button _left;
     private readonly Button _right;
+    private readonly FrameworkElement? _rightCutLine;
     private int _animationId;
 
-    public ShelfScrollController(ScrollViewer viewer, ItemsControl cards, Button left, Button right)
+    public ShelfScrollController(
+        ScrollViewer viewer,
+        ItemsControl cards,
+        Button left,
+        Button right,
+        FrameworkElement? rightCutLine = null)
     {
         _viewer = viewer;
         _cards = cards;
         _left = left;
         _right = right;
+        _rightCutLine = rightCutLine;
 
         viewer.ScrollChanged += (_, _) => UpdateHints();
         viewer.SizeChanged += (_, _) => UpdateHints();
@@ -58,6 +65,13 @@ public sealed class ShelfScrollController
             offset, _viewer.ViewportWidth, _viewer.ScrollableWidth + _viewer.ViewportWidth);
         _left.Visibility = canLeft ? Visibility.Visible : Visibility.Hidden;
         _right.Visibility = canRight ? Visibility.Visible : Visibility.Hidden;
+
+        // The dashed cut line marks the same boundary as the right chevron:
+        // visible exactly while a card is truncated by the viewport edge.
+        if (_rightCutLine is not null)
+        {
+            _rightCutLine.Visibility = canRight ? Visibility.Visible : Visibility.Hidden;
+        }
     }
 
     public void StepLeft() => SmoothScrollTo(ShelfScrollMath.Step(HorizontalOffset, CardStep, MaxOffset, -1));

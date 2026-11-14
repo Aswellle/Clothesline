@@ -49,7 +49,7 @@ public partial class ClotheslineWindow : Window
         _dragDataBuilder = dragDataBuilder;
         DataContext = _viewModel;
         _viewModel.VisibleChanged += () => UpdateEmptyState();
-        _scroll = new ShelfScrollController(CardsScroll, CardsHost, ScrollLeftHint, ScrollRightHint);
+        _scroll = new ShelfScrollController(CardsScroll, CardsHost, ScrollLeftHint, ScrollRightHint, RightCutLine);
         _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint);
         _toast.Dismissed += (_, _) => RestartAutoHide();
         _holds.ToastChanged(_toast.IsSticky);
