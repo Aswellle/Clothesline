@@ -14,9 +14,10 @@
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB，2026-11-14 重打包，`--smoke-exit` = 0，含本轮 5 个修复与右缘虚线裁切线）
   - ZIP SHA-256：`C189AA40B66AA59846FAF8B796E162F48BEBFA762246D0F180F7C6A149405B73`
   - 收尾复核演示轮见 ACCEPTANCE_CHECKLIST §16（空状态/四类上绳/点击复制/写字板粘贴/拖出 ghost/落地/Esc 取消一次跑通；测试中间产物已按用户要求删除）
-- UI 视口截断标记：右缘绳色虚线裁切线 + 剪刀符（`d1273d2`，与右箭头同源
-  `ScrollHints.CanScrollRight` 判定；STA 联动测试 3 项，全库 477 通过零失败；
-  实机验证：溢出态虚线可见、滚到尽头消失，见 ACCEPTANCE_CHECKLIST E17）
+- UI 视口截断标记：左右两缘绳色虚线裁切线 + 镜像剪刀符（右缘 `d1273d2`，
+  左缘镜像 `0c25cee`，与两侧箭头同源 `ScrollHints.CanScrollLeft/CanScrollRight`
+  判定；STA 联动测试 4 项，全库 478 通过零失败；实机验证：溢出态右线、尽头态
+  左线、中间滚动态双线同框，见 ACCEPTANCE_CHECKLIST E17）
 
 ## 全流程实机走查与缺陷修复（2026-11-14 第二十二/二十三轮）
 
