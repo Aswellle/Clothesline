@@ -10,9 +10,9 @@
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
 - Unit tests: Debug 与 Release 均 exit 0 —— Core 295 / App 137 / Storage 35 / Windows 30 = 497（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
-  - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-16 重打包，`--smoke-exit` = 0，含文件数提示修复）
-  - ZIP SHA-256：`C81685A7F2B30344DF7902BFC1D142A35BFCBCBED418A6B26BA318988C3D876F`
+  - 输出：`artifacts/portable/win-x64/`（约 538 MB，self-contained，含 PaddleOCR 原生运行时与模型）
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-16 清理旧产物后重新发布，`--smoke-exit` = 0，含文件数提示修复）
+  - ZIP SHA-256：`F54EB9B72099122CA89F40B4D9CE9A7BE807C0081CA96B90B7963799D845C9B6`
   - 全类型实机演示见 ACCEPTANCE_CHECKLIST §17（空状态/18 组文件与内容/组合/粘贴/拖入拖出/动画/设置/持久化）
 - UI 视口截断标记：左右两缘绳色虚线裁切线（2.2 DIP @ 0.85）+ 镜像剪刀符，与
   卡面 28..206 DIP 精确同高同位，与两侧箭头同源 `ScrollHints` 判定（右缘
@@ -24,8 +24,9 @@
 ## 全类型实机走查与文件数提示（2026-11-16 第二十四轮）
 
 用户要求再次覆盖全部文件类型、组合、复制粘贴与拖入拖出，并全程实机演示。
-隔离数据根 `artifacts/live-2026-11-16/`，截图证据 `artifacts/live-2026-11-16/shots/`，
-可复用脚本 `scripts/`（seed/clip/shot/mouse/drag/hotkey/traymenu/anim）。
+本轮使用隔离数据根与一次性脚本（seed/clip/shot/mouse/drag/hotkey/traymenu/
+anim）；演示结束后已按用户要求清理这些数据、截图与脚本，结果与截图编号
+仅保留在本节和 `ACCEPTANCE_CHECKLIST` §17 的记录中。
 
 - **内容与文件类型**：文本/多行/中文 emoji/URL/颜色/JSON/PNG 全部上绳；15 组
   文件类型 + 未知扩展名 + 无扩展名 + 文件夹 + 中文文件名逐组上绳，徽章/封面/
