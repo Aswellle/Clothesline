@@ -4,22 +4,57 @@
 
 ## 当前状态
 
-- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；全流程实机走查 + 五个缺陷修复完成（第二十二/二十三轮，含 ADR-015）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
+- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；全流程实机走查 + 五个缺陷修复完成（第二十二/二十三轮，含 ADR-015）；全类型实机演示 + 文件数提示修复完成（第二十四轮）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
 - Latest commit: (见 git log)
 - Git status: clean（tests/TestingFiles/ 为用户二进制，不入库）
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 281 / App 131 / Storage 35 / Windows 27 = 474（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 295 / App 137 / Storage 35 / Windows 30 = 497（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 144 MB，self-contained）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 235 MB，2026-11-14 重打包，`--smoke-exit` = 0，含隐私显示分区重构与实时预览卡）
-  - ZIP SHA-256：`4D646879D065C68494E17827E7F1378957A199F9547B314B2D1D0A79BA4AC333`
-  - 收尾复核演示轮见 ACCEPTANCE_CHECKLIST §16（空状态/四类上绳/点击复制/写字板粘贴/拖出 ghost/落地/Esc 取消一次跑通；测试中间产物已按用户要求删除）
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-16 重打包，`--smoke-exit` = 0，含文件数提示修复）
+  - ZIP SHA-256：`C81685A7F2B30344DF7902BFC1D142A35BFCBCBED418A6B26BA318988C3D876F`
+  - 全类型实机演示见 ACCEPTANCE_CHECKLIST §17（空状态/18 组文件与内容/组合/粘贴/拖入拖出/动画/设置/持久化）
 - UI 视口截断标记：左右两缘绳色虚线裁切线（2.2 DIP @ 0.85）+ 镜像剪刀符，与
   卡面 28..206 DIP 精确同高同位，与两侧箭头同源 `ScrollHints` 判定（右缘
   `d1273d2`、左缘镜像 `0c25cee`、贴合校准 `1a9adf2`、可见性增强 `91fa4f2`）；
 - 采集可靠性：启动补采——监听器挂接后同步补读当前剪贴板一次（`5607925`），
   启动前/管线就绪前的复制不再静默丢失；catch-up 已入库内容不刷新时间戳，
-  读失败静默，暂停跳过；单测 4 项，全库 482 通过零失败
+  读失败静默，暂停跳过；单测 4 项，全库 497 通过零失败
+
+## 全类型实机走查与文件数提示（2026-11-16 第二十四轮）
+
+用户要求再次覆盖全部文件类型、组合、复制粘贴与拖入拖出，并全程实机演示。
+隔离数据根 `artifacts/live-2026-11-16/`，截图证据 `artifacts/live-2026-11-16/shots/`，
+可复用脚本 `scripts/`（seed/clip/shot/mouse/drag/hotkey/traymenu/anim）。
+
+- **内容与文件类型**：文本/多行/中文 emoji/URL/颜色/JSON/PNG 全部上绳；15 组
+  文件类型 + 未知扩展名 + 无扩展名 + 文件夹 + 中文文件名逐组上绳，徽章/封面/
+  数量/路径预览逐卡核对；横向滚动与两缘裁切线正常。
+- **组合**：text+HTML+RTF → 文本卡（富文本徽章，粘贴到写字板保留加粗）；
+  text+PNG → 图片卡；text+文件 → 文件卡；text+PNG+文件 → 文件卡。
+- **复制/粘贴**：中文文本逐字粘贴到写字板；颜色卡还原 `#FF7F50`；文件卡
+  粘贴到资源管理器生成 clip.mp4；图片卡粘贴到画图（720×450）。
+- **拖入**：从资源管理器把 clip.mp4 拖到架子，生成 `来源 · 拖入` 文件卡，
+  DB 记录绝对路径；拖拽 ghost 全程跟随（图片/文本两种）。
+- **拖出**：图片卡拖到资源管理器落地 `图片_20261116_160915_b84f.png`（51 KB，
+  拖拽时刻 + 每拖随机后缀）；文本卡拖到写字板在光标处插入原文。
+- **搜索/置顶**：`clip.mp4` 两条结果、Enter 复制、Ctrl+P 置顶后架子置顶区
+  首位；搜索行不向用户渲染无关的 OCR 徽标。
+- **设置/隐私**：自动收起改为 0（DB 核验）；隐私预览四开关 + remove 样式
+  实时反映（来源行消失、文本装饰条/内容已隐藏、媒体占位、仅文件数）；取消
+  不写库；主题深色 + 靛蓝绳保存后架子即时换肤，重启保持。
+- **边界/稳定**：暂停采集期间复制不入库（DB 核验）；删除→托盘撤销恢复；
+  重启后 30 张卡与设置全部恢复；连按 10 次热键进程仍响应；20 次快速复制
+  全部入库；101 个文件拒收并上屏常驻提示。
+- **本轮修复**（`23307fd`）：101 文件拒收提示原为"内容过大"，与真实原因
+  （路径数上限）不符；新增 Core `CaptureFailureText` 区分路径数超限/超大
+  payload/读取失败，3 项单测，实机复核提示为"一次复制的文件超过 100 个，未采集"。
+
+未纳入自动化结论：动画只以 35–50ms 帧序列捕获到淡入中间帧（精确时长未插桩）；
+删除确认仍是系统 MessageBox，深色主题下保持系统浅色；合成环境里无 owner 的
+OLE 复制会回退到前台进程，曾把来源显示为 Clothesline.App（真实用户复制时前台
+是来源应用，不构成日常路径）。混合 DPI/任务栏四边/200%/减少动效/提权与 UWP
+自动粘贴仍待用户实机验收。
 
 ## 设置隐私显示分区重构（2026-11-14）
 

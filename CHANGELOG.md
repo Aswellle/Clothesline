@@ -5,6 +5,15 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-16 full-type live round)
+
+- A clipboard file list over the 100-path limit now reports "一次复制的文件
+  超过 100 个，未采集" instead of the misleading "内容过大" message. The
+  decision-to-text mapping moved to Core (`CaptureFailureText`) with three
+  unit tests covering the path limit, a genuinely oversized payload and a
+  read failure. Found by copying 101 files during the live file-type
+  walkthrough.
+
 ### Added (2026-11-14 drag ghost)
 
 - Card drags now carry an Explorer-style preview stuck to the cursor for the
