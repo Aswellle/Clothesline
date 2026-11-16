@@ -911,12 +911,7 @@ public partial class App : Application
             return; // privacy rejections and pause stay silent by design
         }
 
-        var message = outcome.Decision switch
-        {
-            ClipboardAdmissionDecision.RejectedTooLarge => "有一条内容过大，未采集",
-            ClipboardAdmissionDecision.ReadFailed => "有一条内容未能读取，未采集",
-            _ => "有一条内容未能采集",
-        };
+        var message = CaptureFailureText.For(outcome.Decision, outcome.FailureCode);
 
         _log?.Warn("capture", $"user-visible capture failure: {outcome.Decision} code={outcome.FailureCode}");
         // Go through the app wrapper: a sticky failure must bring the shelf on
