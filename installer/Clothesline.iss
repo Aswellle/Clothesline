@@ -52,6 +52,11 @@ CloseApplications=yes
 RestartApplications=no
 AppMutex=Clothesline.SingleInstance.9f3a
 
+[Messages]
+; The payload's bulk is the bundled OCR engine; spell that out on the
+; directory page instead of a bare disk-space figure.
+DiskSpaceMBLabel=至少需要有 [mb] MB 的可用磁盘空间。其中约 220 MB 来自内置的 PaddleOCR 本地图片文字识别（OCR）推理引擎与模型：离线识别图片中的文字供搜索使用，仅在本机运行、默认关闭、不联网上传。
+
 [Languages]
 ; Vendored from the official Inno Setup translation repository (same license
 ; as Inno Setup itself); keeps the installer UI in Chinese like the app.
