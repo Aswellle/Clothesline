@@ -19,6 +19,7 @@ public sealed class TrayIconService : IDisposable
     private Thread? _thread;
     private IntPtr _hwnd;
     private IntPtr _icon;
+    private bool _ownsIcon;
     private GCHandle _selfHandle;
     private bool _iconAdded;
     private bool _disposed;
@@ -121,7 +122,7 @@ public sealed class TrayIconService : IDisposable
                 throw new InvalidOperationException("Could not attach tray state to the window.");
             }
 
-            _icon = NativeMethods.LoadIconW(IntPtr.Zero, "#32512"); // IDI_APPLICATION
+            (_icon, _ownsIcon) = LoadAppIcon();
             var data = new NativeMethods.NOTIFYICONDATAW
             {
                 cbSize = Marshal.SizeOf<NativeMethods.NOTIFYICONDATAW>(),
@@ -178,12 +179,63 @@ public sealed class TrayIconService : IDisposable
                     _hwnd = IntPtr.Zero;
                 }
 
+                if (_ownsIcon && _icon != IntPtr.Zero)
+                {
+                    NativeMethods.DestroyIcon(_icon);
+                }
+
+                _icon = IntPtr.Zero;
+                _ownsIcon = false;
+
                 if (_selfHandle.IsAllocated)
                 {
                     _selfHandle.Free();
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Loads the application's own icon at the notification-area size.
+    /// The apphost embeds the icon group from ApplicationIcon under
+    /// IDI_APPLICATION; LoadImage picks the best frame for the current DPI
+    /// (16/20/24/32/40/48 are all present) instead of scaling a single bitmap.
+    /// Falls back to extracting the icon group from the executable, then to
+    /// the generic Windows icon.
+    /// </summary>
+    private static (IntPtr Icon, bool Owned) LoadAppIcon()
+    {
+        var cx = Math.Max(16, NativeMethods.GetSystemMetrics(NativeMethods.SM_CXSMICON));
+        var cy = Math.Max(16, NativeMethods.GetSystemMetrics(NativeMethods.SM_CYSMICON));
+        var icon = NativeMethods.LoadImageW(
+            NativeMethods.GetModuleHandleW(null), "#32512",
+            NativeMethods.IMAGE_ICON, cx, cy, NativeMethods.LR_DEFAULTCOLOR);
+        if (icon != IntPtr.Zero)
+        {
+            return (icon, true);
+        }
+
+        var exe = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(exe) &&
+            NativeMethods.ExtractIconExW(exe, 0, out var large, out var small, 1) > 0)
+        {
+            if (small != IntPtr.Zero)
+            {
+                if (large != IntPtr.Zero)
+                {
+                    NativeMethods.DestroyIcon(large);
+                }
+
+                return (small, true);
+            }
+
+            if (large != IntPtr.Zero)
+            {
+                return (large, true);
+            }
+        }
+
+        return (NativeMethods.LoadIconW(IntPtr.Zero, "#32512"), false);
     }
 
     private static void RegisterClassOnce()

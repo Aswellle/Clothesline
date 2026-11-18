@@ -347,6 +347,26 @@ internal static class NativeMethods
 
     public static readonly IntPtr IDI_APPLICATION = new(32512);
 
+    // ---- Application icon ----
+
+    public const uint IMAGE_ICON = 1;
+    public const uint LR_DEFAULTCOLOR = 0x00000000;
+    public const int SM_CXSMICON = 49;
+    public const int SM_CYSMICON = 50;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr LoadImageW(
+        IntPtr hInstance, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
+
+    /// <summary>Destroys an icon handle returned by LoadImage/ExtractIconEx.</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern uint ExtractIconExW(
+        string lpszFile, int nIconIndex, out IntPtr phiconLarge, out IntPtr phiconSmall, uint nIcons);
+
     // ---- Popup menu ----
 
     [DllImport("user32.dll", SetLastError = true)]
