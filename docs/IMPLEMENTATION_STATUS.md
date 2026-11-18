@@ -10,9 +10,9 @@
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
 - Unit tests: Debug 与 Release 均 exit 0 —— Core 295 / App 137 / Storage 35 / Windows 30 = 497（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
-  - 输出：`artifacts/portable/win-x64/`（约 538 MB，self-contained，含 PaddleOCR 原生运行时与模型与签名后的 exe）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-19 由签名 payload 重打包，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
-  - ZIP SHA-256：`EDCF8FE9C57A7E0F03320E6A5F455807DE8DF6DC5C21DF7DF68C708865516DED`
+  - 输出：`artifacts/portable/win-x64/`（约 494.7 MB，self-contained，含裁剪后的 PaddleOCR 原生运行时与模型）
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 187.8 MB，2026-11-19 裁剪 OCR 模型后重发布，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
+  - ZIP SHA-256：`665A60B9DB8747AB80A326B4E1C894C6147B898F7613EF9F3E7A48E16C3E415F`
   - 全类型实机演示见 ACCEPTANCE_CHECKLIST §17（空状态/18 组文件与内容/组合/粘贴/拖入拖出/动画/设置/持久化）
 - UI 视口截断标记：左右两缘绳色虚线裁切线（2.2 DIP @ 0.85）+ 镜像剪刀符，与
   卡面 28..206 DIP 精确同高同位，与两侧箭头同源 `ScrollHints` 判定（右缘
@@ -20,11 +20,41 @@
 - 采集可靠性：启动补采——监听器挂接后同步补读当前剪贴板一次（`5607925`），
   启动前/管线就绪前的复制不再静默丢失；catch-up 已入库内容不刷新时间戳，
   读失败静默，暂停跳过；单测 4 项，全库 497 通过零失败
-- Windows 安装包：`artifacts/installer/Clothesline-0.1.0-setup.exe`（170.4 MB，
+- Windows 安装包：`artifacts/installer/Clothesline-0.1.0-setup.exe`（140.5 MB，
   Inno Setup 6.7.1，中文向导，安装目录可选，全用户/当前用户二选一），
-  SHA-256 `E7D94FAFE6978E1B7D2780709437D60B71570CD30AA04797006B59D8004AD134`
+  SHA-256 `154133ABA3C6E1A7BB9FD568F01104AA2BB10DC26969FF52BF7188AB4952A17A`
 - 应用图标：品牌图左图案生成的十尺寸 ICO（16/20/24/32/40/48/64/96/128/256，
   透明背景），exe、标题栏、任务栏与托盘统一；托盘按系统通知区尺寸取帧
+
+## 发布产物 OCR 模型裁剪（2026-11-19）
+
+1. **体积归因实测**：payload 537 MiB 中 PaddleOCR 原生引擎 DLL 约 310 MiB
+   （paddle_inference 89.5 + mklml 88.4 + opencv_world470 60.7 + paddle_yt_phi
+   43.7 + mkldnn 26.2 + libiomp5md 1.6）、`inference/` 模型 82.6 MiB、
+   自包含 .NET 10 + WPF 运行时约 138 MiB、应用自身代码仅约 1.3 MiB——安装包
+   体积与代码规模无关，完全由"内置离线 OCR + self-contained"两个产品决策决定。
+2. **实际加载的模型**（两层验证）：
+   - 静态：反射读取 `PaddleOCRSharp.OCRModelConfig.Default`（应用唯一使用的
+     配置，`PaddleOcrProvider.cs`），只引用 det `PP-OCRv6_small_det_infer`、
+     rec `PP-OCRv6_small_rec_infer`、cls `PP-OCRv5_mobile_cls_infer` 与
+     `ppocr_keys.txt`；`inference/PaddleOCR.config.json` 中 `cls:false`。
+     V5_CN/V5_EN/V6_Tiny 等其余静态配置引用的模型应用从不使用。
+   - 行为：把 9 个候选项移出真实构建输出的 `inference/` 后，带
+     `CLOTHESLINE_REAL_CLIPBOARD_TESTS=1` 重跑 OcrE2ETests 4/4 通过——引擎
+     运行时确实不打开它们（另外实测连 cls 模型删除也通过，但 cls 仍被
+     `Default` 配置显式引用，保留作升级保险）。
+3. **裁剪实现**（`a2f469f`）：新增 `installer/trim-ocr-models.ps1`，删除
+   V5 mobile det/rec、英文 rec、V6 tiny det/rec、SLANet 表格模型与
+   `table_structure_dict_ch.txt`/`PaddleOCRStructure.config.json`/`en_dict.txt`
+   （约 44 MB）；脚本先校验必需模型在位，PaddleOCRSharp 升级若改变布局会
+   报错阻止出包。`build-installer.ps1` 在签名前对 payload 执行裁剪。
+4. **体积收益**：setup 178.6 MB → **140.5 MB**（−21%）；便携目录 538 →
+   494.7 MB，ZIP 225.4 → 187.8 MB；向导目录页显示的安装占用 541.3 →
+   **499.0 MB**（实机截图 `artifacts/installer/evidence/wizard-dirpage.png`）。
+   空间提示同步修正为"约 350 MB 来自内置的 PaddleOCR…"（旧文案 220 MB 是
+   低估，实测引擎 310 MiB + 保留模型 38.2 MiB ≈ 348 MiB）（`d4a3d62`）。
+5. **验证**：裁剪前后 OCR E2E 各 4/4 通过；全库单测 497 通过零失败；便携包
+   `--smoke-exit` = 0；安装包与便携 ZIP 重新签名并记录新 SHA-256。
 
 ## 设置窗口尺寸与安装包空间说明（2026-11-19）
 

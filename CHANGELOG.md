@@ -5,6 +5,21 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Changed (2026-11-19 OCR model trim)
+
+- The installer and portable build now drop the OCR models the shipping engine
+  never loads: the app initialises PaddleOCR with `OCRModelConfig.Default`
+  (PP-OCRv6 small detection + recognition, PP-OCRv5 mobile direction
+  classifier, `ppocr_keys.txt`), so the V5 mobile, V6 tiny, English and SLANet
+  table models the NuGet package also ships are deleted from the payload
+  before packing (`installer/trim-ocr-models.ps1`, wired into
+  `build-installer.ps1`). The trim set was verified behaviourally: with
+  exactly those items removed, all four OCR acceptance tests still pass
+  against the real engine, and the full 497-test suite stays green. Setup
+  size drops from 178.6 MB to 140.5 MB; the installed footprint shown by the
+  wizard drops from 541.3 MB to 499.0 MB, and its space note now quotes the
+  measured OCR share (~350 MB) instead of the earlier underestimated 220 MB.
+
 ### Fixed (2026-11-19 settings sizing and installer note)
 
 - The settings window now opens at 620 DIP wide with the same minimum width:
