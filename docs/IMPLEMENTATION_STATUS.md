@@ -10,9 +10,9 @@
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
 - Unit tests: Debug 与 Release 均 exit 0 —— Core 295 / App 137 / Storage 35 / Windows 30 = 497（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
-  - 输出：`artifacts/portable/win-x64/`（约 538 MB，self-contained，含 PaddleOCR 原生运行时与模型）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-16 清理旧产物后重新发布，`--smoke-exit` = 0，含文件数提示修复）
-  - ZIP SHA-256：`F54EB9B72099122CA89F40B4D9CE9A7BE807C0081CA96B90B7963799D845C9B6`
+  - 输出：`artifacts/portable/win-x64/`（约 538 MB，self-contained，含 PaddleOCR 原生运行时与模型与签名后的 exe）
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-18 由签名 payload 重打包，`--smoke-exit` = 0，含应用图标与版本元数据）
+  - ZIP SHA-256：`CEA9D3628830980AC248011328927DA28144B8E7F6D8FDC883AFE709A41936A4`
   - 全类型实机演示见 ACCEPTANCE_CHECKLIST §17（空状态/18 组文件与内容/组合/粘贴/拖入拖出/动画/设置/持久化）
 - UI 视口截断标记：左右两缘绳色虚线裁切线（2.2 DIP @ 0.85）+ 镜像剪刀符，与
   卡面 28..206 DIP 精确同高同位，与两侧箭头同源 `ScrollHints` 判定（右缘
@@ -20,6 +20,63 @@
 - 采集可靠性：启动补采——监听器挂接后同步补读当前剪贴板一次（`5607925`），
   启动前/管线就绪前的复制不再静默丢失；catch-up 已入库内容不刷新时间戳，
   读失败静默，暂停跳过；单测 4 项，全库 497 通过零失败
+- Windows 安装包：`artifacts/installer/Clothesline-0.1.0-setup.exe`（170.4 MB，
+  Inno Setup 6.7.1，中文向导，安装目录可选，全用户/当前用户二选一），
+  SHA-256 `B4590F2961E750B788DEB2807773B4C9C58A8954225EFD77A354639607707B64`
+- 应用图标：品牌图左图案生成的十尺寸 ICO（16/20/24/32/40/48/64/96/128/256，
+  透明背景），exe、标题栏、任务栏与托盘统一；托盘按系统通知区尺寸取帧
+
+## Windows 安装包、代码签名与应用图标（2026-11-18）
+
+### 安装包
+
+- Inno Setup 6 脚本 `installer/Clothesline.iss` + 构建脚本
+  `installer/build-installer.ps1`：发布 self-contained payload → 签名 exe →
+  编译安装包 → 签名安装包 → 打印 SHA-256。
+- 中文向导（`installer/languages/ChineseSimplified.isl`，取自 Inno 官方翻译
+  仓库）；许可协议页使用仓库 LICENSE。
+- **安装目录可选**：`DisableDirPage=no`，默认 `%ProgramFiles%\Clothesline`，
+  可编辑或浏览；默认全用户安装，普通用户可选择仅当前用户
+  （`%LocalAppData%\Programs`，`/CURRENTUSER` 免提权）。
+- 开始菜单快捷方式；桌面快捷方式为可选任务（默认不勾选）；标准卸载项；
+  安装/卸载前检测运行中的实例（`AppMutex`）；卸载保留
+  `%LocalAppData%\ClotheslineDev` 用户数据。
+- 实测（最终安装包，最终二进制）：静默 `/CURRENTUSER /DIR=<自定义目录>`
+  安装 exit 0、468 个文件、`Clothesline.App.exe` 版本 0.1.0.0、开始菜单
+  快捷方式与卸载项（0.1.0）建立；从安装目录启动进程正常；静默卸载 exit 0，
+  目录、快捷方式、卸载项全部清理。交互向导的中文许可页与“选择目标位置”页
+  已实机截图核对（可编辑路径 + 浏览按钮 + 空间提示）。
+- 产物：`artifacts/installer/Clothesline-0.1.0-setup.exe`，178,648,488 字节；
+  SHA-256 `B4590F2961E750B788DEB2807773B4C9C58A8954225EFD77A354639607707B64`。
+
+### 代码签名
+
+- `installer/new-dev-cert.ps1` 生成自签名代码签名证书
+  （`CN=Clothesline, O=Clothesline contributors`，指纹
+  `D608EED1201E8B490E21E3D2E765C4E6FAAAFEB6`，私钥可导出到
+  `artifacts/signing/`，已被 .gitignore 覆盖）。
+- `build-installer.ps1` 自动发现该证书签名 exe 与安装包；支持
+  `-Thumbprint`、`-PfxPath/-PfxPassword`（或对应环境变量）切换到
+  CA 签发的正式证书，无需改脚本。摘要 SHA-256，时间戳服务器可达时加
+  RFC3161 时间戳（本次安装包已由 DigiCert 时间戳，验签输出可见）。
+- **诚实说明**：自签名证书不受公共信任，`Get-AuthenticodeSignature` 返回
+  `UnknownError`、`signtool verify /pa` 报告“chain terminated in a root
+  certificate which is not trusted”。签名与时间戳本身有效，但 SmartScreen
+  仍会提示“未知发布者”；公开分发必须替换为 OV/EV 证书。
+
+### 应用图标
+
+- `build/icons/make-app-icon.py` 从 `assets/brand/app-icon-source.png` 的
+  **左图案**生成图标：蓝色圆角方形为凸形，用蓝色像素凸包得到精确剪影，
+  边缘内缩 1px 去掉白边毛边，外部透明（原图白底与淡阴影不参与合成），
+  超采样到 1024 后输出十种尺寸 PNG 帧的 ICO，另存 512 PNG 预览。
+- 接线：csproj `ApplicationIcon`（exe 资源 ID 32512，Explorer/任务栏/标题栏）；
+  托盘 `TrayIconService.LoadAppIcon` 用 `LoadImageW` 按
+  `SM_CXSMICON/SM_CYSMICON` 取最匹配帧（150% DPI 下为 24px），失败回退
+  `ExtractIconExW`，退出时 `DestroyIcon`。
+- 实机验证：从安装后的 exe 加载 16/24/32/48/256 帧逐一渲染正确；标题栏与
+  任务栏按钮显示新图标；系统托盘溢出面板中图标清晰（24px）；安装向导标题栏
+  与 setup.exe 文件图标同为该图标。
 
 ## 全类型实机走查与文件数提示（2026-11-16 第二十四轮）
 

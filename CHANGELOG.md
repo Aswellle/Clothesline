@@ -5,6 +5,26 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Added (2026-11-18 installer and app icon)
+
+- Windows installer built with Inno Setup 6, in Chinese: the user can pick any
+  installation directory, chooses between all-users and per-user install, gets
+  a Start Menu shortcut and an optional desktop shortcut, and uninstalls
+  through Windows Settings. User data under `%LocalAppData%\ClotheslineDev`
+  is intentionally kept on uninstall. The wizard warns and can close a running
+  instance before installing.
+- A build script publishes the self-contained payload, signs
+  `Clothesline.App.exe`, compiles the installer, signs the setup and prints its
+  SHA-256. Signing uses a project self-signed certificate by default and
+  accepts a PFX or a store thumbprint for a CA-issued certificate; SHA-256
+  digests are used and timestamps are added when the timestamp server is
+  reachable.
+- The application icon is generated from the brand artwork (left variant) into
+  a ten-resolution ICO (16, 20, 24, 32, 40, 48, 64, 96, 128, 256) with a
+  transparent background, and drives the executable, title bar, taskbar and
+  tray. The tray loads the frame matching the current notification-area size
+  instead of scaling a single bitmap, so it stays sharp at 125–200% DPI.
+
 ### Fixed (2026-11-16 full-type live round)
 
 - A clipboard file list over the 100-path limit now reports "一次复制的文件

@@ -16,9 +16,13 @@ Clothesline 用一条非激活的顶部晾衣绳展示最近的复制历史：�
 
 - Windows 11 x64（在 Windows 11 23H2 实测开发；按 [Microsoft .NET 支持矩阵](https://learn.microsoft.com/en-us/dotnet/core/install/windows) 选择受支持的 Windows 版本）。
 - 提供 **self-contained portable ZIP**：解压即运行，无需安装 .NET 或任何开发工具。
-- 安装包暂未提供；便携目录可直接放在任意用户可写位置。
-- 当前构建**未做代码签名**：首次运行时 Windows SmartScreen 可能提示"未知发布者"，
-  选择"仍要运行"即可；请不要为此关闭 Defender 或 SmartScreen。
+- 提供 **Windows 安装包**（Inno Setup）：中文向导、可自选安装目录、开始菜单快捷方式、
+  可选桌面快捷方式、标准卸载；默认全用户安装，普通用户也可选择仅为自己安装。
+  构建与签名见 [installer/README.md](installer/README.md)。
+- 当前 exe 与安装包使用项目自签名证书签名：签名与时间戳有效，但证书不受公共信任，
+  首次运行 Windows SmartScreen 仍可能提示"未知发布者"，选择"仍要运行"即可；
+  正式公开分发需替换为 OV/EV 代码签名证书（脚本已支持，无需改代码）。
+  请不要为此关闭 Defender 或 SmartScreen。
 
 ## 支持的剪贴板内容
 
@@ -98,6 +102,9 @@ dotnet restore
 dotnet build -c Release
 dotnet test  -c Release
 dotnet publish src/Clothesline.App/Clothesline.App.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o artifacts/portable/win-x64
+
+# 安装包（需要 Inno Setup 6；详见 installer/README.md）
+powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 ```
 
 技术栈：C# / WPF / .NET 10 / Win32 P/Invoke / SQLite（`Microsoft.Data.Sqlite`）。

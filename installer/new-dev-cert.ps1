@@ -51,14 +51,17 @@ if (-not (Test-Path $passwordFile)) {
 $plain = Get-Content $passwordFile -Raw
 $secure = ConvertTo-SecureString -String $plain -Force -AsPlainText
 Export-PfxCertificate -Cert $cert -FilePath $pfxPath -Password $secure | Out-Null
+$cerPath = Join-Path $outDir "clothesline-dev.cer"
+Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
 
 Write-Host ""
 Write-Host ("thumbprint: {0}" -f $cert.Thumbprint)
 Write-Host ("pfx:        {0}" -f $pfxPath)
+Write-Host ("cer:        {0}" -f $cerPath)
 Write-Host ("password:   {0}" -f $passwordFile)
 Write-Host ""
 Write-Host "The certificate is not trusted by Windows yet. Local trust (optional,"
 Write-Host "for testing the SmartScreen experience) can be added with:"
-Write-Host ('  Import-Certificate -FilePath <exported .cer> -CertStoreLocation Cert:\CurrentUser\TrustedPublisher')
+Write-Host ('  Import-Certificate -FilePath "{0}" -CertStoreLocation Cert:\CurrentUser\TrustedPublisher' -f $cerPath)
 Write-Host "A publicly trusted OV/EV certificate is required for distribution"
 Write-Host "without an unknown-publisher warning."
