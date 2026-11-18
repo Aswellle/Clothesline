@@ -142,6 +142,9 @@ if (-not $SkipPublish) {
     }
 }
 
+Write-Step "Trimming unused OCR models"
+& (Join-Path $PSScriptRoot "trim-ocr-models.ps1") -Directory $payload
+
 $appExe = Join-Path $payload "Clothesline.App.exe"
 Invoke-Sign $appExe $signing
 Show-Signature $appExe
