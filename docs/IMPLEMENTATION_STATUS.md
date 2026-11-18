@@ -11,8 +11,8 @@
 - Unit tests: Debug 与 Release 均 exit 0 —— Core 295 / App 137 / Storage 35 / Windows 30 = 497（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 538 MB，self-contained，含 PaddleOCR 原生运行时与模型与签名后的 exe）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-18 由签名 payload 重打包，`--smoke-exit` = 0，含应用图标与版本元数据）
-  - ZIP SHA-256：`CEA9D3628830980AC248011328927DA28144B8E7F6D8FDC883AFE709A41936A4`
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 225 MB，2026-11-19 由签名 payload 重打包，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
+  - ZIP SHA-256：`EDCF8FE9C57A7E0F03320E6A5F455807DE8DF6DC5C21DF7DF68C708865516DED`
   - 全类型实机演示见 ACCEPTANCE_CHECKLIST §17（空状态/18 组文件与内容/组合/粘贴/拖入拖出/动画/设置/持久化）
 - UI 视口截断标记：左右两缘绳色虚线裁切线（2.2 DIP @ 0.85）+ 镜像剪刀符，与
   卡面 28..206 DIP 精确同高同位，与两侧箭头同源 `ScrollHints` 判定（右缘
@@ -22,9 +22,26 @@
   读失败静默，暂停跳过；单测 4 项，全库 497 通过零失败
 - Windows 安装包：`artifacts/installer/Clothesline-0.1.0-setup.exe`（170.4 MB，
   Inno Setup 6.7.1，中文向导，安装目录可选，全用户/当前用户二选一），
-  SHA-256 `B4590F2961E750B788DEB2807773B4C9C58A8954225EFD77A354639607707B64`
+  SHA-256 `E7D94FAFE6978E1B7D2780709437D60B71570CD30AA04797006B59D8004AD134`
 - 应用图标：品牌图左图案生成的十尺寸 ICO（16/20/24/32/40/48/64/96/128/256，
   透明背景），exe、标题栏、任务栏与托盘统一；托盘按系统通知区尺寸取帧
+
+## 设置窗口尺寸与安装包空间说明（2026-11-19）
+
+1. **设置面板窗口不再截断内容**（`0343067`）：隐私显示分区是"开关列 +
+   实时预览卡"两列布局，水平最小内容为 滚动内边距 40 + 开关列 284（"隐藏
+   文本的呈现"标签 108 + 下拉 176）+ 间隙 10 + 预览卡 238 ≈ 572 client DIP，
+   旧的 520 宽（最小 440）必然截断预览卡与开关文案。改为 Width=MinWidth=620：
+   默认弹出即完整显示水平内容，且窗口无法被调整到截断尺寸（实测请求
+   400 宽仍被夹回 620）；竖向仍可缩小（内容滚动，无截断）。XAML 注释写明
+   算术，后续调整两列内容时需同步。
+2. **安装包磁盘空间提示详细化**（`672870a`）：payload 共 563 MB，其中
+   PaddleOCR 推理引擎 DLL（约 141 MB）与 OCR 模型（约 83 MB）合计约 224 MB
+   （40%）。向导目录页的空间提示由一句"至少需要有 541.3 MB 的可用磁盘
+   空间"扩展为完整说明这部分来自什么能力：内置 PaddleOCR 本地图片文字
+   识别（OCR）推理引擎与模型，离线识别图片中的文字供搜索使用，仅在本机
+   运行、默认关闭、不联网上传。实机截图确认两行换行显示无裁切。
+   全库 497 项测试通过零失败；安装包重发布并重签名。
 
 ## Windows 安装包、代码签名与应用图标（2026-11-18）
 
@@ -47,7 +64,8 @@
   目录、快捷方式、卸载项全部清理。交互向导的中文许可页与“选择目标位置”页
   已实机截图核对（可编辑路径 + 浏览按钮 + 空间提示）。
 - 产物：`artifacts/installer/Clothesline-0.1.0-setup.exe`，178,648,488 字节；
-  SHA-256 `B4590F2961E750B788DEB2807773B4C9C58A8954225EFD77A354639607707B64`。
+  SHA-256 `E7D94FAFE6978E1B7D2780709437D60B71570CD30AA04797006B59D8004AD134`（2026-11-19
+  随设置窗口尺寸修复重发布；该节记录的"安装/卸载实机闭环"在同等构建上验证）。
 
 ### 代码签名
 

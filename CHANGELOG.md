@@ -5,6 +5,19 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-19 settings sizing and installer note)
+
+- The settings window now opens at 620 DIP wide with the same minimum width:
+  the privacy section's two-column layout (switches + live preview card)
+  needs about 572 client DIP, so the previous 520-wide default clipped the
+  preview card and switch labels, and the 440 minimum let users resize into
+  truncation. Vertical resizing still works — the panel scrolls, nothing is
+  hidden.
+- The installer's directory page now explains where the 541 MB disk-space
+  requirement comes from: roughly 220 MB is the bundled PaddleOCR inference
+  engine and models for on-device image text recognition used by search —
+  it runs locally only, is off by default and never uploads anything.
+
 ### Added (2026-11-18 installer and app icon)
 
 - Windows installer built with Inno Setup 6, in Chinese: the user can pick any
