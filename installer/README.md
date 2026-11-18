@@ -9,7 +9,7 @@
 Windows SDK 的 `signtool.exe`（签名时）。
 
 ```powershell
-# 完整构建（发布 self-contained payload → 签名 exe → 编译安装包 → 签名安装包）
+# 完整构建（发布 self-contained payload → 裁剪 OCR 模型 → 签名 exe → 编译安装包 → 签名安装包）
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 
 # 复用已发布的 payload，只重编安装包（改 .iss 后快速验证）
@@ -18,6 +18,15 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SkipPubl
 # 不签名
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -NoSign
 ```
+
+## OCR 模型裁剪
+
+PaddleOCRSharp 会把 9 个模型/字典放进 `inference/`，但应用只用
+`OCRModelConfig.Default`（PP-OCRv6 small 检测+识别、PP-OCRv5 mobile 方向分类、
+`ppocr_keys.txt`）。`trim-ocr-models.ps1` 在打包前删除其余模型（V5 mobile、
+V6 tiny、英文 rec、SLANet 表格模型及配套字典，约 44 MB），裁剪集经过 OCR 验收
+实测：删除后识别行为不变。若升级 PaddleOCRSharp 后模型布局变化，脚本会因缺少
+必需模型而报错阻止出包。便携包发布后也应运行同一脚本保持一致。
 
 ## 安装行为
 
