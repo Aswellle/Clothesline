@@ -1,9 +1,18 @@
+<!--
+    Width/MinWidth: the privacy section is a two-column layout (switches +
+    live preview card). Its minimum horizontal content is
+    scroll padding 40 + switches 284 ("隐藏文本的呈现" label 108 + combo 176)
+    + gap 10 + preview card 238 = 572 client DIP, plus window chrome.
+    620 keeps every section fully visible, so the same value is both the
+    default and the minimum: the window can never be resized into truncating
+    panel content. Vertical space scrolls, so MinHeight may stay small.
+-->
 <Window x:Class="Clothesline.App.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Clothesline 设置"
-        Width="520" Height="720"
-        MinWidth="440" MinHeight="420"
+        Width="620" Height="720"
+        MinWidth="620" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         Topmost="True"
         Background="#FBFBFD"
