@@ -141,9 +141,11 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
                 }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // The worker must never die silently; Dispose still joins the thread.
+            // The worker must never die silently: report why it stopped so a
+            // dead capture pipeline is at least diagnosable from the log.
+            Diagnostic?.Invoke($"capture worker stopped: {ex.GetType().Name}");
         }
     }
 
