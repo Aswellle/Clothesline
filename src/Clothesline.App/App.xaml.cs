@@ -917,7 +917,8 @@ public partial class App : Application
         }
 
         var writer = new NativeClipboardWriter(() => _listener?.WindowHandle ?? IntPtr.Zero);
-        var text = repository.GetById(card.Id)?.OcrText;
+        // Match the file-wide convention: repository reads run on a worker.
+        var text = await Task.Run(() => repository.GetById(card.Id)?.OcrText);
         if (string.IsNullOrEmpty(text))
         {
             shelf.ShowStatus("该卡片还没有识别文字", category: ToastCategory.Warning);
