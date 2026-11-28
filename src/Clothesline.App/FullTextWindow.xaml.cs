@@ -12,6 +12,7 @@ namespace Clothesline.App;
 public partial class FullTextWindow : Window
 {
     private readonly string _text;
+    private IntPtr _ownerHandle;
 
     public FullTextWindow(string text, string title)
     {
@@ -28,6 +29,9 @@ public partial class FullTextWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        // HWND captured on the UI thread; the clipboard owner must not be
+        // queried from the writer's background thread.
+        _ownerHandle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(this).Handle);
     }
 
@@ -48,12 +52,24 @@ public partial class FullTextWindow : Window
         }
     }
 
-    private void CopyButton_Click(object sender, RoutedEventArgs e)
+    private async void CopyButton_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            Clipboard.SetText(_text);
-            CopyButton.Content = "已复制";
+            // Copy through the same write-back path as card copies (marker +
+            // background thread) instead of WPF's Clipboard.SetText, which
+            // would race the UI thread's clipboard access and be re-captured
+            // by our own listener as a fresh generation.
+            var owner = _ownerHandle;
+            var bytes = System.Text.Encoding.Unicode.GetBytes(_text + "\0");
+            var writer = new NativeClipboardWriter(() => owner);
+            var result = await writer.WriteAsync(
+                new StoredClipboardSnapshot(new[]
+                {
+                    new ClipboardPayload(Clothesline.Core.ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", bytes),
+                }),
+                CancellationToken.None);
+            CopyButton.Content = result.Success ? "已复制" : "复制失败";
         }
         catch (Exception)
         {
