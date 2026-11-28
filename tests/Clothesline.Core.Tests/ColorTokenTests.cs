@@ -90,4 +90,17 @@ public class ColorTokenTests
 
         Assert.Equal(first, second);
     }
+
+    [Theory]
+    [InlineData("hello)")]
+    [InlineData("case 3)")]
+    [InlineData("1234)")]
+    [InlineData("1+2)")]
+    public void Closing_paren_prose_is_rejected_without_throwing(string input)
+    {
+        // These reach the function-parsing path via the EndsWith gate but
+        // carry no open paren; TryParse must stay a try-pattern (return
+        // false), never throw — a throw here aborts the whole capture.
+        Assert.False(ColorToken.TryParse(input, out _));
+    }
 }

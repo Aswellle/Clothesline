@@ -127,7 +127,14 @@ public sealed record ColorToken(string Canonical, byte R, byte G, byte B, byte A
 
     private static bool TryParseFunction(string candidate, ref ColorToken token)
     {
+        // "hello)" reaches this path via the EndsWith gate but carries no
+        // function open paren; a range with -1 would throw and abort capture.
         var open = candidate.IndexOf('(');
+        if (open < 0)
+        {
+            return false;
+        }
+
         var name = candidate[..open];
         var isRgb = name.Equals("rgb", StringComparison.OrdinalIgnoreCase) ||
                     name.Equals("rgba", StringComparison.OrdinalIgnoreCase);
