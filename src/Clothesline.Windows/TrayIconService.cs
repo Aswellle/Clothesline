@@ -34,6 +34,14 @@ public sealed class TrayIconService : IDisposable
     /// <summary>Raised with the selected menu id (popup menu runs on the tray thread).</summary>
     public event EventHandler<int>? MenuSelected;
 
+    /// <summary>
+    /// Raised when the tray thread ends without a requested Stop — e.g. the
+    /// notification icon could not be created (taskbar not ready at autostart).
+    /// The argument is a diagnostic reason (never content). Not raised during
+    /// normal stop.
+    /// </summary>
+    public event EventHandler<string>? TrayExited;
+
     public void Start(string tooltip, IReadOnlyList<(int Id, string Label, bool Checked, bool Enabled)> menuItems)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -99,6 +107,7 @@ public sealed class TrayIconService : IDisposable
     private void ThreadProc(string tooltip)
     {
         _threadId = NativeMethods.GetCurrentThreadId();
+        string? exitReason = null;
 
         try
         {
@@ -157,6 +166,13 @@ public sealed class TrayIconService : IDisposable
                 NativeMethods.DispatchMessageW(ref msg);
             }
         }
+        catch (Exception ex)
+        {
+            // An exception here would otherwise be unhandled on this thread
+            // and terminate the process (e.g. the taskbar not being ready at
+            // autostart); degrade to running without a tray icon instead.
+            exitReason = $"startup-failed:{ex.GetType().Name}";
+        }
         finally
         {
             lock (_stateLock)
@@ -190,6 +206,18 @@ public sealed class TrayIconService : IDisposable
                 if (_selfHandle.IsAllocated)
                 {
                     _selfHandle.Free();
+                }
+            }
+
+            if (!_disposed && exitReason is not null)
+            {
+                try
+                {
+                    TrayExited?.Invoke(this, exitReason);
+                }
+                catch (Exception)
+                {
+                    // Diagnostics must never break the thread teardown.
                 }
             }
         }

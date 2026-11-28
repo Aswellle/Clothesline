@@ -256,6 +256,7 @@ public partial class App : Application
         _tray = new TrayIconService();
         _tray.Activated += OnHotkeyActivated;
         _tray.MenuSelected += OnTrayMenuSelected;
+        _tray.TrayExited += (_, reason) => _log?.Warn("tray", $"exited: {reason}");
         _tray.Start("Clothesline 剪贴板晾衣绳", BuildTrayMenu());
 
         var shelf = EnsureShelfWindow();
