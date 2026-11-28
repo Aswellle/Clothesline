@@ -973,7 +973,9 @@ public partial class App : Application
 
                     var ocrTurnedOn = settings.OcrSearchEnabled && !_settings.OcrSearchEnabled;
                     _settings = settings;
-                    _settingsStore?.SaveApp(settings);
+                    // The SQLite write stays off the UI thread; the settings
+                    // window awaits this callback before it closes.
+                    await Task.Run(() => _settingsStore?.SaveApp(settings));
                     if (ocrTurnedOn)
                     {
                         var queued = _ocrWorker?.Backfill() ?? 0;
@@ -1024,7 +1026,26 @@ public partial class App : Application
         }
 
         _settings = _settings with { LastManualMonitor = device };
-        _settingsStore?.SaveApp(_settings);
+        var settings = _settings;
+        var store = _settingsStore;
+        if (store is null)
+        {
+            return;
+        }
+
+        // SQLite write on a worker thread; failures degrade to a log line so
+        // the fire-and-forget task never becomes unobserved.
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                store.SaveApp(settings);
+            }
+            catch (Exception ex)
+            {
+                _log?.Warn("settings", $"monitor memory write failed: {ex.GetType().Name}");
+            }
+        });
     }
 
     private static void SmokeTrace(string message)
