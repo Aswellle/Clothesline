@@ -291,6 +291,10 @@ public partial class SettingsWindow : Window
             var ok = await _save(s);
             if (!ok)
             {
+                // The runtime kept the old combination but the fields still
+                // hold the rejected one — restore the UI to what actually
+                // took effect, or a second save would retry the conflict.
+                LoadSettings();
                 MessageBox.Show(this, "快捷键已被其他程序占用，已保留原快捷键。", "Clothesline",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
