@@ -70,11 +70,11 @@ public partial class FullTextWindow : Window
                     new ClipboardPayload(Clothesline.Core.ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", bytes),
                 }),
                 CancellationToken.None);
-            CopyButton.Content = result.Success ? "已复制" : "复制失败";
+            CopyStatusText.Text = result.Success ? "已复制全文" : "复制失败，可重试";
         }
         catch (Exception)
         {
-            CopyButton.Content = "复制失败";
+            CopyStatusText.Text = "复制失败，可重试";
         }
     }
 }
