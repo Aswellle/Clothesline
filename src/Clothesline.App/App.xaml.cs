@@ -1024,7 +1024,9 @@ public partial class App : Application
                     await Task.Run(() => _settingsStore?.SaveApp(settings));
                     if (ocrTurnedOn)
                     {
-                        var queued = _ocrWorker?.Backfill() ?? 0;
+                        // Backfill reads the whole table before its first await;
+                        // keep that off the UI thread.
+                        var queued = await Task.Run(() => _ocrWorker?.Backfill() ?? 0);
                         if (queued > 0)
                         {
                             EnsureShelfWindow().ShowStatus($"已开始为 {queued} 张历史图片识别文字", ToastCategory.Info);

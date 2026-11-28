@@ -56,7 +56,10 @@ public sealed class ImageOcrWorker
             _running = true;
         }
 
-        _ = RunAsync();
+        // RunAsync's synchronous prefix reads the database and decodes the
+        // payload image before its first await; start it on a worker so those
+        // steps never land on the caller's (usually UI) thread.
+        _ = Task.Run(RunAsync);
     }
 
     /// <summary>
