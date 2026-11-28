@@ -63,8 +63,34 @@ public class CapturePipelineTests
 
         public (int, IReadOnlyList<string>, IReadOnlyList<string>) ClearUnpinned() => (0, Array.Empty<string>(), Array.Empty<string>());
 
-        public IReadOnlyList<(Guid, IReadOnlyList<string>, string?)> ApplyRetention(RetentionOptions options) =>
-            RetentionEvictions;
+        public IReadOnlyList<(Guid, IReadOnlyList<string>, string?)> ApplyRetention(RetentionOptions options)
+        {
+            // Manual script wins (tests for thumbnail-reference handling feed
+            // the pipeline an explicit eviction set).
+            if (RetentionEvictions.Count > 0)
+            {
+                var manual = RetentionEvictions.ToList();
+                RetentionEvictions.Clear();
+                foreach (var (id, _, _) in manual)
+                {
+                    Entries.RemoveAll(e => e.Id == id);
+                }
+
+                return manual;
+            }
+
+            // Otherwise behave like the real repository: compute by policy,
+            // delete the rows and report their payload paths.
+            var evicted = new List<(Guid, IReadOnlyList<string>, string?)>();
+            foreach (var id in RetentionPolicy.ComputeEvictions(Entries, options))
+            {
+                var entry = Entries.First(e => e.Id == id);
+                Entries.Remove(entry);
+                evicted.Add((id, entry.Formats.Select(f => f.RelativePath).ToList(), entry.ThumbnailRelativePath));
+            }
+
+            return evicted;
+        }
 
         /// <summary>What the next ApplyRetention reports as evicted (and the
         /// pipeline must clean up).</summary>
@@ -414,16 +440,23 @@ public class CapturePipelineTests
     }
 
     [Fact]
-    public async Task Retention_applies_after_insert()
+    public async Task Retention_evicts_the_captured_entry_once_the_entries_limit_is_exceeded()
     {
-        var (pipeline, repo, store, _) = Create();
+        // The fake now enforces the policy like the real repository, so this
+        // exercises the pipeline's eviction cleanup instead of asserting a
+        // no-op: a second capture evicts the first entry and its payload
+        // files are deleted.
+        var (pipeline, repo, store, _) = Create(new AppSettings { MaxEntries = 1 });
 
-        await pipeline.CaptureAsync(Gen(TextPayload("keep")), CancellationToken.None);
+        var first = await pipeline.CaptureAsync(Gen(TextPayload("first")), CancellationToken.None);
+        var second = await pipeline.CaptureAsync(Gen(TextPayload("second")), CancellationToken.None);
 
-        // FakeRepository retention is a no-op; assert the pipeline did not
-        // crash and payloads of evicted entries would be deleted via the store.
+        Assert.NotNull(first);
+        Assert.NotNull(second);
         Assert.Single(repo.Entries);
-        Assert.Empty(store.DeletedThumbnails);
+        Assert.Equal(second!.Id, repo.Entries[0].Id);
+        Assert.Contains(first!.Id, store.DeletedPayloads);
+        Assert.DoesNotContain(second.Id, store.DeletedPayloads);
     }
 
     private static byte[] BuildPng(int width, int height)
