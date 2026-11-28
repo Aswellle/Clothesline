@@ -11,5 +11,8 @@ trim_trailing_whitespace = true
 [*.{md,json,yml,yaml}]
 indent_size = 2
 
-[*.xml]
+; XML-syntax project files: the glob matches full file names, so [*.xml]
+; alone never covered .csproj/.props/.config and editors reformatted them
+; to the 4-space default.
+[*.{xml,csproj,props,targets,config,manifest,isl}]
 indent_size = 2
