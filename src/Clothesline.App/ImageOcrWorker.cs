@@ -119,7 +119,16 @@ public sealed class ImageOcrWorker
         }
         catch (Exception)
         {
-            _running = false; // the loop itself must never take the app down
+            // The loop itself must never take the app down. Drop every queued
+            // id and the dedup set with it — a survivor would be permanently
+            // swallowed by the pending check once the loop restarts.
+            lock (_lock)
+            {
+                _queue.Clear();
+                _pending.Clear();
+            }
+
+            _running = false;
         }
     }
 

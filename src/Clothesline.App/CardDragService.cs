@@ -48,8 +48,10 @@ public sealed class CardDragService
                 }
             }
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // Stale-drag-file cleanup is best-effort; a read-only or locked
+            // leftover must not break the drag build below.
         }
     }
 
