@@ -26,15 +26,18 @@ public sealed class PaddleOcrProvider : IOcrProvider
 
     public async Task<OcrRecognition?> RecognizeAsync(byte[] pngBytes, CancellationToken cancellationToken)
     {
-        var engine = EnsureEngine();
-        if (engine is null)
-        {
-            return null;
-        }
-
+        // Engine init loads the native models and takes seconds on first use;
+        // keep it inside the worker — the manual "识别图中文字" entry calls in
+        // from the UI thread and must not freeze while the model loads.
         var result = await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var engine = EnsureEngine();
+            if (engine is null)
+            {
+                return null;
+            }
+
             _engineLock.Wait(cancellationToken);
             try
             {
