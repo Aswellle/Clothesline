@@ -7,10 +7,19 @@ namespace Clothesline.Windows.Tests;
 /// Hotkey registration tests only register/release hotkeys — they never send
 /// input and never touch the clipboard. WM_HOTKEY delivery under real key
 /// presses is a desktop acceptance item.
+///
+/// The combinations here are deliberately unlikely ones (Ctrl+Alt+Shift+F13+),
+/// NOT the app's default Ctrl+Alt+V: registering the default made these tests
+/// fail randomly whenever a Clothesline instance (or any other program) held
+/// that very chord.
 /// </summary>
 public class GlobalHotkeyServiceTests
 {
-    private static readonly HotkeyCombination CtrlAltV = new(NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT, 0x56);
+    private static readonly HotkeyCombination RareA = new(
+        NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_SHIFT, 0x7C); // F13
+
+    private static readonly HotkeyCombination RareB = new(
+        NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_SHIFT, 0x7D); // F14
 
     private static async Task WaitForAsync(Func<bool> condition, int timeoutMs = 5000)
     {
@@ -24,6 +33,8 @@ public class GlobalHotkeyServiceTests
 
             await Task.Delay(25);
         }
+
+        Assert.Fail("condition was not reached before the timeout");
     }
 
     [Fact]
@@ -33,7 +44,7 @@ public class GlobalHotkeyServiceTests
         string? failure = null;
         service.RegistrationFailed += (_, message) => failure = message;
 
-        service.Start(CtrlAltV);
+        service.Start(RareA);
         await WaitForAsync(() => service.CurrentCombination is not null || failure is not null);
 
         Assert.Null(failure);
@@ -47,13 +58,13 @@ public class GlobalHotkeyServiceTests
     public async Task Second_service_with_same_combination_reports_conflict()
     {
         using var first = new GlobalHotkeyService();
-        first.Start(CtrlAltV);
+        first.Start(RareA);
         await WaitForAsync(() => first.CurrentCombination is not null);
 
         using var second = new GlobalHotkeyService();
         string? failure = null;
         second.RegistrationFailed += (_, message) => failure = message;
-        second.Start(CtrlAltV);
+        second.Start(RareA);
 
         await WaitForAsync(() => failure is not null);
         Assert.NotNull(failure);
@@ -62,23 +73,45 @@ public class GlobalHotkeyServiceTests
     }
 
     [Fact]
-    public async Task Change_combination_keeps_old_on_conflict()
+    public async Task Change_combination_switches_the_registration()
     {
-        using var holder = new GlobalHotkeyService();
-        holder.Start(CtrlAltV);
-        await WaitForAsync(() => holder.CurrentCombination is not null);
-
+        // Regression for the cross-thread registration bug: the swap used to
+        // run on the caller's thread and always failed, so settings changes
+        // silently never took effect.
         using var service = new GlobalHotkeyService();
-        service.Start(new HotkeyCombination(NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT, 0x4D)); // Ctrl+Alt+M
+        service.Start(RareA);
         await WaitForAsync(() => service.CurrentCombination is not null);
 
         string? failure = null;
         service.RegistrationFailed += (_, message) => failure = message;
-        var changed = service.TryChangeCombination(CtrlAltV); // taken by holder
+
+        var changed = service.TryChangeCombination(RareB);
+
+        Assert.True(changed, failure);
+        Assert.Null(failure);
+        Assert.Equal(RareB, service.CurrentCombination);
+
+        service.Stop();
+    }
+
+    [Fact]
+    public async Task Change_combination_keeps_old_on_conflict()
+    {
+        using var holder = new GlobalHotkeyService();
+        holder.Start(RareB);
+        await WaitForAsync(() => holder.CurrentCombination is not null);
+
+        using var service = new GlobalHotkeyService();
+        service.Start(RareA);
+        await WaitForAsync(() => service.CurrentCombination is not null);
+
+        string? failure = null;
+        service.RegistrationFailed += (_, message) => failure = message;
+        var changed = service.TryChangeCombination(RareB); // taken by holder
 
         Assert.False(changed);
         Assert.NotNull(failure);
-        Assert.Equal(new HotkeyCombination(NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT, 0x4D), service.CurrentCombination);
+        Assert.Equal(RareA, service.CurrentCombination);
 
         holder.Stop();
         service.Stop();

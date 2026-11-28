@@ -27,7 +27,7 @@ public class ChordKeyboardHookTests
         bool shift = false,
         bool win = false,
         HotkeyCombination? combination = null) =>
-        ChordKeyboardHook.IsChordDown(vk, msg, alt ? NativeMethods.LLKHF_ALTDOWN : 0, ctrl, shift, win, combination ?? Default);
+        ChordKeyboardHook.IsChordDown(vk, msg, alt ? (uint)NativeMethods.LLKHF_ALTDOWN : 0u, ctrl, shift, win, combination ?? Default);
 
     [Fact]
     public void V_key_down_with_ctrl_and_alt_matches()
