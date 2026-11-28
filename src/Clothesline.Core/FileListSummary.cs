@@ -61,9 +61,15 @@ public sealed record FileListSummary(
 
         var firstName = paths[0].Split('\\', '/').LastOrDefault(n => n.Length > 0) ?? paths[0];
         var summary = paths.Length == 1 ? firstName : $"{firstName} 等 {paths.Length} 项";
-        var existence = paths.Length == 1
-            ? "文件已不存在"
-            : $"有 {missing} 项已不存在";
+        // The probe window may be smaller than the list: a numeric count then
+        // reads as "N of the whole list", which understates (or, when the
+        // misses sit outside the window, hides) the real situation. Exact
+        // counts are only stated when every path was probed.
+        var existence = missing <= 0
+            ? string.Empty
+            : paths.Length <= probeLimit
+                ? (paths.Length == 1 ? "文件已不存在" : $"有 {missing} 项已不存在")
+                : "部分文件已不存在";
 
         return new FileListSummary(
             paths,
@@ -71,6 +77,6 @@ public sealed record FileListSummary(
             missing,
             firstName,
             summary,
-            missing > 0 ? existence : string.Empty);
+            existence);
     }
 }

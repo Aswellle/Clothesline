@@ -122,4 +122,35 @@ public class FileListSummaryTests
         Assert.Equal(100, summary.Count);
         Assert.Equal(20, probes);
     }
+
+    [Fact]
+    public void Partially_probed_lists_do_not_claim_an_exact_missing_count()
+    {
+        // Regression: the probe window may be smaller than the list — saying
+        // "有 3 项已不存在" for a miss found inside the first 5 of 30 paths
+        // understates the situation. Partial probing gets a non-numeric label.
+        var paths = Enumerable.Range(0, 30).Select(i => $@"C:\f\{i}.txt").ToArray();
+
+        var summary = FileListSummary.FromJson(
+            Json(paths),
+            p => !p.EndsWith("\\0.txt", StringComparison.Ordinal),
+            probeLimit: 5);
+
+        Assert.Equal(1, summary.MissingCount);
+        Assert.Equal("部分文件已不存在", summary.ExistenceLabel);
+    }
+
+    [Fact]
+    public void Fully_probed_lists_keep_the_exact_missing_count()
+    {
+        var paths = Enumerable.Range(0, 4).Select(i => $@"C:\f\{i}.txt").ToArray();
+
+        var summary = FileListSummary.FromJson(
+            Json(paths),
+            p => !p.EndsWith("2.txt", StringComparison.Ordinal) && !p.EndsWith("3.txt", StringComparison.Ordinal),
+            probeLimit: 5);
+
+        Assert.Equal(2, summary.MissingCount);
+        Assert.Equal("有 2 项已不存在", summary.ExistenceLabel);
+    }
 }
