@@ -12,15 +12,6 @@
         AutomationProperties.Name="搜索窗口">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="TextBrush" Color="#181A1F" />
-        <SolidColorBrush x:Key="SubtleTextBrush" Color="#5C616B" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#2F6299" />
-        <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
-        <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7EFF8" />
-        <SolidColorBrush x:Key="WarnBrush" Color="#8A5300" />
-        <SolidColorBrush x:Key="WarnSoftBrush" Color="#FDF1DC" />
-        <SolidColorBrush x:Key="PanelBrush" Color="#FBFBFD" />
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </Window.Resources>
 
@@ -33,11 +24,11 @@
         </Grid.RowDefinitions>
 
         <!-- Query -->
-        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="10" Padding="12,9">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Text="&#xE721;" FontFamily="Segoe MDL2 Assets"
-                           FontSize="14" Foreground="{StaticResource SubtleTextBrush}"
+                           FontSize="14" Foreground="{DynamicResource SubtleTextBrush}"
                            VerticalAlignment="Center" Margin="0,0,8,0" />
                 <TextBox x:Name="QueryBox" FontSize="15" BorderThickness="0" Background="Transparent"
                          VerticalContentAlignment="Center"
@@ -52,7 +43,7 @@
         <Grid Grid.Row="1" Margin="0,10,0,0">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="筛选" FontSize="11.5" VerticalAlignment="Center"
-                           Foreground="{StaticResource SubtleTextBrush}" />
+                           Foreground="{DynamicResource SubtleTextBrush}" />
                 <ComboBox x:Name="KindFilterBox" Width="104" FontSize="11.5" Margin="10,0,0,0"
                           SelectionChanged="Filter_SelectionChanged"
                           AutomationProperties.Name="内容类型筛选">
@@ -74,14 +65,14 @@
             </StackPanel>
 
             <TextBlock x:Name="CountText" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       FontSize="11.5" Foreground="{StaticResource SubtleTextBrush}"
+                       FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}"
                        Text="{Binding CountText, Mode=OneWay}"
                        AutomationProperties.LiveSetting="Polite" />
         </Grid>
 
         <!-- Results -->
         <Border Grid.Row="2" Margin="0,10,0,0" Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10">
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10">
             <ListBox x:Name="ResultsList"
                      ItemsSource="{Binding Results}"
                      SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
@@ -105,47 +96,47 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <Border Grid.Column="0" Background="{StaticResource AccentSoftBrush}"
+                            <Border Grid.Column="0" Background="{DynamicResource AccentSoftBrush}"
                                     CornerRadius="5" Padding="6,3" VerticalAlignment="Top" Margin="0,1,0,0">
                                 <TextBlock Text="{Binding KindGlyph}" FontFamily="Segoe MDL2 Assets"
-                                           FontSize="12" Foreground="{StaticResource AccentBrush}" />
+                                           FontSize="12" Foreground="{DynamicResource AccentBrush}" />
                             </Border>
 
                             <StackPanel Grid.Column="1" Margin="10,0,10,0">
                                 <TextBlock Text="{Binding PrimaryText}" FontSize="13"
-                                           Foreground="{StaticResource TextBrush}"
+                                           Foreground="{DynamicResource TextBrush}"
                                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                 <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                                     <TextBlock Text="{Binding KindLabel}" FontSize="10.5"
-                                               Foreground="{StaticResource AccentBrush}" />
+                                               Foreground="{DynamicResource AccentBrush}" />
                                     <StackPanel Orientation="Horizontal"
                                                 Visibility="{Binding ShowSource, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Text=" · " FontSize="10.5" Foreground="{StaticResource SubtleTextBrush}" />
+                                        <TextBlock Text=" · " FontSize="10.5" Foreground="{DynamicResource SubtleTextBrush}" />
                                         <TextBlock Text="{Binding SourceName}" FontSize="10.5"
-                                                   Foreground="{StaticResource SubtleTextBrush}" />
+                                                   Foreground="{DynamicResource SubtleTextBrush}" />
                                     </StackPanel>
-                                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
+                                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
                                             Margin="8,0,0,0"
                                             Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Text="置顶" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                                        <TextBlock Text="置顶" FontSize="10" Foreground="{DynamicResource AccentBrush}" />
                                     </Border>
-                                    <Border Background="{StaticResource WarnSoftBrush}" CornerRadius="4" Padding="5,1"
+                                    <Border Background="{DynamicResource WarnSoftBrush}" CornerRadius="4" Padding="5,1"
                                             Margin="8,0,0,0"
                                             Visibility="{Binding HasMissingFiles, Converter={StaticResource BoolToVisibility}}">
                                         <TextBlock Text="{Binding MissingFilesLabel}" FontSize="10"
-                                                   Foreground="{StaticResource WarnBrush}" />
+                                                   Foreground="{DynamicResource WarnBrush}" />
                                     </Border>
-                                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
+                                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="5,1"
                                             Margin="8,0,0,0"
                                             ToolTip="已识别图中文字，可用文字搜到这张图片"
                                             Visibility="{Binding HasOcrText, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Text="文字识别" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                                        <TextBlock Text="文字识别" FontSize="10" Foreground="{DynamicResource AccentBrush}" />
                                     </Border>
                                 </StackPanel>
                             </StackPanel>
 
                             <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="10.5"
-                                       Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Top"
+                                       Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Top"
                                        Typography.NumeralAlignment="Tabular" />
                         </Grid>
                     </DataTemplate>
@@ -155,9 +146,9 @@
 
         <!-- Footer hints -->
         <Grid Grid.Row="3" Margin="2,8,2,0">
-            <TextBlock FontSize="11" Foreground="{StaticResource SubtleTextBrush}"
+            <TextBlock FontSize="11" Foreground="{DynamicResource SubtleTextBrush}"
                        Text="↑↓ 选择 · Enter 复制 · Ctrl+P 置顶 · Delete 删除 · Esc 关闭" />
-            <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource SubtleTextBrush}"
+            <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}"
                        Text="支持中文与符号 · 忽略大小写" />
         </Grid>
     </Grid>

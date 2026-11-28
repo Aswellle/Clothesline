@@ -12,13 +12,6 @@
         AutomationProperties.Name="全文查看窗口">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="TextBrush" Color="#181A1F" />
-        <SolidColorBrush x:Key="SubtleTextBrush" Color="#5C616B" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#2F6299" />
-        <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
-        <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7EFF8" />
-        <SolidColorBrush x:Key="PanelBrush" Color="#FBFBFD" />
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
     </Window.Resources>
 
     <Grid Margin="16,14,16,12">
@@ -27,11 +20,11 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="10" Padding="4">
             <TextBox x:Name="FullText" IsReadOnly="True" TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto" AcceptsReturn="True"
-                     FontSize="14" Foreground="{StaticResource TextBrush}"
+                     FontSize="14" Foreground="{DynamicResource TextBrush}"
                      BorderThickness="0" Background="Transparent"
                      AutomationProperties.Name="全文内容"
                      AutomationProperties.HelpText="只读；可用 Ctrl+C 复制选中的部分" />
@@ -42,7 +35,7 @@
                     HorizontalAlignment="Left" Click="CopyButton_Click"
                     AutomationProperties.Name="复制全文" />
             <TextBlock x:Name="MetaText" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       FontSize="11" Foreground="{StaticResource SubtleTextBrush}" />
+                       FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" />
         </Grid>
     </Grid>
 </Window>

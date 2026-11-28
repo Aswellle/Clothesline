@@ -19,16 +19,6 @@
         UseLayoutRounding="True">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="TextBrush" Color="#181A1F" />
-        <SolidColorBrush x:Key="SubtleTextBrush" Color="#5C616B" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#2F6299" />
-        <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
-        <SolidColorBrush x:Key="PanelBrush" Color="#FBFBFD" />
-        <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="PreviewSampleBrush" Color="#4A90D9" />
-        <SolidColorBrush x:Key="PreviewHiddenBrush" Color="#C9D2DC" />
-        <SolidColorBrush x:Key="PreviewHiddenTextBrush" Color="#5A6B7E" />
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
 
         <Style x:Key="SectionNavButton" TargetType="Button">
             <Setter Property="FontSize" Value="11" />
@@ -44,20 +34,20 @@
         <Style x:Key="SectionHeader" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="Margin" Value="0,18,0,0" />
         </Style>
 
         <Style x:Key="HelpText" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,6,0,0" />
         </Style>
 
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Width" Value="96" />
         </Style>
@@ -68,8 +58,8 @@
         </Style>
 
         <Style x:Key="PrimaryButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Padding" Value="20,7" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Cursor" Value="Hand" />
@@ -102,8 +92,8 @@
     </Window.Resources>
 
     <DockPanel>
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
             <Grid>
                 <Button Content="打开数据目录" HorizontalAlignment="Left" Padding="12,6" FontSize="12"
                         Click="OpenDataFolder_Click" Cursor="Hand"
@@ -123,7 +113,7 @@
                       PreviewMouseWheel="SectionScroll_PreviewMouseWheel">
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
-                    <TextBlock Text="跳转到：" FontSize="11" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="跳转到：" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
                     <Button Content="采集" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionCapture" />
                     <Button Content="排除" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionExclusions" />
                     <Button Content="快捷键" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionHotkey" />
@@ -174,14 +164,14 @@
                     <TextBox x:Name="MaxEntriesBox" Width="90" FontSize="12" Padding="8,5"
                              AutomationProperties.Name="最大历史条数" />
                     <TextBlock Text="条" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
-                               Foreground="{StaticResource SubtleTextBrush}" />
+                               Foreground="{DynamicResource SubtleTextBrush}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="总预算" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="BudgetBox" Width="90" FontSize="12" Padding="8,5"
                              AutomationProperties.Name="历史总预算（MiB）" />
                     <TextBlock Text="MiB" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
-                               Foreground="{StaticResource SubtleTextBrush}" />
+                               Foreground="{DynamicResource SubtleTextBrush}" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource HelpText}"
                            Text="超出后按最近复制时间淘汰未置顶条目；置顶条目最多保留 100 条。" />
@@ -200,13 +190,13 @@
                     <!-- switches column -->
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="始终可见" FontSize="11.5" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextBrush}" />
+                                   Foreground="{DynamicResource TextBrush}" />
                         <TextBlock Text="卡片类型 · 复制时间 · 置顶与可用状态 · 文件数量 · 富文本标记"
                                    FontSize="10.5" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Foreground="{StaticResource SubtleTextBrush}" />
+                                   Foreground="{DynamicResource SubtleTextBrush}" />
 
                         <TextBlock Text="可选择隐藏（只列出常见的隐私顾虑）" FontSize="11.5" FontWeight="SemiBold"
-                                   Margin="0,14,0,0" Foreground="{StaticResource TextBrush}" />
+                                   Margin="0,14,0,0" Foreground="{DynamicResource TextBrush}" />
                         <CheckBox x:Name="HideSourceCheck" Content="来源应用" Style="{StaticResource OptionCheck}"
                                   AutomationProperties.Name="隐藏来源应用"
                                   AutomationProperties.HelpText="避免暴露内容来自哪个聊天、浏览或办公应用"
@@ -255,33 +245,33 @@
                          shelf's redaction rules (decorative bars for blur, a
                          placeholder for remove, query stripping, "N 个文件") -->
                     <Border x:Name="PrivacyPreviewCard" Grid.Column="2" Width="238" VerticalAlignment="Top"
-                            Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                             CornerRadius="10" Padding="12,10">
                         <StackPanel>
                             <TextBlock Text="示例预览" FontSize="10.5"
-                                       Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,8" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,8" />
                             <StackPanel Orientation="Horizontal">
-                                <Border Background="{StaticResource AccentBrush}" CornerRadius="4" Padding="6,2">
-                                    <TextBlock Text="文本" FontSize="10.5" Foreground="{StaticResource OnAccentBrush}" />
+                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="文本" FontSize="10.5" Foreground="{DynamicResource OnAccentBrush}" />
                                 </Border>
                                 <TextBlock Text="始终可见" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"
-                                           Foreground="{StaticResource SubtleTextBrush}" />
+                                           Foreground="{DynamicResource SubtleTextBrush}" />
                             </StackPanel>
                             <TextBlock x:Name="PreviewSourceRow" Text="来源 · Chrome" FontSize="11"
-                                       Margin="0,12,0,0" Foreground="{StaticResource TextBrush}" />
+                                       Margin="0,12,0,0" Foreground="{DynamicResource TextBrush}" />
                             <TextBlock Text="2026-11-14 15:18" FontSize="10.5" Margin="0,4,0,0"
-                                       Foreground="{StaticResource SubtleTextBrush}" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
 
-                            <Border Height="64" CornerRadius="6" Margin="0,10,0,0" Background="{StaticResource PreviewSampleBrush}">
-                                <TextBlock Text="示例图片画面" FontSize="10.5" Foreground="{StaticResource OnAccentBrush}"
+                            <Border Height="64" CornerRadius="6" Margin="0,10,0,0" Background="{DynamicResource PreviewSampleBrush}">
+                                <TextBlock Text="示例图片画面" FontSize="10.5" Foreground="{DynamicResource OnAccentBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <Border x:Name="PreviewThumbHidden" Height="64" CornerRadius="6" Margin="0,10,0,0"
-                                    Background="{StaticResource PreviewHiddenBrush}" Visibility="Collapsed">
+                                    Background="{DynamicResource PreviewHiddenBrush}" Visibility="Collapsed">
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                               Foreground="{StaticResource PreviewHiddenTextBrush}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="媒体画面已隐藏" FontSize="10.5" Foreground="{StaticResource PreviewHiddenTextBrush}"
+                                               Foreground="{DynamicResource PreviewHiddenTextBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="媒体画面已隐藏" FontSize="10.5" Foreground="{DynamicResource PreviewHiddenTextBrush}"
                                                HorizontalAlignment="Center" Margin="0,3,0,0" />
                                 </StackPanel>
                             </Border>
@@ -289,23 +279,23 @@
                             <!-- visible preview text -->
                             <TextBlock x:Name="PreviewTextVisible" TextWrapping="Wrap" FontSize="11.5" Margin="0,10,0,0"
                                        Text="季度报表 Q3 的销售明细已同步到共享盘，请查收。"
-                                       Foreground="{StaticResource TextBrush}" />
+                                       Foreground="{DynamicResource TextBrush}" />
                             <!-- blurred: decorative bars only (never the original string) -->
                             <StackPanel x:Name="PreviewTextBlurred" Margin="0,12,0,0" Visibility="Collapsed">
                                 <Border Height="10" Width="170" HorizontalAlignment="Left" CornerRadius="5"
-                                        Background="{StaticResource TextBrush}" Opacity="0.15">
+                                        Background="{DynamicResource TextBrush}" Opacity="0.15">
                                     <Border.Effect>
                                         <BlurEffect Radius="4" />
                                     </Border.Effect>
                                 </Border>
                                 <Border Height="10" Width="140" HorizontalAlignment="Left" CornerRadius="5"
-                                        Margin="0,6,0,0" Background="{StaticResource TextBrush}" Opacity="0.13">
+                                        Margin="0,6,0,0" Background="{DynamicResource TextBrush}" Opacity="0.13">
                                     <Border.Effect>
                                         <BlurEffect Radius="4" />
                                     </Border.Effect>
                                 </Border>
                                 <Border Height="10" Width="104" HorizontalAlignment="Left" CornerRadius="5"
-                                        Margin="0,6,0,0" Background="{StaticResource TextBrush}" Opacity="0.11">
+                                        Margin="0,6,0,0" Background="{DynamicResource TextBrush}" Opacity="0.11">
                                     <Border.Effect>
                                         <BlurEffect Radius="4" />
                                     </Border.Effect>
@@ -313,16 +303,16 @@
                             </StackPanel>
                             <!-- removed: placeholder text -->
                             <TextBlock x:Name="PreviewTextRemoved" Text="内容已隐藏" FontSize="11.5" Margin="0,12,0,0"
-                                       Foreground="{StaticResource SubtleTextBrush}" Visibility="Collapsed" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" Visibility="Collapsed" />
 
                             <!-- link line with the query part: follows the same
                                  presentation as the preview text (bars for blur,
                                  gone for remove), like real link cards do -->
                             <TextBlock x:Name="PreviewUrl" FontSize="11" Margin="0,10,0,0" TextTrimming="CharacterEllipsis"
-                                       Foreground="{StaticResource AccentBrush}" Text="https://example.com/report?q=secret&amp;lang=zh" />
+                                       Foreground="{DynamicResource AccentBrush}" Text="https://example.com/report?q=secret&amp;lang=zh" />
                             <Border x:Name="PreviewUrlBlurred" Margin="0,10,0,0" Visibility="Collapsed">
                                 <Border Height="10" Width="168" HorizontalAlignment="Left" CornerRadius="5"
-                                        Background="{StaticResource TextBrush}" Opacity="0.12">
+                                        Background="{DynamicResource TextBrush}" Opacity="0.12">
                                     <Border.Effect>
                                         <BlurEffect Radius="4" />
                                     </Border.Effect>
@@ -331,10 +321,10 @@
 
                             <!-- files line -->
                             <TextBlock x:Name="PreviewFiles" FontSize="11" Margin="0,10,0,0"
-                                       Text="Q3销售明细.xlsx 等 2 项" Foreground="{StaticResource TextBrush}" />
+                                       Text="Q3销售明细.xlsx 等 2 项" Foreground="{DynamicResource TextBrush}" />
 
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                <TextBlock Text="点击复制" FontSize="11" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,0" />
+                                <TextBlock Text="点击复制" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,0" />
                             </StackPanel>
                         </StackPanel>
                     </Border>

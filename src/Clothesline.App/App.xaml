@@ -3,5 +3,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+        <ResourceDictionary>
+            <!-- Shared light-theme brushes for the secondary windows (search,
+                 settings, full text). ThemeTokens.ApplyToApplication replaces
+                 these at runtime for dark mode; window-local definitions
+                 would shadow this dictionary and freeze the theme. -->
+            <SolidColorBrush x:Key="TextBrush" Color="#181A1F" />
+            <SolidColorBrush x:Key="SubtleTextBrush" Color="#5C616B" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#2F6299" />
+            <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
+            <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7EFF8" />
+            <SolidColorBrush x:Key="WarnBrush" Color="#8A5300" />
+            <SolidColorBrush x:Key="WarnSoftBrush" Color="#FDF1DC" />
+            <SolidColorBrush x:Key="PanelBrush" Color="#FBFBFD" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="PreviewSampleBrush" Color="#4A90D9" />
+            <SolidColorBrush x:Key="PreviewHiddenBrush" Color="#C9D2DC" />
+            <SolidColorBrush x:Key="PreviewHiddenTextBrush" Color="#5A6B7E" />
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

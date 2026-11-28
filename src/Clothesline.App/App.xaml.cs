@@ -430,6 +430,7 @@ public partial class App : Application
             _shelfWindow.CopyOcrTextRequested += (_, card) => _ = GuardAsync(() => CopyOcrTextAsync(card));
             _shelfWindow.ShelfDropReceived += (_, data) => _ = GuardAsync(() => dropIngestion.HandleAsync(data));
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
+            ThemeTokens.ApplyToApplication(ThemeHelper.Resolve(_settings.Theme));
             _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
             _ = RefreshCardsAsync();
         }
@@ -1012,6 +1013,7 @@ public partial class App : Application
                     _tray?.UpdateMenu(BuildTrayMenu());
                     var shelf = EnsureShelfWindow();
                     shelf.ApplyTheme(ThemeHelper.Resolve(settings.Theme), settings.RopeTheme);
+                    ThemeTokens.ApplyToApplication(ThemeHelper.Resolve(settings.Theme));
                     shelf.SetAutoHide(settings.AutoHideSeconds);
                     shelf.SetHotkeyHint(HotkeyText.Describe(settings.HotkeyModifiers, settings.HotkeyVirtualKey));
                     _ = RefreshCardsAsync();
