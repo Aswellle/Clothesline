@@ -26,7 +26,9 @@ public class AppCaptureE2ETests
         Assert.NotNull(row);
         Assert.Equal("text", row!.Kind);
         Assert.Equal("E2E plain text", row.PreviewText);
-        Assert.Equal("unknown", row.SourceName.ToLowerInvariant().Length > 0 ? "unknown" : "unknown");
+        // The source identity is best-effort ("unknown" is a legitimate value
+        // when the clipboard owner is gone), but it must never be blank.
+        Assert.False(string.IsNullOrWhiteSpace(row.SourceName));
         Assert.True(row.PayloadBytes > 0);
     }
 
