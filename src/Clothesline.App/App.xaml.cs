@@ -238,7 +238,24 @@ public partial class App : Application
         // content copied before launch (autostart + immediate copy) or while
         // the pipeline was still coming up is not silently lost. User can
         // turn this off in settings ("启动时捕获当前剪贴板").
-        _coordinator.Start(_listener, runStartupCatchUp: _settings.StartupCatchUpEnabled);
+        //
+        // Start runs the whole catch-up synchronously (fsync writes, SHA-256,
+        // thumbnail decode, SQLite) before the capture worker starts — heavy
+        // work that must not run on the UI thread, so the start itself moves
+        // to a worker while the rest of service startup continues. Inside
+        // Start the ordering (catch-up first, then worker) still serializes
+        // the pipeline exactly as before.
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                _coordinator.Start(_listener, runStartupCatchUp: _settings.StartupCatchUpEnabled);
+            }
+            catch (Exception ex)
+            {
+                _log?.Warn("capture", $"start failed: {ex.GetType().Name}");
+            }
+        });
 
         if (_e2eHeadless)
         {
