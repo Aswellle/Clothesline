@@ -17,6 +17,13 @@ public static class RetentionPolicy
     /// Returns the ids to delete. <paramref name="entries"/> must be all entries
     /// in the store; eviction considers only unpinned ones.
     /// </summary>
+    /// <remarks>
+    /// Both limits govern the evictable (unpinned) history only. Charging
+    /// pinned content against these counters makes the policy non-convergent:
+    /// eviction cannot reclaim pinned space, so whenever pinned content alone
+    /// bust a limit every capture would wipe the whole unpinned history and it
+    /// would never recover. Pinned growth is governed by <see cref="RetentionOptions.MaxPinned"/>.
+    /// </remarks>
     public static IReadOnlyList<Guid> ComputeEvictions(
         IReadOnlyList<ClipEntry> entries,
         RetentionOptions options)
@@ -26,8 +33,8 @@ public static class RetentionPolicy
             .OrderBy(e => e.LastCopiedAtUtcMs)
             .ToList();
 
-        var overEntries = Math.Max(0, entries.Count - options.MaxEntries);
-        var overBytes = Math.Max(0, entries.Sum(e => e.PayloadBytes) - options.TotalPayloadBudgetBytes);
+        var overEntries = Math.Max(0, unpinned.Count - options.MaxEntries);
+        var overBytes = Math.Max(0, unpinned.Sum(e => e.PayloadBytes) - options.TotalPayloadBudgetBytes);
 
         var evict = new List<Guid>();
         if (overEntries == 0 && overBytes == 0)

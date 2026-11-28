@@ -50,8 +50,56 @@ public class RetentionPolicyTests
 
         var evictions = RetentionPolicy.ComputeEvictions(entries, new RetentionOptions { MaxEntries = 2 });
 
-        Assert.Equal(2, evictions.Count);
+        // Limits govern the unpinned history: 3 unpinned against a limit of 2
+        // evicts the single oldest unpinned entry; the pinned one stays.
+        Assert.Single(evictions);
+        Assert.Equal(entries[1].Id, evictions[0]);
         Assert.DoesNotContain(pinnedOld.Id, evictions);
+    }
+
+    [Fact]
+    public void Pinned_payload_alone_over_budget_never_wipes_unpinned_history()
+    {
+        // Regression: with total-based accounting, 9 pinned images (288 MiB)
+        // against a 256 MiB budget evicted every unpinned entry on every
+        // capture and the store never converged. Pinned growth is governed by
+        // MaxPinned, not by these limits.
+        var entries = new List<ClipEntry>();
+        for (var i = 0; i < 9; i++)
+        {
+            entries.Add(Entry(i, 32L * 1024 * 1024, pinned: true));
+        }
+
+        for (var i = 0; i < 10; i++)
+        {
+            entries.Add(Entry(100 + i, 1024));
+        }
+
+        var evictions = RetentionPolicy.ComputeEvictions(entries, new RetentionOptions
+        {
+            TotalPayloadBudgetBytes = 256L * 1024 * 1024,
+        });
+
+        Assert.Empty(evictions);
+    }
+
+    [Fact]
+    public void Pinned_count_over_max_entries_never_wipes_unpinned_history()
+    {
+        var entries = new List<ClipEntry>();
+        for (var i = 0; i < 60; i++)
+        {
+            entries.Add(Entry(i, 1, pinned: true));
+        }
+
+        for (var i = 0; i < 10; i++)
+        {
+            entries.Add(Entry(100 + i, 1));
+        }
+
+        var evictions = RetentionPolicy.ComputeEvictions(entries, new RetentionOptions { MaxEntries = 50 });
+
+        Assert.Empty(evictions);
     }
 
     [Fact]
