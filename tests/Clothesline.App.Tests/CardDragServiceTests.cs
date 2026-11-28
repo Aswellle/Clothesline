@@ -275,6 +275,7 @@ public class CardDragServiceTests : IDisposable
         public void DeletePayloads(Guid clipId) => throw new NotSupportedException();
 
         public void DeleteThumbnail(string? relativePath) => throw new NotSupportedException();
+        public void DeletePayloadFile(string relativePath) => throw new NotSupportedException();
 
         public bool PayloadFileExists(string relativePath, long expectedLength) => throw new NotSupportedException();
 

@@ -63,6 +63,7 @@ public class ImageOcrWorkerTests
         public void AbortStaging(Guid clipId) => throw new NotSupportedException();
         public void DeletePayloads(Guid clipId) => throw new NotSupportedException();
         public void DeleteThumbnail(string? relativePath) => throw new NotSupportedException();
+        public void DeletePayloadFile(string relativePath) => throw new NotSupportedException();
         public bool PayloadFileExists(string relativePath, long expectedLength) => throw new NotSupportedException();
         public string? ResolveThumbnailFullPath(string? relativePath) => throw new NotSupportedException();
         public void CleanupOrphans(IReadOnlySet<Guid> knownClipIds, IReadOnlySet<string>? referencedThumbnails = null, Action<string>? onRemoved = null) => throw new NotSupportedException();

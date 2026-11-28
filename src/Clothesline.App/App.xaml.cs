@@ -713,24 +713,10 @@ public partial class App : Application
 
     private void TryDeletePayloadFile(string relativePath)
     {
-        try
-        {
-            var fullPath = Path.Combine(_dataRoot, relativePath);
-            if (File.Exists(fullPath))
-            {
-                File.Delete(fullPath);
-                var dir = Path.GetDirectoryName(fullPath);
-                if (dir is not null && Directory.GetFiles(dir).Length == 0 &&
-                    dir.StartsWith(Path.Combine(_dataRoot, "payloads"), StringComparison.OrdinalIgnoreCase))
-                {
-                    Directory.Delete(dir);
-                }
-            }
-        }
-        catch (IOException)
-        {
-            // Payload cleanup is best-effort; startup orphan cleanup will retry.
-        }
+        // Deletion goes through the payload store: it applies the same
+        // traversal validation as the read path, so a corrupted database row
+        // can never turn into an arbitrary file delete.
+        _payloads?.DeletePayloadFile(relativePath);
     }
 
     private void OpenSearchWindow()

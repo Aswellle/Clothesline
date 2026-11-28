@@ -106,6 +106,34 @@ public sealed class PayloadStore : IPayloadStore
         }
     }
 
+    /// <summary>Deletes one stored payload file with the read path's traversal
+    /// validation. Deletion callers used to combine the raw database value with
+    /// the data root, which made a corrupted row an arbitrary-file-delete
+    /// primitive; going through the resolver keeps one validation source.</summary>
+    public void DeletePayloadFile(string relativePath)
+    {
+        try
+        {
+            var fullPath = ResolveFullPath(relativePath);
+            if (File.Exists(fullPath))
+            {
+                File.Delete(fullPath);
+            }
+
+            // Drop the per-clip directory once empty (same hygiene as before).
+            var dir = Path.GetDirectoryName(fullPath);
+            if (dir is not null && Directory.Exists(dir) &&
+                !Directory.EnumerateFileSystemEntries(dir).Any())
+            {
+                Directory.Delete(dir);
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // Best effort; the startup orphan sweep retries.
+        }
+    }
+
     /// <summary>Resolves a relative payload path safely and reads the bytes.</summary>
     public byte[] ReadPayload(string relativePath)
     {

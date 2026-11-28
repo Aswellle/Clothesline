@@ -179,6 +179,42 @@ public class PayloadStoreTests
     }
 
     [Fact]
+    public void DeletePayloadFile_deletes_a_valid_stored_path()
+    {
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var dir = Path.Combine(storage.Paths.Payloads, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, "0001-CF_TEXT.bin");
+        File.WriteAllBytes(file, new byte[] { 1 });
+
+        store.DeletePayloadFile($@"payloads\{Path.GetFileName(dir)}\0001-CF_TEXT.bin");
+
+        Assert.False(File.Exists(file));
+    }
+
+    [Theory]
+    [InlineData("..\\outside.txt")]
+    [InlineData(@"C:\Windows\System32\drivers\etc\hosts")]
+    [InlineData("payloads\\..\\..\\history.sqlite")]
+    public void DeletePayloadFile_refuses_paths_that_escape_the_data_root(string relativePath)
+    {
+        // Database rows are untrusted for cleanup: the delete path applies the
+        // same traversal validation as the read path, so a corrupted row can
+        // never become an arbitrary-file-delete primitive.
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        var sentinel = Path.Combine(storage.Root, "history.sqlite");
+        File.WriteAllBytes(sentinel, new byte[] { 7 });
+
+        store.DeletePayloadFile(relativePath);
+
+        Assert.True(File.Exists(sentinel));
+    }
+
+    [Fact]
     public void Bootstrapper_creates_full_layout()
     {
         var root = Path.Combine(Path.GetTempPath(), "clothesline-tests", Guid.NewGuid().ToString("N"));

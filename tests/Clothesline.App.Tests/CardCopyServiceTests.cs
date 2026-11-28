@@ -260,5 +260,7 @@ public class CardCopyServiceTests
             Snapshot = snapshot;
             return Task.FromResult(new ClipboardWriteResult(Success, Success ? null : "fake-failure", 0));
         }
+
+        public void DeletePayloadFile(string relativePath) => throw new NotSupportedException();
     }
 }

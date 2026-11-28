@@ -139,6 +139,13 @@ public class CapturePipelineTests
             }
         }
 
+        public List<string> DeletedFiles { get; } = new();
+
+        public void DeletePayloadFile(string relativePath)
+        {
+            DeletedFiles.Add(relativePath);
+        }
+
         public byte[] ReadPayload(string relativePath) => Array.Empty<byte>();
 
         public bool ValidatePayload(string relativePath, long expectedLength, string expectedSha256) => true;

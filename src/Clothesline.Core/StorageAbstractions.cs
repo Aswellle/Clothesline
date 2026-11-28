@@ -44,6 +44,14 @@ public interface IPayloadStore
     void AbortStaging(Guid clipId);
     void DeletePayloads(Guid clipId);
     void DeleteThumbnail(string? relativePath);
+
+    /// <summary>
+    /// Deletes one payload file by its stored relative path, applying the same
+    /// traversal validation as the read path — database rows must never turn
+    /// into arbitrary file deletion. Best effort: failures are swallowed.
+    /// </summary>
+    void DeletePayloadFile(string relativePath);
+
     byte[] ReadPayload(string relativePath);
     bool ValidatePayload(string relativePath, long expectedLength, string expectedSha256);
     bool PayloadFileExists(string relativePath, long expectedLength);
