@@ -14,7 +14,13 @@ public class ClipboardCaptureCoordinatorTests
     {
         public required ClipboardReadResult Result { get; set; }
 
-        public ClipboardReadResult ReadCurrent(uint expectedSequence, CancellationToken cancellationToken) => Result;
+        public int Reads { get; private set; }
+
+        public ClipboardReadResult ReadCurrent(uint expectedSequence, CancellationToken cancellationToken)
+        {
+            Reads++;
+            return Result;
+        }
     }
 
     private sealed class FakeSink : IClipHistorySink
@@ -58,13 +64,23 @@ public class ClipboardCaptureCoordinatorTests
         var listener = new FakeListener();
         coordinator.Start(listener);
 
+        var outcomes = new List<CaptureOutcome>();
+        coordinator.GenerationProcessed += (_, outcome) => outcomes.Add(outcome);
+
         listener.Emit(1);
         listener.Emit(1); // duplicate notification for the same generation
 
-        await WaitForCondition(() => sink.Captured.Count == 1);
-        await Task.Delay(100);
-        Assert.Single(sink.Captured);
-        Assert.Equal("test-source", sink.Captured[0].SourceName);
+        await WaitForCondition(() => outcomes.Count == 1);
+
+        // A sentinel generation drained after the duplicate proves the queue
+        // has fully passed both notifications; one outcome for the pair is
+        // the dedupe guarantee (a fixed delay would race the worker).
+        reader.Result = AcceptedResult(2);
+        listener.Emit(2);
+        await WaitForCondition(() => outcomes.Count == 2);
+
+        Assert.Single(sink.Captured.Where(c => c.Sequence == 1));
+        Assert.Equal("test-source", Assert.Single(sink.Captured).SourceName);
     }
 
     [Fact]
@@ -79,9 +95,13 @@ public class ClipboardCaptureCoordinatorTests
         var listener = new FakeListener();
         coordinator.Start(listener);
 
+        var outcomes = new List<CaptureOutcome>();
+        coordinator.GenerationProcessed += (_, outcome) => outcomes.Add(outcome);
+
         listener.Emit(2);
 
-        await Task.Delay(200);
+        await WaitForCondition(() => outcomes.Count == 1);
+        Assert.Equal(ClipboardAdmissionDecision.RaceDetected, outcomes[0].Decision);
         Assert.Empty(sink.Captured);
     }
 
@@ -97,9 +117,13 @@ public class ClipboardCaptureCoordinatorTests
         var listener = new FakeListener();
         coordinator.Start(listener);
 
+        var outcomes = new List<CaptureOutcome>();
+        coordinator.GenerationProcessed += (_, outcome) => outcomes.Add(outcome);
+
         listener.Emit(3);
 
-        await Task.Delay(200);
+        await WaitForCondition(() => outcomes.Count == 1);
+        Assert.Equal(ClipboardAdmissionDecision.RejectedPrivate, outcomes[0].Decision);
         Assert.Empty(sink.Captured);
     }
 
@@ -113,9 +137,13 @@ public class ClipboardCaptureCoordinatorTests
         coordinator.Start(listener);
         coordinator.Paused = true;
 
+        var outcomes = new List<CaptureOutcome>();
+        coordinator.GenerationProcessed += (_, outcome) => outcomes.Add(outcome);
+
         listener.Emit(4);
 
-        await Task.Delay(200);
+        await WaitForCondition(() => outcomes.Count == 1);
+        Assert.Equal(ClipboardAdmissionDecision.RejectedDisabled, outcomes[0].Decision);
         Assert.Empty(sink.Captured);
 
         coordinator.Paused = false;
@@ -154,8 +182,12 @@ public class ClipboardCaptureCoordinatorTests
         var listener = new FakeListener();
         coordinator.Start(listener);
 
+        var outcomes = new List<CaptureOutcome>();
+        coordinator.GenerationProcessed += (_, outcome) => outcomes.Add(outcome);
+
         listener.Emit(9);
-        await Task.Delay(200);
+        await WaitForCondition(() =>
+            outcomes.Any(o => o.FailureCode == "processing-exception"));
 
         // Worker must still be alive: a later generation is processed normally.
         reader.Result = AcceptedResult(10);
@@ -293,7 +325,7 @@ public class ClipboardCaptureCoordinatorTests
         var listener = new FakeListener();
         coordinator.Start(listener, runStartupCatchUp: true);
 
-        await Task.Delay(250);
+        await WaitForCondition(() => outcomes.Count == 1);
         Assert.Empty(sink.Captured);
         Assert.Single(outcomes);
         Assert.False(outcomes[0].UserRelevantFailure);
@@ -309,8 +341,9 @@ public class ClipboardCaptureCoordinatorTests
         var listener = new FakeListener();
         coordinator.Start(listener, runStartupCatchUp: true);
 
-        await Task.Delay(250);
+        // Start runs the catch-up synchronously: the assertion needs no wait.
         Assert.Empty(sink.Captured);
+        Assert.Empty(reader.Reads);
     }
 
     private static async Task WaitForCondition(Func<bool> condition, TimeSpan? timeout = null)
