@@ -449,7 +449,7 @@ public partial class App : Application
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
             ThemeTokens.ApplyToApplication(ThemeHelper.Resolve(_settings.Theme));
             _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
-            _ = RefreshCardsAsync();
+            _ = GuardAsync(RefreshCardsAsync);
         }
 
         return _shelfWindow;
@@ -652,7 +652,7 @@ public partial class App : Application
             _lastRemoved = null;
             _tray?.UpdateMenu(BuildTrayMenu());
             ShowStatus("已恢复上一条删除", category: ToastCategory.Success);
-            _ = RefreshCardsAsync();
+            _ = GuardAsync(RefreshCardsAsync);
         }
         catch (Exception)
         {
@@ -687,7 +687,7 @@ public partial class App : Application
             }
         });
 
-        _ = RefreshCardsAsync();
+        _ = GuardAsync(RefreshCardsAsync);
     }
 
     private void TryDeletePayloadFile(string relativePath)
@@ -778,7 +778,7 @@ public partial class App : Application
         _searchWindow.Activate();
         _searchWindow.Focus();
         Win32.BringToForeground(new System.Windows.Interop.WindowInteropHelper(_searchWindow).Handle);
-        _ = _searchWindow.ViewModel.ReloadAsync();
+        _ = GuardAsync(() => _searchWindow.ViewModel.ReloadAsync());
     }
 
     /// <summary>Reports a search outcome on the shelf so the toast is visible
@@ -1038,7 +1038,7 @@ public partial class App : Application
                     ThemeTokens.ApplyToApplication(ThemeHelper.Resolve(settings.Theme));
                     shelf.SetAutoHide(settings.AutoHideSeconds);
                     shelf.SetHotkeyHint(HotkeyText.Describe(settings.HotkeyModifiers, settings.HotkeyVirtualKey));
-                    _ = RefreshCardsAsync();
+                    _ = GuardAsync(RefreshCardsAsync);
                     await Task.CompletedTask;
                     return true;
                 });
