@@ -187,8 +187,15 @@ public class CapturePipelineTests
     {
         public bool Enabled { get; set; } = true;
 
-        public ThumbnailResult? TryCreate(ClipboardPayload payload, int width, int height, string contentHash) =>
-            Enabled ? new ThumbnailResult($"thumbnails\\{contentHash.ToLowerInvariant()}.png", width, height) : null;
+        public int Calls { get; private set; }
+
+        public ThumbnailResult? TryCreate(ClipboardPayload payload, int width, int height, string contentHash)
+        {
+            Calls++;
+            return Enabled
+                ? new ThumbnailResult($"thumbnails\\{contentHash.ToLowerInvariant()}.png", width, height)
+                : null;
+        }
     }
 
     private static (CapturePipeline Pipeline, FakeRepository Repo, FakePayloadStore Store, FakeThumbnails Thumbs) Create(
@@ -364,17 +371,14 @@ public class CapturePipelineTests
             0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
         };
         var entry = await pipeline.CaptureAsync(
-            Gen(new ClipboardPayload(ClipboardFormats.CfUnicodeText, "CF_UNICODETEXT", new byte[] { 0 })), CancellationToken.None);
-
-        // A bare NUL text payload is empty; send only a PNG payload instead.
-        entry = await pipeline.CaptureAsync(
             Gen(new ClipboardPayload(0, ClipboardFormats.PngFormatName, png)), CancellationToken.None);
 
         Assert.NotNull(entry);
         Assert.Equal(ClipKind.Image, entry!.Kind);
         Assert.Equal("1×1", entry.DisplayTitle);
         Assert.NotNull(entry.ThumbnailRelativePath);
-        Assert.True(thumbs.Enabled);
+        // The provider must actually have run exactly once for this capture.
+        Assert.Equal(1, thumbs.Calls);
     }
 
     [Fact]
