@@ -18,6 +18,12 @@ public sealed class GlobalHotkeyService : IDisposable
 {
     private const string WindowClassName = "Clothesline_Hotkey_c41d9";
 
+    /// <summary>Window message that carries a re-registration request onto
+    /// the hotkey thread: RegisterHotKey/UnregisterHotKey must run on the
+    /// thread that created the window, and the settings path calls this
+    /// service from the UI thread.</summary>
+    private const uint RehotkeyMessage = 0x8000 + 3; // WM_APP+3
+
     private static readonly NativeMethods.WndProcDelegate WndProc = WndProcCore;
 
     private readonly object _stateLock = new();
@@ -78,7 +84,24 @@ public sealed class GlobalHotkeyService : IDisposable
         }
     }
 
-    /// <summary>Attempts to switch to a new combination; keeps the old one on failure.</summary>
+    /// <summary>State of one re-registration request handed to the hotkey
+    /// thread via <see cref="RehotkeyMessage"/>.</summary>
+    private sealed class PendingChange
+    {
+        public bool Success;
+
+        public string? FailureMessage;
+    }
+
+    private PendingChange? _pendingChange;
+    private ManualResetEventSlim? _changeCompleted;
+
+    /// <summary>
+    /// Attempts to switch to a new combination; keeps the old one on failure.
+    /// The registration itself runs on the hotkey thread (RegisterHotKey is
+    /// bound to the thread that created the window — a cross-thread call
+    /// always fails), and this method waits for the outcome.
+    /// </summary>
     public bool TryChangeCombination(HotkeyCombination newCombination)
     {
         var hwnd = _hwnd;
@@ -87,35 +110,101 @@ public sealed class GlobalHotkeyService : IDisposable
             return false;
         }
 
+        var completion = new ManualResetEventSlim(false);
+        var request = new PendingChange();
+        lock (_stateLock)
+        {
+            _pendingChange = request;
+            _changeCompleted = completion;
+        }
+
+        if (!NativeMethods.PostMessageW(hwnd, RehotkeyMessage, (IntPtr)newCombination.Modifiers, (IntPtr)newCombination.VirtualKey))
+        {
+            lock (_stateLock)
+            {
+                _pendingChange = null;
+                _changeCompleted = null;
+            }
+
+            completion.Dispose();
+            RegistrationFailed?.Invoke(this, "re-register could not be posted");
+            return false;
+        }
+
+        var signalled = completion.Wait(TimeSpan.FromSeconds(2));
+        lock (_stateLock)
+        {
+            _pendingChange = null;
+            _changeCompleted = null;
+        }
+
+        completion.Dispose();
+        if (!signalled)
+        {
+            RegistrationFailed?.Invoke(this, "re-register timed out");
+            return false;
+        }
+
+        if (!request.Success)
+        {
+            RegistrationFailed?.Invoke(this, request.FailureMessage ?? "re-register failed");
+            return false;
+        }
+
+        _chordHook.UpdateCombination(newCombination);
+        return true;
+    }
+
+    /// <summary>Runs on the hotkey thread: performs the register-new /
+    /// unregister-old swap and reports the outcome back to the waiter.</summary>
+    private void HandleRehotkey(uint modifiers, uint virtualKey)
+    {
+        PendingChange? request;
+        ManualResetEventSlim? completion;
+        lock (_stateLock)
+        {
+            request = _pendingChange;
+            completion = _changeCompleted;
+        }
+
+        if (request is null || completion is null)
+        {
+            return;
+        }
+
         lock (_stateLock)
         {
             if (_currentHotkeyId >= 0)
             {
-                if (!NativeMethods.RegisterHotKey(hwnd, _currentHotkeyId + 100, newCombination.Modifiers, newCombination.VirtualKey))
+                if (NativeMethods.RegisterHotKey(_hwnd, _currentHotkeyId + 100, modifiers, virtualKey))
                 {
-                    var error = Marshal.GetLastWin32Error();
-                    RegistrationFailed?.Invoke(this, $"register failed: win32 {error}");
-                    return false;
+                    NativeMethods.UnregisterHotKey(_hwnd, _currentHotkeyId);
+                    _currentHotkeyId += 100;
+                    _currentCombination = new HotkeyCombination(modifiers, virtualKey);
+                    request.Success = true;
                 }
-
-                NativeMethods.UnregisterHotKey(hwnd, _currentHotkeyId);
-                _currentHotkeyId += 100;
+                else
+                {
+                    request.Success = false;
+                    request.FailureMessage = $"register failed: win32 {Marshal.GetLastWin32Error()}";
+                }
             }
             else
             {
-                if (!NativeMethods.RegisterHotKey(hwnd, 1, newCombination.Modifiers, newCombination.VirtualKey))
+                if (NativeMethods.RegisterHotKey(_hwnd, 1, modifiers, virtualKey))
                 {
-                    var error = Marshal.GetLastWin32Error();
-                    RegistrationFailed?.Invoke(this, $"register failed: win32 {error}");
-                    return false;
+                    _currentHotkeyId = 1;
+                    _currentCombination = new HotkeyCombination(modifiers, virtualKey);
+                    request.Success = true;
                 }
-
-                _currentHotkeyId = 1;
+                else
+                {
+                    request.Success = false;
+                    request.FailureMessage = $"register failed: win32 {Marshal.GetLastWin32Error()}";
+                }
             }
 
-            _currentCombination = newCombination;
-            _chordHook.UpdateCombination(newCombination);
-            return true;
+            completion.Set();
         }
     }
 
@@ -275,6 +364,12 @@ public sealed class GlobalHotkeyService : IDisposable
         if (msg == NativeMethods.WM_HOTKEY)
         {
             self.Activated?.Invoke(self, EventArgs.Empty);
+            return IntPtr.Zero;
+        }
+
+        if (msg == RehotkeyMessage)
+        {
+            self.HandleRehotkey((uint)wParam, (uint)lParam);
             return IntPtr.Zero;
         }
 
