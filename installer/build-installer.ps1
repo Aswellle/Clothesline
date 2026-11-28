@@ -28,14 +28,6 @@ $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $payload = Join-Path $repo "artifacts\installer\payload"
 
-# The product version has one source: Directory.Build.props at the repo root.
-# The installer name and the ISCC define both follow it, so a version bump
-# cannot leave a stale setup being signed and reported as the new build.
-$propsFile = Join-Path $repo "Directory.Build.props"
-$versionMatch = Select-String -Path $propsFile -Pattern '<Version>\s*([^<]+)\s*</Version>' | Select-Object -First 1
-if (-not $versionMatch) { throw "No <Version> in $propsFile." }
-$appVersion = $versionMatch.Matches[0].Groups[1].Value.Trim()
-Write-Step "Product version $appVersion"
 $setupDir = Join-Path $repo "artifacts\installer"
 
 function Write-Step([string]$message) {
@@ -81,6 +73,12 @@ function Find-Iscc {
 function Resolve-SigningCert {
     if ($NoSign) { return $null }
     if ($PfxPath) {
+        # PowerShell drops empty-string arguments for native commands, so a
+        # missing password would shift every signtool argument by one and
+        # report a misleading signing failure. Fail here with the real cause.
+        if ([string]::IsNullOrEmpty($PfxPassword)) {
+            throw "PfxPath requires a password: pass -PfxPassword or set CLOTHESLINE_SIGN_PFX_PASSWORD."
+        }
         return @{ Kind = "pfx"; Pfx = $PfxPath; Password = $PfxPassword }
     }
     if (-not $Thumbprint) {
@@ -125,6 +123,15 @@ function Show-Signature([string]$file) {
     $subject = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { "(none)" }
     Write-Host ("signature: {0}  status={1}" -f $subject, $sig.Status)
 }
+
+# The product version has one source: Directory.Build.props at the repo root.
+# The installer name and the ISCC define both follow it, so a version bump
+# cannot leave a stale setup being signed and reported as the new build.
+$propsFile = Join-Path $repo "Directory.Build.props"
+$versionMatch = Select-String -Path $propsFile -Pattern '<Version>\s*([^<]+)\s*</Version>' | Select-Object -First 1
+if (-not $versionMatch) { throw "No <Version> in $propsFile." }
+$appVersion = $versionMatch.Matches[0].Groups[1].Value.Trim()
+Write-Step "Product version $appVersion"
 
 $dotnet = Find-Dotnet
 $iscc = Find-Iscc
