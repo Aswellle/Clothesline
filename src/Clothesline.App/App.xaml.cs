@@ -837,7 +837,9 @@ public partial class App : Application
             return;
         }
 
-        repository.SetOcrText(card.Id, recognition.Text);
+        // The SQLite write stays off the UI thread; the continuation after
+        // this await returns to the dispatcher for the shelf update.
+        await Task.Run(() => repository.SetOcrText(card.Id, recognition.Text));
         shelf.ShowStatus($"已识别 {recognition.Text.Length} 字，可搜索或复制", ToastCategory.Success);
         await RefreshCardsAsync();
     }
