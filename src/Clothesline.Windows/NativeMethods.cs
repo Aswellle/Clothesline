@@ -88,6 +88,11 @@ internal static class NativeMethods
 
     public const int GWLP_USERDATA = -21;
 
+    /// <summary>GWL_STYLE index (negative form of GWL_STYLE) and the maximized bit.</summary>
+    public const int GWL_STYLE = -16;
+
+    public const long WS_MAXIMIZE = 0x01000000L;
+
     [DllImport("user32.dll")]
     public static extern int GetMessageW(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
 

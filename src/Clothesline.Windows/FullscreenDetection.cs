@@ -37,6 +37,17 @@ public static class FullscreenDetection
             return false;
         }
 
+        // A maximized window's visible frame extends past the monitor by its
+        // invisible resize border (≈8-11 px depending on DPI), which satisfies
+        // the rectangle comparison on a monitor without a taskbar — every
+        // maximized app would then read as fullscreen and auto-show would be
+        // suppressed. A maximized window is never an exclusive-fullscreen one.
+        var style = NativeMethods.GetWindowLongPtrW(hwnd, NativeMethods.GWL_STYLE).ToInt64();
+        if ((style & NativeMethods.WS_MAXIMIZE) != 0)
+        {
+            return false;
+        }
+
         return rc.Left <= info.rcMonitor.Left &&
                rc.Top <= info.rcMonitor.Top &&
                rc.Right >= info.rcMonitor.Right &&
