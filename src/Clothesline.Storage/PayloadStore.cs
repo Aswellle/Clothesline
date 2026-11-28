@@ -238,7 +238,9 @@ public sealed class PayloadStore : IPayloadStore
     /// Startup hygiene: removes staging dirs older than the retention window,
     /// payload directories that no database row references and thumbnails that
     /// no clip references. Never touches anything outside this application's
-    /// own directories.
+    /// own directories. Each entry is best-effort: one file pinned by a
+    /// scanner, indexer or sync client is skipped and retried next launch
+    /// instead of failing the whole startup.
     /// </summary>
     public void CleanupOrphans(
         IReadOnlySet<Guid> knownClipIds,
@@ -252,8 +254,7 @@ public sealed class PayloadStore : IPayloadStore
                 var name = Path.GetFileName(dir);
                 if (!Guid.TryParseExact(name, "N", out var guid) || !knownClipIds.Contains(guid))
                 {
-                    Directory.Delete(dir, recursive: true);
-                    onRemoved?.Invoke(dir);
+                    TryDelete(dir, onRemoved);
                 }
             }
         }
@@ -265,8 +266,7 @@ public sealed class PayloadStore : IPayloadStore
                 var age = DateTimeOffset.UtcNow - Directory.GetLastWriteTimeUtc(dir);
                 if (age > StagingMaxAge)
                 {
-                    Directory.Delete(dir, recursive: true);
-                    onRemoved?.Invoke(dir);
+                    TryDelete(dir, onRemoved);
                 }
             }
         }
@@ -279,10 +279,31 @@ public sealed class PayloadStore : IPayloadStore
                 var name = Path.GetFileName(file);
                 if (referencedThumbnails is null || !referencedThumbnails.Contains(name))
                 {
-                    File.Delete(file);
-                    onRemoved?.Invoke(file);
+                    TryDelete(file, onRemoved);
                 }
             }
+        }
+    }
+
+    private static void TryDelete(string path, Action<string>? onRemoved)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+            else
+            {
+                File.Delete(path);
+            }
+
+            onRemoved?.Invoke(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Occupied by another process (scanner, indexer, sync client):
+            // skip it and let the next launch retry.
         }
     }
 
