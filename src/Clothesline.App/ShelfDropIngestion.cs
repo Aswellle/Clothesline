@@ -27,31 +27,40 @@ public sealed class ShelfDropIngestion
         cancellationToken.ThrowIfCancellationRequested();
 
         // IDataObject is an STA OLE object handed out by the Drop event, and
-        // a dropped BitmapSource is not frozen: extraction (including the PNG
-        // encode) must stay on the UI thread, or COM marshalling can fail and
-        // turn a perfectly valid drop into a bogus "no recognisable content"
-        // rejection.
-        var payloads = ShelfDropPayloads.Build(data);
-        if (payloads.Count == 0)
+        // a dropped BitmapSource is not frozen until Extract freezes it: the
+        // extraction itself must stay on the UI thread, or COM marshalling
+        // can fail and turn a perfectly valid drop into a bogus "no
+        // recognisable content" rejection.
+        var extract = ShelfDropPayloads.Extract(data);
+        if (extract.IsEmpty)
         {
             _showStatus("没有可识别的拖入内容", ToastCategory.Warning, true);
             return;
         }
 
-        var generation = new CapturedGeneration(
-            0,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            "拖入",
-            null,
-            payloads);
-
         ClipEntry? entry;
         try
         {
-            // Payload staging (fsync writes) and retention run on a worker so
-            // the UI thread only renders the outcome.
+            // The bitmap's PNG encode, payload staging (fsync writes) and
+            // retention all run on a worker so the UI thread only renders
+            // the outcome.
             entry = await Task.Run(
-                async () => await _sink.CaptureAsync(generation, cancellationToken),
+                async () =>
+                {
+                    ShelfDropPayloads.CompleteBitmapPayloads(extract);
+                    if (extract.Payloads.Count == 0)
+                    {
+                        return null;
+                    }
+
+                    var generation = new CapturedGeneration(
+                        0,
+                        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                        "拖入",
+                        null,
+                        extract.Payloads);
+                    return await _sink.CaptureAsync(generation, cancellationToken);
+                },
                 cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
