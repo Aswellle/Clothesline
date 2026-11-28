@@ -75,11 +75,27 @@ public static class ClipClassifier
         return !string.IsNullOrEmpty(uri.Host);
     }
 
-    /// <summary>Builds the card preview: whitespace-only is rejected upstream, lines preserved.</summary>
+    /// <summary>Builds the card preview: whitespace-only is rejected upstream, lines preserved.
+    /// Truncation never splits a surrogate pair — a lone high surrogate at the end would
+    /// become ill-formed UTF-16 and turn into U+FFFD after the SQLite round trip.</summary>
     public static string BuildTextPreview(string text, int maxChars = 2000)
     {
         var normalized = text.Replace("\r\n", "\n").TrimEnd();
-        return normalized.Length <= maxChars ? normalized : normalized[..maxChars];
+        if (normalized.Length <= maxChars)
+        {
+            return normalized;
+        }
+
+        var cut = maxChars;
+        if (cut > 0 &&
+            char.IsHighSurrogate(normalized[cut - 1]) &&
+            cut < normalized.Length &&
+            char.IsLowSurrogate(normalized[cut]))
+        {
+            cut--;
+        }
+
+        return normalized[..cut];
     }
 
     /// <summary>Builds the display title for a link card (host).</summary>

@@ -78,4 +78,18 @@ public class ClipClassifierTests
         Assert.Equal("report.docx", ClipClassifier.BuildFilesTitle(new[] { @"C:\docs\report.docx" }));
         Assert.Equal("3 files", ClipClassifier.BuildFilesTitle(new[] { "a", "b", "c" }));
     }
+
+    [Fact]
+    public void Preview_truncation_never_splits_a_surrogate_pair()
+    {
+        // 1999 ASCII chars + one emoji (a surrogate pair) straddling the cut:
+        // a naive slice would end the preview with a lone high surrogate,
+        // which the SQLite round trip turns into U+FFFD.
+        var text = new string('a', 1999) + "\U0001F600";
+
+        var preview = ClipClassifier.BuildTextPreview(text);
+
+        Assert.Equal(1999, preview.Length);
+        Assert.True(char.IsAsciiLetterOrDigit(preview[^1]));
+    }
 }
