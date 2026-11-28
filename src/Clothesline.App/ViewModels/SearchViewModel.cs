@@ -55,7 +55,9 @@ public sealed class SearchViewModel : INotifyPropertyChanged
 
     public int VisibleCount => Results.Count;
 
-    /// <summary>Human-readable result count for the status line.</summary>
+    /// <summary>Human-readable result count for the status line; raised with
+    /// every results change so the panel reflects reloads, deletes and pins
+    /// instead of only query keystrokes.</summary>
     public string CountText => Results.Count == 0 ? "没有匹配的历史" : $"{Results.Count} 条结果";
 
     public SearchViewModel(
@@ -70,6 +72,11 @@ public sealed class SearchViewModel : INotifyPropertyChanged
         _thumbnailResolver = thumbnailResolver;
         _displayOptions = displayOptions;
         _sourcePathProbe = sourcePathProbe;
+        Results.CollectionChanged += (_, _) =>
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CountText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VisibleCount)));
+        };
     }
 
     /// <summary>Loads history off the UI thread, then filters with the current query.</summary>

@@ -75,6 +75,7 @@
 
             <TextBlock x:Name="CountText" HorizontalAlignment="Right" VerticalAlignment="Center"
                        FontSize="11.5" Foreground="{StaticResource SubtleTextBrush}"
+                       Text="{Binding CountText, Mode=OneWay}"
                        AutomationProperties.LiveSetting="Polite" />
         </Grid>
 

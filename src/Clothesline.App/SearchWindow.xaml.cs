@@ -110,7 +110,10 @@ public partial class SearchWindow : Window
     private void UpdateResults()
     {
         _viewModel.Apply();
-        CountText.Text = _viewModel.CountText;
+        // CountText is bound to the view model, which raises change
+        // notifications on every results change — reloads, pins and deletes
+        // included — so the count is never stale here.
+        CountText.GetBindingExpression(System.Windows.Controls.TextBlock.TextProperty)?.UpdateTarget();
     }
 
     private void QueryBox_PreviewKeyDown(object sender, KeyEventArgs e)
