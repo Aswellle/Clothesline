@@ -842,26 +842,30 @@ public partial class App : Application
             return;
         }
 
-        shelf.ShowStatus("正在识别图中文字…", ToastCategory.Info);
+        // Sticky feedback throughout: first-use model loading takes seconds,
+        // and the shelf auto-hides (default 8s) — a transient toast would land
+        // on a hidden window and the user would see nothing at all. Sticky
+        // also keeps the shelf raised for the whole operation.
+        shelf.ShowStatus("正在识别图中文字…", sticky: true, category: ToastCategory.Info);
         var png = await Task.Run(() => ImagePayloadReader.TryReadPng(
             repository.GetById(card.Id), payloads, CancellationToken.None));
         if (png is null)
         {
-            shelf.ShowStatus("图片不可用", category: ToastCategory.Warning);
+            shelf.ShowStatus("图片不可用", sticky: true, category: ToastCategory.Warning);
             return;
         }
 
         var recognition = await provider.RecognizeAsync(png, CancellationToken.None);
         if (recognition is null || string.IsNullOrWhiteSpace(recognition.Text))
         {
-            shelf.ShowStatus("未能识别出文字", category: ToastCategory.Warning);
+            shelf.ShowStatus("未能识别出文字", sticky: true, category: ToastCategory.Warning);
             return;
         }
 
         // The SQLite write stays off the UI thread; the continuation after
         // this await returns to the dispatcher for the shelf update.
         await Task.Run(() => repository.SetOcrText(card.Id, recognition.Text));
-        shelf.ShowStatus($"已识别 {recognition.Text.Length} 字，可搜索或复制", ToastCategory.Success);
+        shelf.ShowStatus($"已识别 {recognition.Text.Length} 字，可搜索或复制", sticky: true, category: ToastCategory.Success);
         await RefreshCardsAsync();
     }
 
