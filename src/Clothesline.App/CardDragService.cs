@@ -195,28 +195,11 @@ public sealed class CardDragService
     {
         try
         {
-            if (dib.Length < 40)
+            var bmp = DibWrapper.TryWrapToBmp(dib);
+            if (bmp is null)
             {
                 return null;
             }
-
-            var headerSize = BitConverter.ToInt32(dib, 0);
-            var bitCount = BitConverter.ToUInt16(dib, 14);
-            var compression = BitConverter.ToInt32(dib, 16);
-            var paletteEntries = compression == 3 ? 3 : bitCount <= 8 ? (1 << bitCount) : 0;
-            var colorsUsed = compression == 3 ? 3u : BitConverter.ToUInt32(dib, 32);
-            if (colorsUsed > 0 && bitCount <= 8 && compression == 0)
-            {
-                paletteEntries = (int)Math.Min(colorsUsed, 1u << bitCount);
-            }
-
-            var offset = 14 + headerSize + paletteEntries * 4;
-            var bmp = new byte[14 + dib.Length];
-            bmp[0] = (byte)'B';
-            bmp[1] = (byte)'M';
-            BitConverter.GetBytes(bmp.Length).CopyTo(bmp, 2);
-            BitConverter.GetBytes(offset).CopyTo(bmp, 10);
-            dib.CopyTo(bmp, 14);
 
             var image = new BitmapImage();
             using (var stream = new MemoryStream(bmp))
