@@ -81,9 +81,14 @@ public class OcrE2ETests
             TimeSpan.FromSeconds(15)),
             "last_copied_at_utc never advanced after the recopy.");
 
-        Thread.Sleep(500); // let a hypothetical duplicate insert settle, then assert
-        Assert.Equal(1, host.CountClips());
-        Assert.Equal(firstOcr, host.Single()!.OcrText);
+        // FIFO ordering: once a new text card is stored, the recopy
+        // generation has been fully processed — a duplicate insert would show
+        // up as a third row.
+        ClipboardDriver.SetText("ocr-dedup-sentinel");
+        Assert.True(host.WaitFor(() => host.CountClips() == 2),
+            $"unexpected row count: {host.CountClips()}");
+        Assert.Equal(2, host.CountClips());
+        Assert.Equal(firstOcr, host.AllRows().Single(r => r.Kind == "image").OcrText);
     }
 
     /// <summary>Reading pixels for OCR must never rewrite what the card holds:

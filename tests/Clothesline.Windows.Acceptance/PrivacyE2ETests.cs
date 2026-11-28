@@ -22,7 +22,11 @@ public class PrivacyE2ETests
             SecretToken,
             ("ExcludeClipboardContentFromMonitorProcessing", Array.Empty<byte>()));
 
-        Thread.Sleep(800);
+        // Wait for the rejection decision in the log instead of a fixed
+        // sleep: an undispatched notification would otherwise pass the
+        // zero-clip assertion for the wrong reason (vacuous pass).
+        Assert.True(host.WaitForLogLine("decision=RejectedPrivate"),
+            "the privacy rejection never reached the capture diagnostic log.");
         Assert.Equal(0, host.CountClips());
         AssertLogHasNoBody(host);
     }
@@ -37,7 +41,11 @@ public class PrivacyE2ETests
             SecretToken,
             ("CanIncludeInClipboardHistory", new byte[] { 0, 0, 0, 0 }));
 
-        Thread.Sleep(800);
+        // Wait for the rejection decision in the log instead of a fixed
+        // sleep: an undispatched notification would otherwise pass the
+        // zero-clip assertion for the wrong reason (vacuous pass).
+        Assert.True(host.WaitForLogLine("decision=RejectedPrivate"),
+            "the privacy rejection never reached the capture diagnostic log.");
         Assert.Equal(0, host.CountClips());
         AssertLogHasNoBody(host);
     }
@@ -66,7 +74,11 @@ public class PrivacyE2ETests
             SecretToken,
             ("org.nspasteboard.ConcealedType", Encoding.UTF8.GetBytes("1")));
 
-        Thread.Sleep(800);
+        // Wait for the rejection decision in the log instead of a fixed
+        // sleep: an undispatched notification would otherwise pass the
+        // zero-clip assertion for the wrong reason (vacuous pass).
+        Assert.True(host.WaitForLogLine("decision=RejectedPrivate"),
+            "the privacy rejection never reached the capture diagnostic log.");
         Assert.Equal(0, host.CountClips());
         AssertLogHasNoBody(host);
     }
@@ -81,7 +93,11 @@ public class PrivacyE2ETests
             SecretToken,
             ("Clothesline.Internal.v1", new byte[] { 1, 0, 0, 0 }));
 
-        Thread.Sleep(800);
+        // Wait for the rejection decision in the log instead of a fixed
+        // sleep: an undispatched notification would otherwise pass the
+        // zero-clip assertion for the wrong reason (vacuous pass).
+        Assert.True(host.WaitForLogLine("decision=RejectedPrivate"),
+            "the privacy rejection never reached the capture diagnostic log.");
         Assert.Equal(0, host.CountClips());
     }
 
@@ -95,7 +111,11 @@ public class PrivacyE2ETests
             SecretToken,
             ("com.vendor.PasswordField", new byte[] { 1 }));
 
-        Thread.Sleep(800);
+        // Wait for the rejection decision in the log instead of a fixed
+        // sleep: an undispatched notification would otherwise pass the
+        // zero-clip assertion for the wrong reason (vacuous pass).
+        Assert.True(host.WaitForLogLine("decision=RejectedPrivate"),
+            "the privacy rejection never reached the capture diagnostic log.");
         Assert.Equal(0, host.CountClips());
     }
 

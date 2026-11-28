@@ -78,9 +78,14 @@ public class AppCaptureE2ETests
         using var host = temp.StartHost();
 
         ClipboardDriver.SetText("   \r\n\t  ");
-        Thread.Sleep(600);
-
-        Assert.Equal(0, host.CountClips());
+        // Deterministic ordering: the single worker handles generations FIFO,
+        // so once the sentinel is stored the whitespace generation was
+        // processed too — a captured whitespace card would show up as a
+        // second row.
+        ClipboardDriver.SetText("whitespace-sentinel");
+        Assert.True(host.WaitForClipCount(1));
+        var sentinelRow = host.Single()!;
+        Assert.Equal("whitespace-sentinel", sentinelRow.PreviewText);
     }
 
     [RealClipboardFact]
@@ -205,7 +210,9 @@ public class AppCaptureE2ETests
         var first = host.Single()!;
 
         ClipboardDriver.SetText("dedup me");
-        Thread.Sleep(700);
+        Assert.True(
+            host.WaitFor(() => host.Single()?.LastCopiedAtUtcMs > first.LastCopiedAtUtcMs),
+            "last_copied_at_utc never advanced after the recopy.");
 
         var second = host.Single()!;
         Assert.Equal(1, host.CountClips());
@@ -268,8 +275,10 @@ public class AppCaptureE2ETests
         using var host = temp.StartHost();
 
         ClipboardDriver.SetText(new string('x', 1_100_000));
-        Thread.Sleep(1500);
-
+        // The rejection decision is the deterministic signal; a fixed sleep
+        // could pass the zero-clip assertion without the read ever running.
+        Assert.True(host.WaitForLogLine("decision=RejectedTooLarge"),
+            "the oversize rejection never reached the capture diagnostic log.");
         Assert.Equal(0, host.CountClips());
     }
 
@@ -280,8 +289,8 @@ public class AppCaptureE2ETests
         using var host = temp.StartHost();
 
         ClipboardDriver.SetHDrop();
-        Thread.Sleep(800);
-
+        Assert.True(host.WaitForLogLine("decision=RejectedUnsupported"),
+            "the empty HDROP rejection never reached the capture diagnostic log.");
         Assert.Equal(0, host.CountClips());
     }
 
@@ -302,7 +311,9 @@ public class AppCaptureE2ETests
         var first = host.Single()!;
 
         ClipboardDriver.SetHDrop(one, two);
-        Thread.Sleep(700);
+        Assert.True(
+            host.WaitFor(() => host.Single()?.LastCopiedAtUtcMs > first.LastCopiedAtUtcMs),
+            "last_copied_at_utc never advanced after the recopy.");
 
         var second = host.Single()!;
         Assert.Equal(1, host.CountClips());

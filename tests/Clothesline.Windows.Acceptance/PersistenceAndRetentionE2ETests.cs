@@ -51,8 +51,16 @@ public class PersistenceAndRetentionE2ETests
 
         using (var restarted = temp.StartHost())
         {
-            Thread.Sleep(700);
-            Assert.Equal(1, restarted.CountClips());
+            // FIFO ordering: once a brand-new copy is stored, the startup
+            // catch-up (which reads the same clipboard state) has already run.
+            // A duplicated history row would make the total three.
+            ClipboardDriver.SetText("after-restart");
+            Assert.True(restarted.WaitFor(() => restarted.CountClips() == 2),
+                $"unexpected row count after restart: {restarted.CountClips()}");
+
+            Assert.Equal(
+                1,
+                restarted.AllRows().Count(r => r.PreviewText == "single copy only"));
         }
     }
 
@@ -71,10 +79,12 @@ public class PersistenceAndRetentionE2ETests
         {
             var value = $"retention-{i}";
             ClipboardDriver.SetText(value);
+            var expectedCount = Math.Min(i, 3);
             Assert.True(
-                host.WaitFor(() => host.AllRows().Any(r => r.PreviewText == value)),
-                $"retention-{i} was not captured");
-            Thread.Sleep(150);
+                host.WaitFor(() =>
+                    host.AllRows().Any(r => r.PreviewText == value) &&
+                    host.CountClips() == expectedCount),
+                $"retention-{i} was not captured with {expectedCount} retained rows");
         }
 
         Assert.True(
@@ -113,7 +123,9 @@ public class PersistenceAndRetentionE2ETests
         }
 
         ClipboardDriver.SetText("after-pin-1");
-        Thread.Sleep(350);
+        Assert.True(
+            host.WaitFor(() => host.AllRows().Any(r => r.PreviewText == "after-pin-1")),
+            "after-pin-1 was not captured");
         ClipboardDriver.SetText("after-pin-2");
 
         Assert.True(
