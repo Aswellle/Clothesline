@@ -12,8 +12,8 @@
 - E2E：`CLOTHESLINE_REAL_CLIPBOARD_TESTS=1` 实跑 51/51 通过（2026-11-29，真实剪贴板 opt-in）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 494.7 MB，self-contained，含裁剪后的 PaddleOCR 原生运行时与模型）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 187 MB，2026-11-28 全仓审查修复后重发布，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
-  - ZIP SHA-256：`4D620127AC7B59A50B4F025ED2C3215373F20E5449EAFF3B484A4219AD170124`
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 187 MB，2026-11-29 三重视角审查修复后重发布，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
+  - ZIP SHA-256：`9B8E30879830F415632A22BD51A4E0588854B98323793F4A0D6267833819199F`
   - 全类型实机演示见 ACCEPTANCE_CHECKLIST §17（空状态/18 组文件与内容/组合/粘贴/拖入拖出/动画/设置/持久化）
 - UI 视口截断标记：左右两缘绳色虚线裁切线（2.2 DIP @ 0.85）+ 镜像剪刀符，与
   卡面 28..206 DIP 精确同高同位，与两侧箭头同源 `ScrollHints` 判定（右缘
@@ -21,9 +21,9 @@
 - 采集可靠性：启动补采——监听器挂接后同步补读当前剪贴板一次（`5607925`），
   启动前/管线就绪前的复制不再静默丢失；catch-up 已入库内容不刷新时间戳，
   读失败静默，暂停跳过；单测 4 项，全库 497 通过零失败
-- Windows 安装包：`artifacts/installer/Clothesline-0.1.0-setup.exe`（140.5 MB，
+- Windows 安装包：`artifacts/installer/Clothesline-0.1.0-setup.exe`（134.0 MB，
   Inno Setup 6.7.1，中文向导，安装目录可选，全用户/当前用户二选一），
-  SHA-256 `C523EE22DA9C90F63CF31BC54932446A92FAAFBCBDF21C3E53FE3E9E5CD845F1`
+  SHA-256 `B3889BB0C31BFF3779733E3A6EE5394E0DC8CEA818319AC754720EAAFAACCFCD`
 - 应用图标：品牌图左图案生成的十尺寸 ICO（16/20/24/32/40/48/64/96/128/256，
   透明背景），exe、标题栏、任务栏与托盘统一；托盘按系统通知区尺寸取帧
 
