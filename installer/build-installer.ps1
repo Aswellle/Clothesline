@@ -27,6 +27,15 @@ param(
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $payload = Join-Path $repo "artifacts\installer\payload"
+
+# The product version has one source: Directory.Build.props at the repo root.
+# The installer name and the ISCC define both follow it, so a version bump
+# cannot leave a stale setup being signed and reported as the new build.
+$propsFile = Join-Path $repo "Directory.Build.props"
+$versionMatch = Select-String -Path $propsFile -Pattern '<Version>\s*([^<]+)\s*</Version>' | Select-Object -First 1
+if (-not $versionMatch) { throw "No <Version> in $propsFile." }
+$appVersion = $versionMatch.Matches[0].Groups[1].Value.Trim()
+Write-Step "Product version $appVersion"
 $setupDir = Join-Path $repo "artifacts\installer"
 
 function Write-Step([string]$message) {
@@ -151,10 +160,10 @@ Show-Signature $appExe
 
 Write-Step "Compiling installer"
 New-Item -ItemType Directory -Force -Path $setupDir | Out-Null
-& $iscc (Join-Path $repo "installer\Clothesline.iss")
+& $iscc "/DMyAppVersion=$appVersion" (Join-Path $repo "installer\Clothesline.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compile failed (exit $LASTEXITCODE)." }
 
-$setup = Join-Path $setupDir "Clothesline-0.1.0-setup.exe"
+$setup = Join-Path $setupDir "Clothesline-$appVersion-setup.exe"
 if (-not (Test-Path $setup)) { throw "Setup executable was not produced at $setup." }
 Invoke-Sign $setup $signing
 Show-Signature $setup

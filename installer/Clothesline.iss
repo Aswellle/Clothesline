@@ -10,7 +10,11 @@
 ; install via the privilege dialog).
 
 #define MyAppName "Clothesline"
-#define MyAppVersion "0.1.0"
+; The build script passes the real version (read from Directory.Build.props)
+; as /DMyAppVersion=...; the fallback keeps a bare ISCC compile working.
+#ifndef MyAppVersion
+  #define MyAppVersion "0.1.0"
+#endif
 #define MyAppPublisher "Clothesline contributors"
 #define MyAppExeName "Clothesline.App.exe"
 #define MyAppId "{{A8BD941C-D35E-4C69-BBAE-7B50448C8A9D}"
@@ -21,7 +25,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-VersionInfoVersion=0.1.0.0
+VersionInfoVersion={#MyAppVersion}.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} setup
 VersionInfoProductName={#MyAppName}
