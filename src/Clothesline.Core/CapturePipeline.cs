@@ -298,7 +298,15 @@ public sealed class CapturePipeline : IClipHistorySink
         foreach (var (id, paths, thumbnailPath) in _repository.ApplyRetention(_settingsProvider().ToRetentionOptions()))
         {
             _payloads.DeletePayloads(id);
-            _payloads.DeleteThumbnail(thumbnailPath);
+            // Thumbnails are content-hash named and shared: an evicted row's
+            // thumbnail may still belong to a surviving (e.g. pinned) card.
+            // The rows are already deleted, so the reference check sees the
+            // remaining store.
+            if (!_repository.IsThumbnailReferenced(thumbnailPath))
+            {
+                _payloads.DeleteThumbnail(thumbnailPath);
+            }
+
             _ = paths;
         }
 

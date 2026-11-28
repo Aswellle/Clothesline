@@ -27,6 +27,13 @@ public interface IClipRepository
 
     /// <summary>Stores (or clears) locally recognised OCR text of an image card.</summary>
     void SetOcrText(Guid id, string? ocrText);
+
+    /// <summary>
+    /// True when any stored clip still references the given thumbnail file.
+    /// Thumbnails are named by content hash and can be shared by several
+    /// rows, so per-row cleanup must not delete a file another card still uses.
+    /// </summary>
+    bool IsThumbnailReferenced(string? thumbnailRelativePath);
 }
 
 /// <summary>Payload file store contract (implemented by the storage layer).</summary>

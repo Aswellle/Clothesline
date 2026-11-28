@@ -64,7 +64,14 @@ public class CapturePipelineTests
         public (int, IReadOnlyList<string>, IReadOnlyList<string>) ClearUnpinned() => (0, Array.Empty<string>(), Array.Empty<string>());
 
         public IReadOnlyList<(Guid, IReadOnlyList<string>, string?)> ApplyRetention(RetentionOptions options) =>
-            Array.Empty<(Guid, IReadOnlyList<string>, string?)>();
+            RetentionEvictions;
+
+        /// <summary>What the next ApplyRetention reports as evicted (and the
+        /// pipeline must clean up).</summary>
+        public List<(Guid, IReadOnlyList<string>, string?)> RetentionEvictions { get; } = new();
+
+        /// <summary>Thumbnails still referenced by a surviving row.</summary>
+        public HashSet<string> ReferencedThumbnails { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlySet<Guid> GetAllIds() => Entries.Select(e => e.Id).ToHashSet();
 
@@ -78,6 +85,9 @@ public class CapturePipelineTests
                 entry.OcrText = ocrText;
             }
         }
+
+        public bool IsThumbnailReferenced(string? thumbnailRelativePath) =>
+            thumbnailRelativePath is not null && ReferencedThumbnails.Contains(thumbnailRelativePath);
     }
 
     private sealed class FakePayloadStore : IPayloadStore
@@ -198,6 +208,35 @@ public class CapturePipelineTests
     }
 
     [Fact]
+    public async Task Retention_keeps_a_thumbnail_that_a_surviving_card_still_references()
+    {
+        // Thumbnails are content-hash named and shared: evicting one row must
+        // not delete the file another (e.g. pinned) card still uses.
+        var (pipeline, repo, store, _) = Create();
+        var evictedId = Guid.NewGuid();
+        const string shared = "thumbnails\\sharedhash.png";
+        repo.RetentionEvictions.Add((evictedId, Array.Empty<string>(), shared));
+        repo.ReferencedThumbnails.Add(shared);
+
+        await pipeline.CaptureAsync(Gen(TextPayload("hello world")), CancellationToken.None);
+
+        Assert.Empty(store.DeletedThumbnails);
+    }
+
+    [Fact]
+    public async Task Retention_deletes_a_thumbnail_no_surviving_card_references()
+    {
+        var (pipeline, repo, store, _) = Create();
+        var evictedId = Guid.NewGuid();
+        const string orphaned = "thumbnails\\orphanhash.png";
+        repo.RetentionEvictions.Add((evictedId, Array.Empty<string>(), orphaned));
+
+        await pipeline.CaptureAsync(Gen(TextPayload("hello world")), CancellationToken.None);
+
+        Assert.Contains(orphaned, store.DeletedThumbnails);
+    }
+
+    [Fact]
     public async Task Catchup_read_of_stored_content_keeps_the_original_timestamps()
     {
         // The startup catch-up must not pretend the user copied again: an
@@ -274,7 +313,7 @@ public class CapturePipelineTests
 
         Assert.NotNull(entry);
         Assert.Equal(ClipKind.Files, entry!.Kind);
-        Assert.Equal("2 files", entry.DisplayTitle);
+        Assert.Equal("2 个文件", entry.DisplayTitle);
         Assert.Contains("report.docx", entry.FileListJson);
     }
 

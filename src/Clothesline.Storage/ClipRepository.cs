@@ -215,6 +215,23 @@ public sealed class ClipRepository : IClipRepository
         return (paths.Count, paths, thumbnails);
     }
 
+    /// <summary>True when any stored clip still references the thumbnail file.
+    /// Thumbnails are content-hash named and may be shared, so cleanup must
+    /// consult this before deleting the file for one row.</summary>
+    public bool IsThumbnailReferenced(string? thumbnailRelativePath)
+    {
+        if (string.IsNullOrWhiteSpace(thumbnailRelativePath))
+        {
+            return false;
+        }
+
+        using var connection = _database.OpenConnection();
+        return QueryOptionalGuid(
+            connection, null,
+            "SELECT id FROM clips WHERE thumbnail_relative_path = $thumb LIMIT 1;",
+            ("$thumb", thumbnailRelativePath)) is not null;
+    }
+
     private static string? QueryThumbnailPath(SqliteConnection connection, SqliteTransaction? transaction, Guid clipId)
     {
         using var cmd = connection.CreateCommand();

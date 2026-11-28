@@ -609,7 +609,12 @@ public partial class App : Application
             await Task.Run(() =>
             {
                 _payloads.DeletePayloads(previous.Id);
-                _payloads.DeleteThumbnail(previous.ThumbnailRelativePath);
+                // The thumbnail is shared by content hash: only drop the file
+                // when no surviving card still references it.
+                if (!_repository.IsThumbnailReferenced(previous.ThumbnailRelativePath))
+                {
+                    _payloads.DeleteThumbnail(previous.ThumbnailRelativePath);
+                }
             });
         }
 
@@ -647,7 +652,12 @@ public partial class App : Application
                         SourceExecutable = entry.SourceExecutable,
                     });
                     payloads.DeletePayloads(entry.Id);
-                    payloads.DeleteThumbnail(entry.ThumbnailRelativePath);
+                    // Same content hash means the surviving row may hold the
+                    // very same thumbnail file — keep it while referenced.
+                    if (!repo.IsThumbnailReferenced(entry.ThumbnailRelativePath))
+                    {
+                        payloads.DeleteThumbnail(entry.ThumbnailRelativePath);
+                    }
                 }
                 else
                 {
@@ -690,7 +700,11 @@ public partial class App : Application
 
             foreach (var thumbnail in thumbnails)
             {
-                _payloads.DeleteThumbnail(thumbnail);
+                // Pinned cards survive the clear and may share this file.
+                if (!_repository.IsThumbnailReferenced(thumbnail))
+                {
+                    _payloads.DeleteThumbnail(thumbnail);
+                }
             }
         });
 

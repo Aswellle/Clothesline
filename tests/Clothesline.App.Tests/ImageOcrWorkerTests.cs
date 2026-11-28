@@ -38,6 +38,8 @@ public class ImageOcrWorkerTests
                 Entry.OcrText = ocrText;
             }
         }
+
+        public bool IsThumbnailReferenced(string? thumbnailRelativePath) => throw new NotSupportedException();
         public void InsertWithFormats(ClipEntry entry) => throw new NotSupportedException();
         public Guid UpsertByFingerprint(ClipEntry entry) => throw new NotSupportedException();
         public ClipEntry? FindByFingerprint(string fingerprint) => throw new NotSupportedException();

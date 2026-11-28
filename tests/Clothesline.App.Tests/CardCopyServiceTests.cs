@@ -200,6 +200,8 @@ public class CardCopyServiceTests
                 public long GetTotalPayloadBytes() => throw new NotSupportedException();
 
         public void SetOcrText(Guid id, string? ocrText) => throw new NotSupportedException();
+
+        public bool IsThumbnailReferenced(string? thumbnailRelativePath) => throw new NotSupportedException();
     }
 
     private sealed class FakePayloadStore : IPayloadStore
