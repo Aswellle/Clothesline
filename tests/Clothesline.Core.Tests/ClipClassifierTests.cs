@@ -76,7 +76,7 @@ public class ClipClassifierTests
     public void Files_title_shows_count_and_first_name()
     {
         Assert.Equal("report.docx", ClipClassifier.BuildFilesTitle(new[] { @"C:\docs\report.docx" }));
-        Assert.Equal("3 files", ClipClassifier.BuildFilesTitle(new[] { "a", "b", "c" }));
+        Assert.Equal("3 个文件", ClipClassifier.BuildFilesTitle(new[] { "a", "b", "c" }));
     }
 
     [Fact]

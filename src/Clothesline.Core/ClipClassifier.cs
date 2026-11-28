@@ -111,7 +111,7 @@ public static class ClipClassifier
 
         return paths.Count == 1
             ? Path.GetFileName(paths[0])
-            : string.Create(CultureInfo.InvariantCulture, $"{paths.Count} files");
+            : string.Create(CultureInfo.InvariantCulture, $"{paths.Count} 个文件");
     }
 
     /// <summary>True when text contains only whitespace — such generations are not captured.</summary>
