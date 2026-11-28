@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using Clothesline.Core;
 using Clothesline.Windows;
 
 namespace Clothesline.App;
