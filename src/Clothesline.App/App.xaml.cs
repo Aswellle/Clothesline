@@ -239,23 +239,11 @@ public partial class App : Application
         // the pipeline was still coming up is not silently lost. User can
         // turn this off in settings ("启动时捕获当前剪贴板").
         //
-        // Start runs the whole catch-up synchronously (fsync writes, SHA-256,
-        // thumbnail decode, SQLite) before the capture worker starts — heavy
-        // work that must not run on the UI thread, so the start itself moves
-        // to a worker while the rest of service startup continues. Inside
-        // Start the ordering (catch-up first, then worker) still serializes
-        // the pipeline exactly as before.
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                _coordinator.Start(_listener, runStartupCatchUp: _settings.StartupCatchUpEnabled);
-            }
-            catch (Exception ex)
-            {
-                _log?.Warn("capture", $"start failed: {ex.GetType().Name}");
-            }
-        });
+        // Start subscribes the listener synchronously (no notification may be
+        // missed) and runs the heavy catch-up as the capture worker's first
+        // work item — off the UI thread, strictly before any queued
+        // notification, so startup stays responsive without reordering work.
+        _coordinator.Start(_listener, runStartupCatchUp: _settings.StartupCatchUpEnabled);
 
         if (_e2eHeadless)
         {

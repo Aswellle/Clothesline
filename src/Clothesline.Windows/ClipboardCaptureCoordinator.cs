@@ -73,19 +73,20 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
     public void Start(IClipboardListener listener, bool runStartupCatchUp = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // The subscription happens synchronously: a notification arriving
+        // right after Start must not be missed.
         AttachListener(listener);
 
-        // Synchronous catch-up BEFORE the worker starts: single-threaded by
-        // construction, and notifications queued by the just-attached listener
-        // are deduplicated against the catch-up's _lastHandledSequence below.
-        if (runStartupCatchUp && !Paused)
-        {
-            Diagnostic?.Invoke("startup catch-up: reading the current clipboard state");
-            ProcessGeneration(_sequenceProbe(), isCatchUp: true);
-        }
-
+        // The catch-up runs as the worker's FIRST work item — off the caller's
+        // (usually UI) thread, but strictly before any queued notification, so
+        // the whole pipeline still observes catch-up → notifications in order
+        // and the shared sequence state stays single-threaded.
+        _catchUpPending = runStartupCatchUp && !Paused;
         _worker.Start();
     }
+
+    private bool _catchUpPending;
 
     /// <summary>
     /// Swaps the notification source (e.g. after listener recovery). The worker
@@ -121,6 +122,13 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
         // cancelling — the in-flight generation finishes before the loop exits.
         try
         {
+            if (_catchUpPending)
+            {
+                _catchUpPending = false;
+                Diagnostic?.Invoke("startup catch-up: reading the current clipboard state");
+                ProcessGeneration(_sequenceProbe(), isCatchUp: true);
+            }
+
             while (true)
             {
                 try
