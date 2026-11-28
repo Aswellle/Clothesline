@@ -951,12 +951,10 @@ public partial class App : Application
 
     private void OnGenerationProcessed(object? sender, CaptureOutcome outcome)
     {
-        if (outcome.Entry is not null)
-        {
-            OnClipStored(sender, outcome.Entry);
-            return;
-        }
-
+        // Stored entries are handled once, via CapturePipeline.ClipStored —
+        // that event covers every sink path (listener generations, catch-up
+        // and drops), while this one would deliver the same entry a second
+        // time and duplicate the shelf rebuild and OCR enqueue.
         if (!outcome.UserRelevantFailure || _e2eHeadless)
         {
             return; // privacy rejections and pause stay silent by design
