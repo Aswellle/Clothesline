@@ -96,9 +96,28 @@ public class CapturePipelineTests
                 .ToList();
         }
 
-        public void PromoteStaging(Guid clipId) => Promoted.Add(clipId);
+        public Exception? PromoteFailure { get; set; }
 
-        public void AbortStaging(Guid clipId) => Aborted.Add(clipId);
+        public Exception? AbortFailure { get; set; }
+
+        public void PromoteStaging(Guid clipId)
+        {
+            if (PromoteFailure is not null)
+            {
+                throw PromoteFailure;
+            }
+
+            Promoted.Add(clipId);
+        }
+
+        public void AbortStaging(Guid clipId)
+        {
+            Aborted.Add(clipId);
+            if (AbortFailure is not null)
+            {
+                throw AbortFailure;
+            }
+        }
 
         public void DeletePayloads(Guid clipId) => DeletedPayloads.Add(clipId);
 
@@ -158,6 +177,24 @@ public class CapturePipelineTests
         Assert.Empty(store.Aborted);
         Assert.Same(entry, stored);
         Assert.Single(entry.Formats);
+    }
+
+    [Fact]
+    public async Task Failed_capture_runs_both_cleanup_steps_and_keeps_the_root_cause()
+    {
+        // Compensation is best-effort: when the staged directory cannot be
+        // removed (a locked file), the payload deletion must still run and
+        // the caller must see the root cause, not the cleanup failure.
+        var (pipeline, _, store, _) = Create();
+        store.PromoteFailure = new IOException("root cause: promote failed");
+        store.AbortFailure = new IOException("cleanup clash: staged file locked");
+
+        var ex = await Assert.ThrowsAsync<IOException>(
+            () => pipeline.CaptureAsync(Gen(TextPayload("hello world")), CancellationToken.None));
+
+        Assert.Equal("root cause: promote failed", ex.Message);
+        Assert.Single(store.Aborted);
+        Assert.Single(store.DeletedPayloads);
     }
 
     [Fact]

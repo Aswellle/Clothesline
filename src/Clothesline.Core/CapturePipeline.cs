@@ -269,9 +269,29 @@ public sealed class CapturePipeline : IClipHistorySink
         }
         catch
         {
-            // Compensation: never leave valid metadata without complete payloads.
-            _payloads.AbortStaging(entry.Id);
-            _payloads.DeletePayloads(entry.Id);
+            // Compensation is best-effort and must never mask the root cause:
+            // each step runs under its own narrow guard (a locked staged file
+            // would otherwise abort the chain and replace the exception), and
+            // the original failure always propagates. The startup sweep
+            // reclaims anything the guards had to leave behind.
+            try
+            {
+                _payloads.AbortStaging(entry.Id);
+            }
+            catch (Exception cleanupEx) when (cleanupEx is IOException or UnauthorizedAccessException)
+            {
+                // Left for the startup orphan sweep.
+            }
+
+            try
+            {
+                _payloads.DeletePayloads(entry.Id);
+            }
+            catch (Exception cleanupEx) when (cleanupEx is IOException or UnauthorizedAccessException)
+            {
+                // Left for the startup orphan sweep.
+            }
+
             throw;
         }
 
