@@ -48,15 +48,31 @@ public class DibWrapperTests
     }
 
     [Fact]
-    public void Bitfields_palette_reserve_is_applied()
+    public void Bitfields_masks_after_a_40_byte_header_are_reserved()
     {
-        // BI_BITFIELDS (3) with a V5-style 124-byte header: 3 mask DWORDs follow.
+        // BI_BITFIELDS (3) with the 40-byte BITMAPINFOHEADER: the three mask
+        // DWORDs follow the header, before the pixels.
+        var dib = MinimalDib(headerSize: 40);
+        BitConverter.GetBytes(3).CopyTo(dib, 16); // compression = BI_BITFIELDS
+
+        var bmp = DibWrapper.TryWrapToBmp(dib);
+
+        Assert.NotNull(bmp);
+        Assert.Equal(DibWrapper.FileHeaderSize + 40 + 3 * 4, BitConverter.ToInt32(bmp!, 10));
+    }
+
+    [Fact]
+    public void V5_header_carries_its_bitfields_masks_internally()
+    {
+        // The V4/V5 headers (108/124 bytes) hold the R/G/B/alpha masks inside
+        // the header itself (offsets 40-55); nothing extra sits between the
+        // header and the pixels, so the offset must not add 12 bytes.
         var dib = MinimalDib(headerSize: 124);
         BitConverter.GetBytes(3).CopyTo(dib, 16); // compression = BI_BITFIELDS
 
         var bmp = DibWrapper.TryWrapToBmp(dib);
 
         Assert.NotNull(bmp);
-        Assert.Equal(DibWrapper.FileHeaderSize + 124 + 3 * 4, BitConverter.ToInt32(bmp!, 10));
+        Assert.Equal(DibWrapper.FileHeaderSize + 124, BitConverter.ToInt32(bmp!, 10));
     }
 }

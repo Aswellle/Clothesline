@@ -26,11 +26,18 @@ public static class DibWrapper
             return null;
         }
 
-        // Palette entries for <= 8 bpp (BI_RGB); BI_BITFIELDS adds 3 DWORD masks.
+        // Palette entries for <= 8 bpp (BI_RGB). BI_BITFIELDS adds 3 mask
+        // DWORDs AFTER the header — but only for the 40-byte
+        // BITMAPINFOHEADER: the V4/V5 headers (108/124 bytes) carry their
+        // masks inside the header itself (offsets 40-55), so there is
+        // nothing extra between header and pixels there.
         var bitCount = BitConverter.ToUInt16(dib, 14);
         var compression = BitConverter.ToInt32(dib, 16);
-        var paletteEntries = compression == 3 ? 3 : bitCount <= 8 ? (1 << bitCount) : 0;
-        var colorsUsed = compression == 3 ? 3u : BitConverter.ToUInt32(dib, 32);
+        var bitfieldsMaskAfterHeader = compression == 3 && headerSize < 108 ? 3 : 0;
+        var paletteEntries = bitfieldsMaskAfterHeader != 0
+            ? bitfieldsMaskAfterHeader
+            : bitCount <= 8 ? (1 << bitCount) : 0;
+        var colorsUsed = compression == 3 ? 0u : BitConverter.ToUInt32(dib, 32);
         if (colorsUsed > 0 && bitCount <= 8 && compression == 0)
         {
             paletteEntries = (int)Math.Min(colorsUsed, 1u << bitCount);
