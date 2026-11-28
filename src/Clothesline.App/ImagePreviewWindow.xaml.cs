@@ -243,6 +243,15 @@ public partial class ImagePreviewWindow : Window
 
     private void Scroller_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        // The pan/zoom handlers sit on the ScrollViewer in the tunnel phase
+        // and would otherwise capture every descendant — including the
+        // scrollbars, whose own thumb dragging and double-click semantics
+        // must survive. Let native scrollbar input through untouched.
+        if (IsWithinScrollBar(e.OriginalSource as System.Windows.Media.Visual))
+        {
+            return;
+        }
+
         if (e.ClickCount == 2)
         {
             // Double-click toggles between fit and 100%, a familiar viewer idiom.
@@ -289,6 +298,22 @@ public partial class ImagePreviewWindow : Window
         _dragging = false;
         Scroller.ReleaseMouseCapture();
         Scroller.Cursor = Cursors.Arrow;
+    }
+
+    private static bool IsWithinScrollBar(System.Windows.Media.Visual? start)
+    {
+        var current = start;
+        while (current is not null)
+        {
+            if (current is System.Windows.Controls.Primitives.ScrollBar)
+            {
+                return true;
+            }
+
+            current = System.Windows.Media.VisualTreeHelper.GetParent(current) as System.Windows.Media.Visual;
+        }
+
+        return false;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
