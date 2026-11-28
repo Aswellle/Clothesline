@@ -14,6 +14,11 @@ public sealed class SearchViewModel : INotifyPropertyChanged
     private readonly Func<ClipEntry, bool> _availabilityChecker;
     private readonly Func<ClipEntry, string?> _thumbnailResolver;
     private readonly Func<DisplayOptions> _displayOptions;
+
+    /// <summary>Probe for original file paths in file-list entries; may be
+    /// null to use the default direct check. Callers pass a cached probe so
+    /// dead UNC paths do not stall every keystroke's re-projection.</summary>
+    private readonly Func<string, bool>? _sourcePathProbe;
     private IReadOnlyList<ClipEntry> _entries = Array.Empty<ClipEntry>();
 
     public string Query { get; set; } = string.Empty;
@@ -57,12 +62,14 @@ public sealed class SearchViewModel : INotifyPropertyChanged
         Func<Task<IReadOnlyList<ClipEntry>>> loadEntries,
         Func<ClipEntry, bool> availabilityChecker,
         Func<ClipEntry, string?> thumbnailResolver,
-        Func<DisplayOptions> displayOptions)
+        Func<DisplayOptions> displayOptions,
+        Func<string, bool>? sourcePathProbe = null)
     {
         _loadEntries = loadEntries;
         _availabilityChecker = availabilityChecker;
         _thumbnailResolver = thumbnailResolver;
         _displayOptions = displayOptions;
+        _sourcePathProbe = sourcePathProbe;
     }
 
     /// <summary>Loads history off the UI thread, then filters with the current query.</summary>
@@ -80,7 +87,8 @@ public sealed class SearchViewModel : INotifyPropertyChanged
         foreach (var entry in filtered)
         {
             Results.Add(new SearchResultViewModel(
-                entry, _thumbnailResolver(entry), _availabilityChecker(entry), _displayOptions()));
+                entry, _thumbnailResolver(entry), _availabilityChecker(entry), _displayOptions(),
+                _sourcePathProbe));
             if (Results.Count >= 100)
             {
                 break;

@@ -30,10 +30,11 @@ public partial class SearchWindow : Window
         Func<SearchResultViewModel, Task<CopyResult>> copyHandler,
         Action<CopyResult>? statusSink = null,
         Func<SearchResultViewModel, Task>? pinHandler = null,
-        Func<SearchResultViewModel, Task<bool>>? deleteHandler = null)
+        Func<SearchResultViewModel, Task<bool>>? deleteHandler = null,
+        Func<string, bool>? sourcePathProbe = null)
     {
         InitializeComponent();
-        _viewModel = new SearchViewModel(loadEntries, availabilityChecker, thumbnailResolver, displayOptions);
+        _viewModel = new SearchViewModel(loadEntries, availabilityChecker, thumbnailResolver, displayOptions, sourcePathProbe);
         _copyHandler = copyHandler;
         _pinHandler = pinHandler;
         _deleteHandler = deleteHandler;

@@ -692,6 +692,13 @@ public partial class App : Application
         if (_searchWindow is null || !_searchWindow.IsLoaded)
         {
             var payloads = _payloads;
+
+            // Original source paths in file cards can point at dead network
+            // shares; probing them takes seconds. Cache answers per search
+            // session so repeated keystrokes re-project instantly (a fresh
+            // search window rebuilds the cache and re-checks).
+            var sourceProbeCache = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
+
             _searchWindow = new SearchWindow(
                 () => Task.Run(() => _repository?.GetRecent(300) ?? (IReadOnlyList<ClipEntry>)Array.Empty<ClipEntry>()),
                 entry => entry.Formats.Count > 0 && entry.Formats.All(f =>
@@ -707,7 +714,8 @@ public partial class App : Application
                 },
                 ReportSearchOutcome,
                 async row => await TogglePinByIdAsync(row.Id),
-                async row => await DeleteByIdAsync(row.Id));
+                async row => await DeleteByIdAsync(row.Id),
+                path => sourceProbeCache.GetOrAdd(path, p => File.Exists(p) || Directory.Exists(p)));
         }
 
         if (shelfWasVisible)

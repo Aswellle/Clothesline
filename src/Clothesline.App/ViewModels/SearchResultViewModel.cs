@@ -6,12 +6,12 @@ namespace Clothesline.App.ViewModels;
 /// <summary>UI projection of one search result row.</summary>
 public sealed class SearchResultViewModel
 {
-    public SearchResultViewModel(ClipEntry entry, string? thumbnailPath, bool isAvailable, DisplayOptions? display = null)
+    public SearchResultViewModel(ClipEntry entry, string? thumbnailPath, bool isAvailable, DisplayOptions? display = null, Func<string, bool>? fileExists = null)
     {
         var options = display ?? DisplayOptions.Default;
         // File lists can contain folders: the existence probe must accept both.
         var projection = ClipProjection.Create(entry, thumbnailPath, isAvailable, options,
-            path => File.Exists(path) || System.IO.Directory.Exists(path));
+            fileExists ?? (path => File.Exists(path) || System.IO.Directory.Exists(path)));
 
         Id = projection.Id;
         Kind = projection.Kind;
