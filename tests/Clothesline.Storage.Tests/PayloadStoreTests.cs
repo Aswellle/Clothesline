@@ -214,6 +214,24 @@ public class PayloadStoreTests
         Assert.True(File.Exists(sentinel));
     }
 
+    [Theory]
+    [InlineData("history.sqlite")]
+    [InlineData("logs\\clothesline.log")]
+    public void Read_and_validate_refuse_files_outside_the_payloads_directory(string relativePath)
+    {
+        // Anchoring only to the data root let a corrupted row name any file
+        // under it (the database, the logs) and have its bytes read out as a
+        // card payload. Stored payload paths always carry the payloads prefix.
+        var (storage, store) = Create();
+        using var _ = storage;
+
+        File.WriteAllBytes(Path.Combine(storage.Root, "history.sqlite"), new byte[] { 7 });
+
+        Assert.Throws<ArgumentException>(() => store.ReadPayload(relativePath));
+        Assert.False(store.PayloadFileExists(relativePath, 1));
+        Assert.False(store.ValidatePayload(relativePath, 1, "00"));
+    }
+
     [Fact]
     public void Bootstrapper_creates_full_layout()
     {

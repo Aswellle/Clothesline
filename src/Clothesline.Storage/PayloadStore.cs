@@ -343,6 +343,17 @@ public sealed class PayloadStore : IPayloadStore
             throw new ArgumentException($"Unsafe payload path rejected: {LogSafePath(relativePath)}", nameof(relativePath));
         }
 
+        // Stored payload paths always start with the payloads segment. Anchoring
+        // to the DATA ROOT alone let a corrupted row name any file under it
+        // (history.sqlite, logs\*) and have its bytes read out as a card payload.
+        var segments = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (segments.Length < 2 || !segments[0].Equals("payloads", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(
+                $"Payload path is not under the payloads directory: {LogSafePath(relativePath)}",
+                nameof(relativePath));
+        }
+
         string fullPath;
         try
         {
@@ -357,10 +368,11 @@ public sealed class PayloadStore : IPayloadStore
                 $"Unsafe payload path rejected: {LogSafePath(relativePath)}",
                 nameof(relativePath), ex);
         }
-        var rootFull = Path.GetFullPath(_root);
-        if (!fullPath.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+
+        var payloadsFull = Path.GetFullPath(PayloadsDirectory);
+        if (!fullPath.StartsWith(payloadsFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
-            throw new ArgumentException($"Payload path escapes app data: {LogSafePath(relativePath)}", nameof(relativePath));
+            throw new ArgumentException($"Payload path escapes the payloads directory: {LogSafePath(relativePath)}", nameof(relativePath));
         }
 
         return fullPath;
