@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Clothesline.Core;
 
 namespace Clothesline.App.ViewModels;
@@ -7,7 +8,7 @@ namespace Clothesline.App.ViewModels;
 /// Search state for the explicitly activated SearchWindow. Results are a
 /// filtered projection; the underlying order in storage never changes.
 /// </summary>
-public sealed class SearchViewModel
+public sealed class SearchViewModel : INotifyPropertyChanged
 {
     private readonly Func<Task<IReadOnlyList<ClipEntry>>> _loadEntries;
     private readonly Func<ClipEntry, bool> _availabilityChecker;
@@ -25,7 +26,27 @@ public sealed class SearchViewModel
 
     public ObservableCollection<SearchResultViewModel> Results { get; } = new();
 
-    public int SelectedIndex { get; set; } = -1;
+    private int _selectedIndex = -1;
+
+    /// <summary>Two-way bound to the results list; raises change notifications
+    /// so programmatic moves (the reset in <see cref="Apply"/> and arrow-key
+    /// navigation) keep the list's visual selection in sync.</summary>
+    public int SelectedIndex
+    {
+        get => _selectedIndex;
+        set
+        {
+            if (_selectedIndex == value)
+            {
+                return;
+            }
+
+            _selectedIndex = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedIndex)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public int VisibleCount => Results.Count;
 
