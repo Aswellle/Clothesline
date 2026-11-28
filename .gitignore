@@ -19,3 +19,6 @@ tools/
 tmp/
 out/
 TestResults/
+
+# Agent workflow drafts (machine-owned)
+.zcode/
