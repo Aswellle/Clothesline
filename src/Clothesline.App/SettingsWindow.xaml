@@ -162,6 +162,7 @@
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <TextBlock Text="最大条数" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="MaxEntriesBox" Width="90" FontSize="12" Padding="8,5"
+                             ToolTip="有效范围 1–5000；超出或无法解析时按边界值/默认值保存"
                              AutomationProperties.Name="最大历史条数" />
                     <TextBlock Text="条" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource SubtleTextBrush}" />
@@ -169,12 +170,13 @@
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="总预算" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="BudgetBox" Width="90" FontSize="12" Padding="8,5"
+                             ToolTip="有效范围 16–8192 MiB；超出或无法解析时按边界值/默认值保存"
                              AutomationProperties.Name="历史总预算（MiB）" />
                     <TextBlock Text="MiB" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource SubtleTextBrush}" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource HelpText}"
-                           Text="超出后按最近复制时间淘汰未置顶条目；置顶条目最多保留 100 条。" />
+                           Text="超出后按最近复制时间淘汰未置顶条目；置顶条目最多保留 100 条。条数有效范围 1–5000，总预算有效范围 16–8192 MiB；超出范围或无法解析时按边界值/默认值保存。" />
 
                 <TextBlock x:Name="SectionPrivacy" Text="隐私显示" Style="{StaticResource SectionHeader}" />
                 <TextBlock Style="{StaticResource HelpText}" Margin="0,4,0,0"
