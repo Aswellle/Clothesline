@@ -466,7 +466,12 @@ public partial class App : Application
 
         if (!pinAllowed || updated is null)
         {
-            ShowStatus("置顶数量已达上限", category: ToastCategory.Warning);
+            // A rejected pin is a failed user action: the sticky failure
+            // makes App.ShowStatus raise the (possibly hidden) shelf so the
+            // feedback is actually seen — a non-sticky warning fired while
+            // the shelf is hidden (e.g. behind the search window) vanishes
+            // without a trace.
+            ShowStatus("置顶数量已达上限", sticky: true, category: ToastCategory.Failure);
             return;
         }
 
