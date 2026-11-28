@@ -435,8 +435,9 @@ internal static class NativeMethods
     public const uint WM_SYSKEYDOWN = 0x0104;
     public const uint WM_APP_HOOK_STOP = WM_APP + 2;
 
-    /// <summary>LLKHF_* flag bits of KBDLLHOOKSTRUCT.flags.</summary>
-    public const int LLKHF_CONTROL = 0x02;
+    /// <summary>LLKHF_* flag bits of KBDLLHOOKSTRUCT.flags. There is no Ctrl
+    /// bit — 0x02 is LLKHF_LOWER_IL_INJECTED; modifier state comes from
+    /// GetAsyncKeyState (ChordKeyboardHook).</summary>
     public const int LLKHF_ALTDOWN = 0x20;
 
     [StructLayout(LayoutKind.Sequential)]

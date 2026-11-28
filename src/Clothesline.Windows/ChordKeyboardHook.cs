@@ -43,11 +43,15 @@ public sealed class ChordKeyboardHook : IDisposable
     public bool Running { get; private set; }
 
     /// <summary>Static, side-effect-free chord predicate (unit-tested). The
-    /// live callback supplies shift/win state from GetAsyncKeyState.</summary>
+    /// live callback supplies the modifier state from GetAsyncKeyState: the
+    /// KBDLLHOOKSTRUCT flags carry no Ctrl bit at all — the widely-copied
+    /// "LLKHF_CONTROL = 0x02" is LLKHF_LOWER_IL_INJECTED, and keying the
+    /// match on it meant real hardware input never satisfied the chord.</summary>
     public static bool IsChordDown(
         int vkCode,
         uint message,
         uint llFlags,
+        bool ctrlDown,
         bool shiftDown,
         bool winDown,
         HotkeyCombination combination)
@@ -62,15 +66,16 @@ public sealed class ChordKeyboardHook : IDisposable
             return false;
         }
 
-        if ((llFlags & NativeMethods.LLKHF_CONTROL) == 0 || (llFlags & NativeMethods.LLKHF_ALTDOWN) == 0)
+        if ((llFlags & NativeMethods.LLKHF_ALTDOWN) == 0)
         {
             return false;
         }
 
         var expected = combination.Modifiers;
+        var wantsCtrl = (expected & Win32.ModControl) != 0;
         var wantsShift = (expected & Win32.ModShift) != 0;
         var wantsWin = (expected & Win32.ModWin) != 0;
-        return shiftDown == wantsShift && winDown == wantsWin;
+        return ctrlDown == wantsCtrl && shiftDown == wantsShift && winDown == wantsWin;
     }
 
     public void Start(HotkeyCombination combination)
@@ -215,6 +220,7 @@ public sealed class ChordKeyboardHook : IDisposable
                     (int)info.vkCode,
                     message,
                     info.flags,
+                    CtrlDown(),
                     ShiftDown(),
                     WinDown(),
                     combination))
@@ -235,6 +241,9 @@ public sealed class ChordKeyboardHook : IDisposable
 
         return NativeMethods.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
     }
+
+    private static bool CtrlDown() =>
+        (NativeMethods.GetAsyncKeyState(0x11) & 0x8000) != 0; // VK_CONTROL: either Ctrl key
 
     private static bool ShiftDown() =>
         (NativeMethods.GetAsyncKeyState(0x10) & 0x8000) != 0;
