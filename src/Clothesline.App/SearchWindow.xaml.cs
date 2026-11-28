@@ -227,8 +227,34 @@ public partial class SearchWindow : Window
 
     private void ReportStatus(string message) => _statusSink?.Invoke(CopyResult.Failure(message));
 
-    private void ResultsList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+    private void ResultsList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        // The handler sits on the whole ListBox: a click on the blank area
+        // below the last row would otherwise copy the still-selected row and
+        // close the window. Only a click that landed inside a row counts.
+        if (FindRowItem(e.OriginalSource as System.Windows.Media.Visual) is null)
+        {
+            return;
+        }
+
         _ = CopySelectedAsync();
+    }
+
+    private static System.Windows.Controls.ListBoxItem? FindRowItem(System.Windows.Media.Visual? start)
+    {
+        var current = start;
+        while (current is not null)
+        {
+            if (current is System.Windows.Controls.ListBoxItem item)
+            {
+                return item;
+            }
+
+            current = System.Windows.Media.VisualTreeHelper.GetParent(current) as System.Windows.Media.Visual;
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Copies the selection, closes and reports the outcome through the shelf
