@@ -242,9 +242,12 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
         catch (Exception ex)
         {
             // Capture must never take the worker down; diagnostics carry the
-            // exception type only, never clipboard content.
+            // exception type only, never clipboard content. Catch-up failures
+            // stay silent like the non-exception path: there is no user action
+            // behind them, and a transient startup race must not greet the
+            // user with a sticky failure toast at login.
             Diagnostic?.Invoke($"generation processing failed: {ex.GetType().Name}");
-            GenerationProcessed?.Invoke(this, new CaptureOutcome(null, ClipboardAdmissionDecision.ReadFailed, true, "processing-exception"));
+            GenerationProcessed?.Invoke(this, new CaptureOutcome(null, ClipboardAdmissionDecision.ReadFailed, !isCatchUp, "processing-exception"));
         }
     }
 
