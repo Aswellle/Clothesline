@@ -92,9 +92,13 @@ public static class DibValidator
             return false;
         }
 
-        // Palette size for non-BITFIELDS with bitCount <= 8.
+        // Palette size for non-BITFIELDS with bitCount <= 8. BI_BITFIELDS with
+        // the 40-byte BITMAPINFOHEADER carries 3 mask DWORDs AFTER the header —
+        // they belong in the minimum size just like a palette. The V4/V5
+        // headers (108/124 bytes) hold their masks inside the header instead,
+        // so nothing extra follows them.
         var paletteEntries = compression == BiBitfields
-            ? 0
+            ? (headerSize < 108 ? 3 : 0)
             : bitCount <= 8 ? (1 << bitCount) : 0;
 
         // ColorsUsed field can override the palette size; read it defensively.

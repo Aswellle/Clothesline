@@ -93,7 +93,7 @@ public class FileDropParserTests
 
 public class DibValidatorTests
 {
-    private static byte[] BuildDib(int width, int height, ushort bitCount, int headerSize = 40, int compression = 0)
+    private static byte[] BuildDib(int width, int height, ushort bitCount, int headerSize = 40, int compression = 0, int extraAfterHeader = 0)
     {
         var dib = new byte[headerSize];
         BitConverter.GetBytes(headerSize).CopyTo(dib, 0);
@@ -104,7 +104,8 @@ public class DibValidatorTests
         BitConverter.GetBytes(compression).CopyTo(dib, 16);
         var stride = ((Math.Abs(width) * (long)bitCount + 31) / 32) * 4;
         BitConverter.GetBytes(stride * Math.Abs(height)).CopyTo(dib, 20);
-        var full = new byte[checked(headerSize + (int)Math.Min(stride * Math.Abs(height), int.MaxValue - headerSize))];
+        var pixelBytes = (int)Math.Min(stride * Math.Abs(height), int.MaxValue - headerSize - extraAfterHeader);
+        var full = new byte[checked(headerSize + extraAfterHeader + pixelBytes)];
         dib.CopyTo(full, 0);
         return full;
     }
@@ -135,6 +136,28 @@ public class DibValidatorTests
 
         Assert.False(ok);
         Assert.Contains("compression", error);
+    }
+
+    [Fact]
+    public void Bitfields_masks_after_a_40_byte_header_count_into_the_minimum_size()
+    {
+        // A complete 40-byte BITFIELDS DIB carries 3 mask DWORDs between the
+        // header and the pixels; stripping them must fail the size check.
+        var complete = BuildDib(16, 8, 32, compression: 3, extraAfterHeader: 12);
+        var truncated = BuildDib(16, 8, 32, compression: 3);
+
+        Assert.True(DibValidator.TryValidate(complete, allowV5Header: false, out _, out _, out _));
+        Assert.False(DibValidator.TryValidate(truncated, allowV5Header: false, out _, out _, out _));
+    }
+
+    [Fact]
+    public void V5_header_bitfields_masks_live_inside_the_header()
+    {
+        // The V5 header holds its masks internally (offsets 40-55); a payload
+        // with just header + pixels is complete and must pass.
+        var dib = BuildDib(16, 8, 32, headerSize: 124, compression: 3);
+
+        Assert.True(DibValidator.TryValidate(dib, allowV5Header: true, out _, out _, out _));
     }
 
     [Fact]
