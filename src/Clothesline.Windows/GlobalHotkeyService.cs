@@ -38,6 +38,13 @@ public sealed class GlobalHotkeyService : IDisposable
     /// service keeps working via RegisterHotKey for non-UWP foregrounds.</summary>
     public event EventHandler<string>? HookInstallationFailed;
 
+    /// <summary>
+    /// Raised when the hotkey message loop ends without a requested Stop
+    /// (GetMessage error). The hotkey is dead at that point; the argument is
+    /// a diagnostic reason (never content).
+    /// </summary>
+    public event EventHandler<string>? ServiceExited;
+
     private readonly ChordKeyboardHook _chordHook = new();
 
     public HotkeyCombination? CurrentCombination => _currentHotkeyId >= 0 ? _currentCombination : null;
@@ -197,6 +204,11 @@ public sealed class GlobalHotkeyService : IDisposable
                 NativeMethods.TranslateMessage(ref msg);
                 NativeMethods.DispatchMessageW(ref msg);
             }
+
+            // GetMessage only falls through here on error (the stop signal
+            // returns from inside the loop); the hotkey is dead at this
+            // point — surface it instead of dying silently.
+            ServiceExited?.Invoke(this, $"message-loop-error:{Marshal.GetLastWin32Error()}");
         }
         catch (Exception ex)
         {

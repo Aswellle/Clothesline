@@ -251,6 +251,7 @@ public partial class App : Application
         _hotkey.Activated += OnHotkeyActivated;
         _hotkey.RegistrationFailed += (_, message) => Dispatcher.Invoke(() => ShowStatus($"快捷键注册失败：{message}", sticky: true, category: ToastCategory.Failure));
         _hotkey.HookInstallationFailed += (_, message) => _log?.Warn("hotkey", $"chord hook unavailable: degraded to RegisterHotKey ({message})");
+        _hotkey.ServiceExited += (_, reason) => _log?.Warn("hotkey", $"service exited: {reason}");
         _hotkey.Start(new HotkeyCombination(_settings.HotkeyModifiers, _settings.HotkeyVirtualKey));
 
         _tray = new TrayIconService();

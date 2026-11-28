@@ -165,6 +165,11 @@ public sealed class TrayIconService : IDisposable
                 NativeMethods.TranslateMessage(ref msg);
                 NativeMethods.DispatchMessageW(ref msg);
             }
+
+            // GetMessage only falls through here on error (0 = WM_QUIT,
+            // negative = error); the stop signal returns from inside the
+            // loop. Surface the abnormal end instead of dying silently.
+            exitReason = $"message-loop-error:{Marshal.GetLastWin32Error()}";
         }
         catch (Exception ex)
         {
