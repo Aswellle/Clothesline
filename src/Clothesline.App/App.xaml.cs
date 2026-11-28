@@ -336,7 +336,13 @@ public partial class App : Application
     private void OnListenerExited(object? sender, string reason)
     {
         _log?.Warn("listener", $"exited: {reason}");
-        Dispatcher.Invoke(() =>
+        // The listener thread raises this synchronously from its own teardown
+        // (Win32ClipboardListener.ThreadProc finally). It must NOT block on
+        // this callback: a Dispatcher.Invoke here would deadlock — the UI
+        // thread inside RestartListenerAsync joins the very thread that is
+        // waiting for this call to return. BeginInvoke lets the listener
+        // thread finish its exit while the UI picks the restart up after.
+        Dispatcher.BeginInvoke(() =>
         {
             if (_listenerRestarts >= 3)
             {
