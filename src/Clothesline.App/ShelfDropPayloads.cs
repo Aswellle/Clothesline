@@ -13,6 +13,9 @@ namespace Clothesline.App;
 /// </summary>
 public static class ShelfDropPayloads
 {
+    /// <summary>Must be called on the UI thread: the IDataObject is an STA
+    /// OLE object from the Drop event and a dropped BitmapSource is not
+    /// frozen, so neither may be touched from a worker thread.</summary>
     public static List<ClipboardPayload> Build(IDataObject data)
     {
         var payloads = new List<ClipboardPayload>();
