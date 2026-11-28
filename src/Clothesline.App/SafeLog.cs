@@ -41,9 +41,10 @@ public sealed class SafeLog
                 }
             }
         }
-        catch (IOException)
+        catch (Exception)
         {
-            // Logging must never break the app.
+            // Logging must never break the app — not on IO errors and not on
+            // ACL or path-format surprises either.
         }
     }
 
@@ -58,8 +59,10 @@ public sealed class SafeLog
                 File.Move(_logFile, old);
             }
         }
-        catch (IOException)
+        catch (Exception)
         {
+            // Same policy as Write: rotation failure must not propagate —
+            // the next Write retries the size check anyway.
         }
     }
 }
