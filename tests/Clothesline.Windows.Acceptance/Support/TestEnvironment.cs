@@ -1,4 +1,6 @@
 using System.IO;
+using Clothesline.Core;
+using Clothesline.Storage;
 using Xunit;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -55,7 +57,21 @@ internal sealed class TempDataRoot : IDisposable
 
     public string Root { get; }
 
-    public ClotheslineAppHost StartHost() => ClotheslineAppHost.Start(Root, TestEnvironment.AppExePath);
+    /// <summary>
+    /// Starts the shipping app against this data root. The startup catch-up is
+    /// switched OFF here: a real-clipboard suite cannot inherit whatever the
+    /// previous test left on the clipboard, or that content would become a
+    /// card and every count assertion would race it. Tests seed their own
+    /// settings; this merges the switch into whatever they stored.
+    /// </summary>
+    public ClotheslineAppHost StartHost()
+    {
+        var database = new SqliteDatabase(Path.Combine(Root, "history.sqlite"));
+        database.Initialize();
+        var store = new SettingsStore(database);
+        store.SaveApp(store.LoadApp() with { StartupCatchUpEnabled = false });
+        return ClotheslineAppHost.Start(Root, TestEnvironment.AppExePath);
+    }
 
     public void Dispose()
     {
