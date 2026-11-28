@@ -95,11 +95,20 @@ public static class PayloadValidators
             return false;
         }
 
-        // IHDR length must be 13.
+        // IHDR length must be 13 AND the first chunk type must actually be
+        // "IHDR": without the type check any 13-byte first chunk passes and
+        // the dimensions below are read from arbitrary attacker bytes, which
+        // defeats the pixel cap and the downstream decode-size limits.
         var ihdrLen = (payload[8] << 24) | (payload[9] << 16) | (payload[10] << 8) | payload[11];
         if (ihdrLen != 13)
         {
             error = "png IHDR length invalid";
+            return false;
+        }
+
+        if (payload[12] != 0x49 || payload[13] != 0x48 || payload[14] != 0x44 || payload[15] != 0x52)
+        {
+            error = "png first chunk is not IHDR";
             return false;
         }
 

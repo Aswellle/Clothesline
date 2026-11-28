@@ -108,12 +108,15 @@ public class PayloadValidatorsTests
         Assert.True(ok, error);
     }
 
-    private static byte[] PngWithDimensions(int width, int height)
+    private static byte[] PngWithDimensions(int width, int height, string firstChunkType = "IHDR")
     {
         var png = new byte[40];
         var signature = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
         signature.CopyTo(png, 0);
-        png[11] = 0x0D; // IHDR length = 13
+        png[11] = 0x0D; // first chunk length = 13
+        // Chunk type at bytes 12-15; the validator requires it to be IHDR.
+        var type = Encoding.ASCII.GetBytes(firstChunkType);
+        type.CopyTo(png, 12);
         png[16] = (byte)(width >> 24);
         png[17] = (byte)(width >> 16);
         png[18] = (byte)(width >> 8);
@@ -123,6 +126,22 @@ public class PayloadValidatorsTests
         png[22] = (byte)(height >> 8);
         png[23] = (byte)height;
         return png;
+    }
+
+    [Theory]
+    [InlineData("JUNK")]
+    [InlineData("junk")]
+    public void First_chunk_that_is_not_IHDR_is_rejected(string chunkType)
+    {
+        // Without the type check any 13-byte first chunk passes and the
+        // dimensions are read from arbitrary bytes, defeating the pixel cap
+        // and the decoder-level size limits downstream.
+        var png = PngWithDimensions(100, 50, chunkType);
+
+        var ok = PayloadValidators.TryValidatePng(png, out _, out _, out var error);
+
+        Assert.False(ok);
+        Assert.Contains("IHDR", error);
     }
 
     [Fact]
