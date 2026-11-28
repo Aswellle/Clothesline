@@ -4,11 +4,12 @@
 
 ## 当前状态
 
-- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；全流程实机走查 + 五个缺陷修复完成（第二十二/二十三轮，含 ADR-015）；全类型实机演示 + 文件数提示修复完成（第二十四轮）；全仓审查 20 项发现全部修复完成（2026-11-28，见下节）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
+- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；全流程实机走查 + 五个缺陷修复完成（第二十二/二十三轮，含 ADR-015）；全类型实机演示 + 文件数提示修复完成（第二十四轮）；全仓审查第一轮 20 项修复完成（2026-11-28）；三重视角审查 51 项发现全部修复完成（2026-11-29，见下节）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
 - Latest commit: (见 git log)
 - Git status: clean（tests/TestingFiles/ 为用户二进制，不入库）
-- Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 300 / App 137 / Storage 35 / Windows 30 = 502（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
+- Build: `dotnet build -c Debug` 与 `-c Release` 逐项目（全部 9 个项目）exit 0（TreatWarningsAsErrors）
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 320 / App 141 / Storage 40 / Windows 30 = 531（非 opt-in）
+- E2E：`CLOTHESLINE_REAL_CLIPBOARD_TESTS=1` 实跑 51/51 通过（2026-11-29，真实剪贴板 opt-in）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 494.7 MB，self-contained，含裁剪后的 PaddleOCR 原生运行时与模型）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 187 MB，2026-11-28 全仓审查修复后重发布，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
@@ -25,6 +26,51 @@
   SHA-256 `C523EE22DA9C90F63CF31BC54932446A92FAAFBCBDF21C3E53FE3E9E5CD845F1`
 - 应用图标：品牌图左图案生成的十尺寸 ICO（16/20/24/32/40/48/64/96/128/256，
   透明背景），exe、标题栏、任务栏与托盘统一；托盘按系统通知区尺寸取帧
+
+## 三重视角审查修复轮（2026-11-29）
+
+动态工作流审查（7 个模块评审员 × 代码质量/产品 UX/安全三视角，独立复核员
+逐条读代码复现）产出 51 条发现：50 条证实、1 条复核未复现（文件卡英文
+标题，复核确认标题从不渲染到屏幕；口径仍统一为中文）。全部按"一项一提交"
+修复：
+
+1. **崩溃与功能失效**：`)` 结尾散文不再抛异常（`635e279`）；监听器恢复
+   死锁改 BeginInvoke（`03cdd91`）；弦键钩子去掉不存在的 LLKHF_CONTROL
+   伪常量、Ctrl 改读 GetAsyncKeyState（`b8a64b6`）；热键改绑在热键线程
+   注册（`5aaae4a`，设置里改快捷键此前从未生效）；托盘停止信号穿越
+   菜单模态循环（`cfe2044`）；最大化窗口不再误判全屏（`6e303ac`）。
+2. **数据完整性**：保留上限只治理未置顶历史、杜绝非收敛清空（`90580d7`）；
+   共享缩略图按引用保留（`4a2f01a`）；payload 读/删路径均锚定 payloads
+   目录并统一校验（`243cc48`、`b8e4ec6`）；孤儿清扫逐项容错（`1758348`）；
+   补偿链保留根因（`602e960`）；未知 kind 跳行（`1bcc6de`）；非正保留值
+   回落默认（`ea8146c`）。
+3. **图像**：V4/V5 头掩码不再重复计数（`f647e39`）、校验器与包装器布局
+   一致（`9a60c01`）；PNG 首块必须为 IHDR（`e58f25c`）；预览截断保护
+   代理对（`394fd58`）。
+4. **线程纪律**：启动追补改为 worker 首个工作项、监听同步挂接（`921df97`，
+   取代上一轮的 Task.Run 包装）；OCR backfill/worker 启动/结果写库、
+   设置写库、显示器记忆、预览解码编码、拖入位图编码全部离 UI 线程
+   （`0ef4c9e`、`55d0a86`、`7baef97`、`123b185`、`554b88f`）。
+5. **UX**：搜索空白区点击不再误复制（`faa0a19`）；结果计数跟随数据
+   （`af39620`）；置顶拒绝可见（`3d6ea3d`）；三窗口跟随深色主题
+   （`02f5d9f`）；预览滚动条不被手势劫持（`233adec`）；快捷键冲突回滚
+   UI（`e9acec2`）；手动 OCR 全程粘性反馈（`946954d`）；预览加载提示
+   （`d1d4346`）；全文窗按钮文案保留（`a79b597`）；预览信息行与状态行
+   分离（`3f9498c`）；保留输入范围可见（`ce5698c`）。
+6. **测试与构建**：E2E 固定 Sleep 改为日志决策/FIFO 哨兵等确定性信号，
+   宿主禁用启动追补保证隔离（`287dfa1`、`271c6bf`、`bf7e0fa`）；协调器
+   单测按事件同步（`25193b1`、`35a2194`）；热键单测改用罕见组合
+   （`6e26944`）；空洞测试改写（`7087c54`、`6c3f5ea`）、删除恒真占位
+   （`0211d8b`）、永真断言替换（`a3aef92`）；删除/撤销/清空编排提取为
+   `CardCleanup` 并配 4 条单测（`942fb5c`）；版本单一来源
+   Directory.Build.props（`f7cc0bc`）并驱动安装包命名（`9de27c2`）；
+   `.editorconfig` 覆盖 XML 工程文件（`f31b294`）；PFX 缺口令明确失败
+   （`76645b5`）。
+
+验证：Debug/Release 逐项目全量重建 exit 0；单测双配置 531 通过零失败；
+E2E 真实剪贴板 opt-in 实跑 51/51 通过；新增/改写的测试均在本轮实跑覆盖。
+需要用户观感确认的项（深色主题三窗口、搜索空白点击、预览滚动条、OCR
+粘性反馈等）标注「待用户实机验收」。
 
 ## 全仓审查修复轮（2026-11-28）
 

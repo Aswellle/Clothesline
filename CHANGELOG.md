@@ -5,6 +5,67 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 second review round: all 51 findings)
+
+A three-lens (code quality / product UX / security) workflow review produced
+50 independently confirmed findings plus 1 that needs a human call; all are
+addressed here, one focused commit each:
+
+- **Crashes and functional failures**: prose ending in ")" no longer throws
+  out of colour parsing (it used to abort the capture and make such text
+  permanently uncapturable); the listener auto-restart deadlock is gone
+  (BeginInvoke instead of a blocking Invoke); the low-level chord hook read a
+  non-existent `LLKHF_CONTROL` bit, so the ADR-015 UWP-fallback hotkey never
+  fired — Ctrl state now comes from GetAsyncKeyState; hotkey re-registration
+  now runs on the hotkey thread (it always failed cross-thread, so changing
+  the shortcut in settings never took effect); the tray stop signal survives
+  the popup-menu modal loop; maximized windows are no longer mistaken for
+  fullscreen.
+- **Data integrity**: retention limits now govern the unpinned history only —
+  pinned payload over budget could previously wipe all unpinned history on
+  every capture with no convergence; thumbnails shared by content hash are
+  kept while any surviving card references them; the payload read and delete
+  paths are both anchored to the payloads directory (a corrupted row could
+  otherwise read `history.sqlite` out as a card payload or delete arbitrary
+  files under the data root); the startup orphan sweep skips a locked file
+  instead of failing startup; capture compensation keeps the root-cause
+  exception; unknown clip kinds are skipped instead of rendered as text;
+  non-positive retention settings fall back to defaults.
+- **Image handling**: V4/V5 DIB headers no longer double-count bitfield
+  masks (legal CF_DIBV5 images used to fail decoding); the DIB validator and
+  wrapper now agree on the 40-byte BITFIELDS layout; PNG validation requires
+  the first chunk to actually be IHDR (fake dimensions could bypass the
+  pixel cap and the decode-size limits); text preview truncation never splits
+  a surrogate pair.
+- **Threading**: the startup catch-up runs as the capture worker's first item
+  (off the UI thread, still strictly ordered); OCR backfill, worker start,
+  OCR result writes, settings writes, manual-monitor memory, image preview
+  decode/encode and dropped-bitmap PNG encoding all move off the UI thread;
+  dropped-bitmap extraction itself stays on the UI thread where the STA data
+  object lives — which also fixes valid drops being reported as
+  "no recognisable content".
+- **UX**: clicks on the search list's blank area no longer copy a row and
+  close the window; the result count follows reloads/deletes/pins; the
+  pin-cap rejection gets visible sticky feedback; search/settings/full-text
+  windows now follow the dark theme (application-level brushes replace the
+  window-local ones that shadowed them); the image preview's pan/zoom no
+  longer hijacks the scrollbars; a rejected hotkey change restores the UI;
+  manual OCR keeps sticky progress and result feedback for the whole run;
+  the preview window acknowledges the request while decoding; the full-text
+  button keeps its label (status moved to its own line); the preview's info
+  line is no longer overwritten by copy/save status; retention inputs state
+  their valid ranges.
+- **Tests and build**: E2E negative paths wait for log decisions or FIFO
+  sentinels instead of fixed sleeps (and the host disables startup catch-up
+  for isolation); coordinator tests synchronise on outcomes; hotkey tests use
+  unlikely chords instead of the app's default; the vacuous retention,
+  thumbnail, smoke and always-true E2E assertions are replaced by real ones;
+  delete/undo/clear orchestration is extracted into a tested helper; the
+  product version has a single source (Directory.Build.props) and the
+  installer name/version follow it; `.editorconfig` covers the XML project
+  files with 2-space indents; a PFX without a password fails with the real
+  reason. E2E acceptance: 51/51 pass with the real clipboard (opt-in).
+
 ### Fixed (2026-11-28 full-codebase review round)
 
 A whole-repository review (one agent lane over the WPF app layer plus a
