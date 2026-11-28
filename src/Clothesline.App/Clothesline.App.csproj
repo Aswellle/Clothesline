@@ -8,11 +8,6 @@
     <RootNamespace>Clothesline.App</RootNamespace>
     <AssemblyName>Clothesline.App</AssemblyName>
     <ApplicationIcon>Assets\Clothesline.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
-    <FileVersion>0.1.0.0</FileVersion>
-    <InformationalVersion>0.1.0</InformationalVersion>
-    <Company>Clothesline contributors</Company>
-    <Product>Clothesline</Product>
     <Description>Windows clipboard clothesline</Description>
   </PropertyGroup>
 
