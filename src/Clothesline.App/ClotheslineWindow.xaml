@@ -29,6 +29,13 @@
         <SolidColorBrush x:Key="RingBrush" Color="#9BA6B4" />
         <SolidColorBrush x:Key="RingHighlightBrush" Color="#EEF3F8" />
         <SolidColorBrush x:Key="ImageOutlineBrush" Color="#1A000000" />
+        <!-- Toast overlays float above both themes; the translucent dark pill
+             with white text is legible on light and dark alike, so these stay
+             out of ThemeTokens by design instead of swapping at runtime. -->
+        <SolidColorBrush x:Key="ToastBrush" Color="#E61B1D22" />
+        <SolidColorBrush x:Key="ToastTextBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToastHintBrush" Color="#A6FFFFFF" />
+        <SolidColorBrush x:Key="ToastWarnBrush" Color="#E68A5300" />
 
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <app:KindToVisibilityConverter x:Key="KindToVisibility" />
@@ -643,23 +650,23 @@
 
         <!-- status toast: click to dismiss; severity lives in duration and the hint -->
         <Border x:Name="StatusToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                Background="#E61B1D22" CornerRadius="8" Margin="0,0,0,10"
+                Background="{DynamicResource ToastBrush}" CornerRadius="8" Margin="0,0,0,10"
                 Visibility="Hidden" AutomationProperties.LiveSetting="Assertive"
                 Focusable="False">
             <StackPanel Orientation="Horizontal" Margin="14,8,14,8">
-                <TextBlock x:Name="StatusText" Foreground="White" FontSize="12"
+                <TextBlock x:Name="StatusText" Foreground="{DynamicResource ToastTextBrush}" FontSize="12"
                            MaxWidth="560" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <TextBlock x:Name="ToastHint" Text="点击关闭" FontSize="11" Margin="12,0,0,0"
-                           Foreground="#A6FFFFFF" VerticalAlignment="Center" Visibility="Collapsed" />
+                           Foreground="{DynamicResource ToastHintBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
             </StackPanel>
         </Border>
 
         <!-- paused state -->
         <Border x:Name="PausedBanner" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                Background="#E68A5300" CornerRadius="8" Padding="16,8" Margin="0,0,0,52"
+                Background="{DynamicResource ToastWarnBrush}" CornerRadius="8" Padding="16,8" Margin="0,0,0,52"
                 Visibility="Hidden">
             <TextBlock Text="采集已暂停 · 可浏览旧内容，新复制不会保存"
-                       FontSize="12" Foreground="White" />
+                       FontSize="12" Foreground="{DynamicResource ToastTextBrush}" />
         </Border>
 
         <!-- empty state -->

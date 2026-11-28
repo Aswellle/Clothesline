@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterScreen"
         Topmost="True"
         ShowInTaskbar="False"
-        Background="#FBFBFD"
+        Background="{DynamicResource PanelBrush}"
         UseLayoutRounding="True"
         AutomationProperties.Name="全文查看窗口">
 
@@ -17,6 +17,8 @@
         <SolidColorBrush x:Key="AccentBrush" Color="#2F6299" />
         <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7EFF8" />
+        <SolidColorBrush x:Key="PanelBrush" Color="#FBFBFD" />
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
     </Window.Resources>
 
     <Grid Margin="16,14,16,12">
@@ -25,7 +27,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource BorderBrush}"
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="1" CornerRadius="10" Padding="4">
             <TextBox x:Name="FullText" IsReadOnly="True" TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto" AcceptsReturn="True"

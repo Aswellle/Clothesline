@@ -6,7 +6,7 @@
         MinWidth="520" MinHeight="380"
         WindowStartupLocation="CenterScreen"
         Topmost="True"
-        Background="#17181B"
+        Background="{DynamicResource CanvasBrush}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
 
@@ -16,6 +16,8 @@
         <SolidColorBrush x:Key="ToolTextBrush" Color="#E9EAEE" />
         <SolidColorBrush x:Key="ToolMutedBrush" Color="#A7ABB4" />
         <SolidColorBrush x:Key="ToolHoverBrush" Color="#33363C" />
+        <SolidColorBrush x:Key="CanvasBrush" Color="#17181B" />
+        <SolidColorBrush x:Key="FrameBorderBrush" Color="#66FFFFFF" />
         <SolidColorBrush x:Key="ToolPressedBrush" Color="#3E424A" />
 
         <!-- Neutral checkerboard so transparent screenshots read as transparent. -->
@@ -167,7 +169,7 @@
                       PreviewMouseMove="Scroller_PreviewMouseMove"
                       PreviewMouseLeftButtonUp="Scroller_PreviewMouseLeftButtonUp"
                       AutomationProperties.Name="图像画布">
-            <Border x:Name="ImageFrame" BorderBrush="#66FFFFFF" BorderThickness="1"
+            <Border x:Name="ImageFrame" BorderBrush="{DynamicResource FrameBorderBrush}" BorderThickness="1"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Image x:Name="Preview" Stretch="None"
                        RenderOptions.BitmapScalingMode="HighQuality"

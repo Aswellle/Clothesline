@@ -15,7 +15,7 @@
         MinWidth="620" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         Topmost="True"
-        Background="#FBFBFD"
+        Background="{DynamicResource PanelBrush}"
         UseLayoutRounding="True">
 
     <Window.Resources>
@@ -23,6 +23,11 @@
         <SolidColorBrush x:Key="SubtleTextBrush" Color="#5C616B" />
         <SolidColorBrush x:Key="AccentBrush" Color="#2F6299" />
         <SolidColorBrush x:Key="BorderBrush" Color="#DCDEE5" />
+        <SolidColorBrush x:Key="PanelBrush" Color="#FBFBFD" />
+        <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="PreviewSampleBrush" Color="#4A90D9" />
+        <SolidColorBrush x:Key="PreviewHiddenBrush" Color="#C9D2DC" />
+        <SolidColorBrush x:Key="PreviewHiddenTextBrush" Color="#5A6B7E" />
         <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
 
         <Style x:Key="SectionNavButton" TargetType="Button">
@@ -63,7 +68,7 @@
         </Style>
 
         <Style x:Key="PrimaryButton" TargetType="Button">
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
             <Setter Property="Background" Value="{StaticResource AccentBrush}" />
             <Setter Property="Padding" Value="20,7" />
             <Setter Property="FontSize" Value="12.5" />
@@ -118,7 +123,7 @@
                       PreviewMouseWheel="SectionScroll_PreviewMouseWheel">
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
-                    <TextBlock Text="跳转到：" FontSize="11" Foreground="#5C616B" VerticalAlignment="Center" />
+                    <TextBlock Text="跳转到：" FontSize="11" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" />
                     <Button Content="采集" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionCapture" />
                     <Button Content="排除" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionExclusions" />
                     <Button Content="快捷键" Style="{StaticResource SectionNavButton}" Click="SectionNav_Click" Tag="SectionHotkey" />
@@ -250,14 +255,14 @@
                          shelf's redaction rules (decorative bars for blur, a
                          placeholder for remove, query stripping, "N 个文件") -->
                     <Border x:Name="PrivacyPreviewCard" Grid.Column="2" Width="238" VerticalAlignment="Top"
-                            Background="#FFFFFF" BorderBrush="#D8DEE6" BorderThickness="1"
+                            Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                             CornerRadius="10" Padding="12,10">
                         <StackPanel>
                             <TextBlock Text="示例预览" FontSize="10.5"
                                        Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,8" />
                             <StackPanel Orientation="Horizontal">
-                                <Border Background="#2F6299" CornerRadius="4" Padding="6,2">
-                                    <TextBlock Text="文本" FontSize="10.5" Foreground="White" />
+                                <Border Background="{StaticResource AccentBrush}" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="文本" FontSize="10.5" Foreground="{StaticResource OnAccentBrush}" />
                                 </Border>
                                 <TextBlock Text="始终可见" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"
                                            Foreground="{StaticResource SubtleTextBrush}" />
@@ -267,16 +272,16 @@
                             <TextBlock Text="2026-11-14 15:18" FontSize="10.5" Margin="0,4,0,0"
                                        Foreground="{StaticResource SubtleTextBrush}" />
 
-                            <Border Height="64" CornerRadius="6" Margin="0,10,0,0" Background="#4A90D9">
-                                <TextBlock Text="示例图片画面" FontSize="10.5" Foreground="White"
+                            <Border Height="64" CornerRadius="6" Margin="0,10,0,0" Background="{StaticResource PreviewSampleBrush}">
+                                <TextBlock Text="示例图片画面" FontSize="10.5" Foreground="{StaticResource OnAccentBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <Border x:Name="PreviewThumbHidden" Height="64" CornerRadius="6" Margin="0,10,0,0"
-                                    Background="#C9D2DC" Visibility="Collapsed">
+                                    Background="{StaticResource PreviewHiddenBrush}" Visibility="Collapsed">
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                               Foreground="#5A6B7E" HorizontalAlignment="Center" />
-                                    <TextBlock Text="媒体画面已隐藏" FontSize="10.5" Foreground="#5A6B7E"
+                                               Foreground="{StaticResource PreviewHiddenTextBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="媒体画面已隐藏" FontSize="10.5" Foreground="{StaticResource PreviewHiddenTextBrush}"
                                                HorizontalAlignment="Center" Margin="0,3,0,0" />
                                 </StackPanel>
                             </Border>
@@ -314,7 +319,7 @@
                                  presentation as the preview text (bars for blur,
                                  gone for remove), like real link cards do -->
                             <TextBlock x:Name="PreviewUrl" FontSize="11" Margin="0,10,0,0" TextTrimming="CharacterEllipsis"
-                                       Foreground="#2F6299" Text="https://example.com/report?q=secret&amp;lang=zh" />
+                                       Foreground="{StaticResource AccentBrush}" Text="https://example.com/report?q=secret&amp;lang=zh" />
                             <Border x:Name="PreviewUrlBlurred" Margin="0,10,0,0" Visibility="Collapsed">
                                 <Border Height="10" Width="168" HorizontalAlignment="Left" CornerRadius="5"
                                         Background="{StaticResource TextBrush}" Opacity="0.12">
@@ -329,7 +334,7 @@
                                        Text="Q3销售明细.xlsx 等 2 项" Foreground="{StaticResource TextBrush}" />
 
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                <TextBlock Text="点击复制" FontSize="11" Foreground="#2F6299" Margin="0,0,0,0" />
+                                <TextBlock Text="点击复制" FontSize="11" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,0" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
