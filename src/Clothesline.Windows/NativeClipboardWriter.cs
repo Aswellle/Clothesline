@@ -81,20 +81,25 @@ public sealed class NativeClipboardWriter : IClipboardWriter
             }
 
             var anySuccess = false;
-            foreach (var (formatId, handle) in allocations)
+            for (var i = allocations.Count - 1; i >= 0; i--)
             {
+                var (formatId, handle) = allocations[i];
                 if (NativeMethods.SetClipboardData(formatId, handle) != IntPtr.Zero)
                 {
+                    // The system owns this handle now; drop it from the
+                    // cleanup list immediately so a later failure can never
+                    // free a handle that belongs to the clipboard.
+                    allocations.RemoveAt(i);
                     anySuccess = true;
                 }
                 else
                 {
                     // This handle was never handed to the system; free it.
+                    allocations.RemoveAt(i);
                     NativeMethods.GlobalFree(handle);
                 }
             }
 
-            allocations.Clear(); // successful handles are owned by the system now
             if (!anySuccess)
             {
                 return new ClipboardWriteResult(false, "set-clipboard-data-failed", NativeMethods.GetClipboardSequenceNumber());
