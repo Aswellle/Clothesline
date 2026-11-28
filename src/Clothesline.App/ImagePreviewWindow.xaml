@@ -181,8 +181,12 @@
         <Border Grid.Row="2" Background="{DynamicResource BarBrush}"
                 BorderBrush="{DynamicResource BarBorderBrush}" BorderThickness="0,1,0,0">
             <Grid Margin="12,6">
-                <TextBlock x:Name="InfoText" Foreground="{DynamicResource ToolMutedBrush}" FontSize="11.5"
-                           AutomationProperties.Name="图像信息" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="InfoText" Foreground="{DynamicResource ToolMutedBrush}" FontSize="11.5"
+                               AutomationProperties.Name="图像信息" />
+                    <TextBlock x:Name="StatusText" Foreground="{DynamicResource ToolTextBrush}" FontSize="11.5"
+                               Margin="16,0,0,0" AutomationProperties.Name="操作状态" />
+                </StackPanel>
                 <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource ToolMutedBrush}" FontSize="11.5"
                            Text="拖拽平移 · Ctrl+滚轮缩放 · 0 适应 · 1 实际 · R 旋转 · Esc 关闭" />
             </Grid>

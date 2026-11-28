@@ -383,11 +383,11 @@ public partial class ImagePreviewWindow : Window
                 }),
                 CancellationToken.None);
 
-            InfoText.Text = result.Success ? "已复制为 PNG" : "复制失败";
+            StatusText.Text = result.Success ? "已复制为 PNG" : "复制失败";
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or NotSupportedException)
         {
-            InfoText.Text = "复制失败";
+            StatusText.Text = "复制失败";
         }
     }
 
@@ -417,11 +417,11 @@ public partial class ImagePreviewWindow : Window
             // run off the UI thread; the continuation returns to the
             // dispatcher for the status line.
             await Task.Run(() => File.WriteAllBytes(fileName, EncodePng(_current)));
-            InfoText.Text = $"已保存：{Path.GetFileName(fileName)}";
+            StatusText.Text = $"已保存：{Path.GetFileName(fileName)}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            InfoText.Text = "保存失败";
+            StatusText.Text = "保存失败";
         }
     }
 
