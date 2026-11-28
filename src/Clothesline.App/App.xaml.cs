@@ -791,10 +791,15 @@ public partial class App : Application
             return;
         }
 
+        // Reading the payload and decoding the native-resolution bitmap can
+        // take noticeable time for large screenshots; show that the action
+        // was taken instead of leaving the double-click looking ignored.
+        ShowStatus("正在打开图片预览…", category: ToastCategory.Info);
+
         var png = await copyService.GetPreviewPngAsync(card.Id, CancellationToken.None);
         if (png is null)
         {
-            ShowStatus("图片不可用", category: ToastCategory.Warning);
+            ShowStatus("图片不可用", sticky: true, category: ToastCategory.Warning);
             return;
         }
 
