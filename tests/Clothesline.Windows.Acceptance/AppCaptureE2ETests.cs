@@ -162,7 +162,7 @@ public class AppCaptureE2ETests
         Assert.True(host.WaitForClipCount(1));
         var row = host.Single()!;
         Assert.Equal("files", row.Kind);
-        Assert.Equal("2 files", row.DisplayTitle);
+        Assert.Equal("2 个文件", row.DisplayTitle);
         Assert.Contains("report.docx", row.FileListJson);
     }
 
@@ -266,7 +266,7 @@ public class AppCaptureE2ETests
         Assert.True(host.WaitForClipCount(1));
         var row = host.Single()!;
         Assert.Equal("files", row.Kind);
-        Assert.Equal("2 files", row.DisplayTitle);
+        Assert.Equal("2 个文件", row.DisplayTitle);
         Assert.Contains("one.txt", row.FileListJson);
     }
 
@@ -336,7 +336,7 @@ public class AppCaptureE2ETests
         Assert.True(host.WaitForClipCount(1));
         var row = host.Single()!;
         Assert.Equal("files", row.Kind);
-        Assert.Equal("30 files", row.DisplayTitle);
+        Assert.Equal("30 个文件", row.DisplayTitle);
         var stored = System.Text.Json.JsonSerializer.Deserialize<string[]>(row.FileListJson!)
             ?? Array.Empty<string>();
         Assert.Equal(30, stored.Length);
@@ -371,7 +371,7 @@ public class AppCaptureE2ETests
         Assert.True(host.WaitForClipCount(1));
         var row = host.Single()!;
         Assert.Equal("files", row.Kind);
-        Assert.Equal("2 files", row.DisplayTitle);
+        Assert.Equal("2 个文件", row.DisplayTitle);
     }
 
     [RealClipboardFact]
@@ -405,7 +405,7 @@ public class AppCaptureE2ETests
         Assert.True(host.WaitForClipCount(1));
         var row = host.Single()!;
         Assert.Equal("files", row.Kind);
-        Assert.Equal("100 files", row.DisplayTitle);
+        Assert.Equal("100 个文件", row.DisplayTitle);
         var stored = System.Text.Json.JsonSerializer.Deserialize<string[]>(row.FileListJson!)
             ?? Array.Empty<string>();
         Assert.Equal(100, stored.Length);

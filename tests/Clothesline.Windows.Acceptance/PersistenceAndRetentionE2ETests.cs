@@ -128,11 +128,15 @@ public class PersistenceAndRetentionE2ETests
             "after-pin-1 was not captured");
         ClipboardDriver.SetText("after-pin-2");
 
+        // Retention limits now govern the unpinned history only: with
+        // MaxEntries = 2 both unpinned copies stay under the limit and the
+        // pinned card is exempt on top of them.
         Assert.True(
             host.WaitFor(() =>
             {
                 var current = host.AllRows();
-                return current.Count == 2 &&
+                return current.Count == 3 &&
+                       current.Any(r => r.PreviewText == "after-pin-1") &&
                        current.Any(r => r.PreviewText == "after-pin-2") &&
                        current.Any(r => r.PreviewText == "pinned-entry" && r.Pinned);
             }),
@@ -141,7 +145,9 @@ public class PersistenceAndRetentionE2ETests
         var rows = host.AllRows();
         Assert.Contains(rows, r => r.PreviewText == "pinned-entry" && r.Pinned);
         Assert.Contains(rows, r => r.PreviewText == "after-pin-2");
-        Assert.DoesNotContain(rows, r => r.PreviewText == "after-pin-1");
+        // Both unpinned copies sit under MaxEntries = 2; the pinned card is
+        // exempt on top of them.
+        Assert.Contains(rows, r => r.PreviewText == "after-pin-1");
     }
 
     [RealClipboardFact]
