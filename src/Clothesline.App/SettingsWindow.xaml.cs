@@ -253,48 +253,59 @@ public partial class SettingsWindow : Window
 
     private async void SaveButton_Click(object sender, RoutedEventArgs e)
     {
-        var s = _load() with
+        try
         {
-            HotkeyModifiers = _modifiers,
-            HotkeyVirtualKey = _virtualKey,
-            CaptureText = CaptureTextCheck.IsChecked == true,
-            CaptureImage = CaptureImageCheck.IsChecked == true,
-            CaptureFiles = CaptureFilesCheck.IsChecked == true,
-            StartupCatchUpEnabled = StartupCatchUpCheck.IsChecked == true,
-            OcrSearchEnabled = OcrSearchCheck.IsChecked == true,
-            AutoShowOnCopy = AutoShowCheck.IsChecked == true,
-            AutoStart = AutoStartCheck.IsChecked == true,
-            AutoPaste = AutoPasteCheck.IsChecked == true,
-            ShowSourceName = HideSourceCheck.IsChecked != true,
-            ShowPreviewText = HidePreviewCheck.IsChecked != true,
-            ShowImageThumbnails = HideThumbCheck.IsChecked != true,
-            MaskUrlQuery = MaskUrlCheck.IsChecked == true,
-            HideFilePaths = HidePathsCheck.IsChecked == true,
-            HiddenContentStyle = (RedactionCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "blur",
-            AutoHideSeconds = int.TryParse((AutoHideCombo.SelectedItem as ComboBoxItem)?.Tag as string, out var hide)
-                ? Math.Clamp(hide, 0, 300)
-                : 8,
-            Theme = (ThemeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "system",
-            RopeTheme = (RopeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "walnut",
-            MaxEntries = ParseInt(MaxEntriesBox.Text, 300, min: 1, max: 5000),
-            TotalBudgetBytes = ParseInt(BudgetBox.Text, 256, min: 16, max: 8192) * 1024L * 1024L,
-            ExcludedProcesses = ExclusionsBox.Text
-                .Split('\n', '\r')
-                .Select(line => line.Trim())
-                .Where(line => line.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray(),
-        };
+            var s = _load() with
+            {
+                HotkeyModifiers = _modifiers,
+                HotkeyVirtualKey = _virtualKey,
+                CaptureText = CaptureTextCheck.IsChecked == true,
+                CaptureImage = CaptureImageCheck.IsChecked == true,
+                CaptureFiles = CaptureFilesCheck.IsChecked == true,
+                StartupCatchUpEnabled = StartupCatchUpCheck.IsChecked == true,
+                OcrSearchEnabled = OcrSearchCheck.IsChecked == true,
+                AutoShowOnCopy = AutoShowCheck.IsChecked == true,
+                AutoStart = AutoStartCheck.IsChecked == true,
+                AutoPaste = AutoPasteCheck.IsChecked == true,
+                ShowSourceName = HideSourceCheck.IsChecked != true,
+                ShowPreviewText = HidePreviewCheck.IsChecked != true,
+                ShowImageThumbnails = HideThumbCheck.IsChecked != true,
+                MaskUrlQuery = MaskUrlCheck.IsChecked == true,
+                HideFilePaths = HidePathsCheck.IsChecked == true,
+                HiddenContentStyle = (RedactionCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "blur",
+                AutoHideSeconds = int.TryParse((AutoHideCombo.SelectedItem as ComboBoxItem)?.Tag as string, out var hide)
+                    ? Math.Clamp(hide, 0, 300)
+                    : 8,
+                Theme = (ThemeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "system",
+                RopeTheme = (RopeCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "walnut",
+                MaxEntries = ParseInt(MaxEntriesBox.Text, 300, min: 1, max: 5000),
+                TotalBudgetBytes = ParseInt(BudgetBox.Text, 256, min: 16, max: 8192) * 1024L * 1024L,
+                ExcludedProcesses = ExclusionsBox.Text
+                    .Split('\n', '\r')
+                    .Select(line => line.Trim())
+                    .Where(line => line.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+            };
 
-        var ok = await _save(s);
-        if (!ok)
-        {
-            MessageBox.Show(this, "快捷键已被其他程序占用，已保留原快捷键。", "Clothesline",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            var ok = await _save(s);
+            if (!ok)
+            {
+                MessageBox.Show(this, "快捷键已被其他程序占用，已保留原快捷键。", "Clothesline",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            Close();
         }
-
-        Close();
+        catch (Exception ex)
+        {
+            // async void has no caller to observe faults, and the save path
+            // touches SQLite, the registry and the tray — an IO failure has
+            // to surface here instead of crashing the process.
+            MessageBox.Show(this, $"保存设置失败：{ex.GetType().Name}", "Clothesline",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     /// <summary>Parses and clamps a numeric field so stored limits stay sane.</summary>
