@@ -5,6 +5,49 @@ Format based on Keep a Changelog; versioning follows SemVer.
 
 ## [Unreleased]
 
+### Fixed (2026-11-28 full-codebase review round)
+
+A whole-repository review (one agent lane over the WPF app layer plus a
+manual pass over Core, the Win32 interop layer, storage and the installer
+scripts) produced 20 findings; all of them are fixed here, one focused commit
+each:
+
+- A failure while starting the tray icon thread (for example the taskbar not
+  being ready at autostart) crashed the whole process; the tray now degrades
+  to running without an icon and reports the reason to the log, and the hotkey
+  service reports abnormal message-loop exits the same way.
+- The capture worker no longer dies silently: a fatal loop exception is now
+  written to the capture diagnostic log instead of disappearing.
+- Several operations no longer block the UI thread: first-use loading of the
+  OCR engine, native-resolution decode and PNG encode in the image viewer,
+  the SQLite writes for OCR results, settings saves and the manual-monitor
+  memory, and payload staging for drops (whose OLE data extraction stays on
+  the UI thread where the STA data object lives, fixing valid drops being
+  misreported as "no recognisable content").
+- The settings window's save handler contains its failures in an error
+  dialog instead of crashing the process through an unobserved async-void
+  path; every shelf card action now goes through the guarded wrapper, with
+  cancellation exempted from the failure toast.
+- Full-text copy goes through the shared clipboard write-back path (internal
+  marker, background thread) instead of WPF's Clipboard.SetText, so the app
+  no longer recaptures its own copy as a fresh generation.
+- Data-hardening: unknown clip kinds in the database skip their row instead
+  of rendering as invented text cards; malformed payload paths normalize to
+  the documented rejection; non-positive retention settings fall back to the
+  shipped defaults instead of letting a corrupt row wipe the history; the
+  drag-temp cleanup and the OCR worker's failure path can no longer strand
+  state or mislead at startup.
+- UX corrections: the search list's visual selection follows programmatic
+  and keyboard navigation (the view model now raises change notifications),
+  original source paths are probed once per search session so dead network
+  shares cannot stall every keystroke, and all element-level color literals
+  across the five windows are routed through named theme brushes (values
+  unchanged; decorative pin-art gradients stay by design).
+- The DIB-to-BMP wrapping arithmetic lives in one shared Core function
+  instead of two drifting copies, and the shelf's deferred-hide release is
+  an instance event rather than a static root that pinned the host window
+  for the process lifetime.
+
 ### Changed (2026-11-19 OCR model trim)
 
 - The installer and portable build now drop the OCR models the shipping engine

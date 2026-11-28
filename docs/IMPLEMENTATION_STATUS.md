@@ -4,11 +4,11 @@
 
 ## 当前状态
 
-- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；全流程实机走查 + 五个缺陷修复完成（第二十二/二十三轮，含 ADR-015）；全类型实机演示 + 文件数提示修复完成（第二十四轮）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
+- Current milestone: MVP/P1/P2 第一批完成；P2 OCR 已实施（本机 PaddleOCR，默认关闭）；拖出粘连预览已实施并实机验证（第二十一轮，ADR-014）；全流程实机走查 + 五个缺陷修复完成（第二十二/二十三轮，含 ADR-015）；全类型实机演示 + 文件数提示修复完成（第二十四轮）；全仓审查 20 项发现全部修复完成（2026-11-28，见下节）；其余 P2（图片标注/标签板/每屏独立绳线）按 ADR-011/012 暂缓
 - Latest commit: (见 git log)
 - Git status: clean（tests/TestingFiles/ 为用户二进制，不入库）
 - Build: `dotnet build -c Debug` 与 `-c Release` 均 exit 0（TreatWarningsAsErrors）
-- Unit tests: Debug 与 Release 均 exit 0 —— Core 295 / App 137 / Storage 35 / Windows 30 = 497（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
+- Unit tests: Debug 与 Release 均 exit 0 —— Core 300 / App 137 / Storage 35 / Windows 30 = 502（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 494.7 MB，self-contained，含裁剪后的 PaddleOCR 原生运行时与模型）
   - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 187.8 MB，2026-11-19 裁剪 OCR 模型后重发布，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
@@ -25,6 +25,46 @@
   SHA-256 `154133ABA3C6E1A7BB9FD568F01104AA2BB10DC26969FF52BF7188AB4952A17A`
 - 应用图标：品牌图左图案生成的十尺寸 ICO（16/20/24/32/40/48/64/96/128/256，
   透明背景），exe、标题栏、任务栏与托盘统一；托盘按系统通知区尺寸取帧
+
+## 全仓审查修复轮（2026-11-28）
+
+三技能联合审查（code-review 双 lane + code-quality 八维清单 + security-audit
+边界分析）：App 层由后台代理全量审读 36 个 .cs + 7 个 XAML；Core/Windows/
+Storage/安装脚本由主审直接审读；架构契约用 Grep 逐条实证（四项分层契约全部
+成立：Core 无 Win32/WPF/SQLite 引用，Windows/Storage 无 WPF，Core 签名无
+HWND/WPF 泄漏，ClipProjection 是唯一脱敏源）。共 20 项发现（1 高 / 6 中 /
+13 低），全部按"一项一提交"修复：
+
+1. **托盘线程崩溃**（`8b4bcdd`）：ThreadProc 补 catch + `TrayExited` 事件，
+   自启动时任务栏未就绪不再终止进程，降级为无托盘运行；热键服务新增
+   `ServiceExited`（`7155642`），托盘/热键消息泵异常退出均有诊断
+   （`7155642`）。
+2. **采集 worker 静默死亡**（`cf68f09`）：外层 catch 的异常类型名经
+   Diagnostic 上报，死亡管线可从日志定位。
+3. **UI 线程纪律补齐**：OCR 引擎首载移入工作线程（`409cf8a`）；OCR 结果
+   写库（`00622ef`）、设置保存与显示器记忆（`7baef97`）移出 UI 线程；图片
+   预览窗改为异步工厂，解码/编码在工作线程（`123b185`）；拖入的 OLE 提取
+   回到 UI 线程（STA 数据对象不可跨单元），采集 staging 反移入工作线程，
+   修复有效拖入被误报"没有可识别的拖入内容"（`66f0114`）；设置保存按钮
+   async void 包 try/catch 转错误框（`f6d37d7`）。
+4. **架构统一**：全文窗复制改走共享写回路径（marker + 后台线程，不再自家
+   重采，`24ffa34`）；七个架子卡片操作统一 GuardAsync 且取消豁免失败提示
+   （`5d9906c`）；DIB→BMP 包装提取为 Core 纯函数 `DibWrapper`（消除两份
+   漂移实现，`dd6b048`）；架子延后隐藏释放事件由静态改实例（`0ad26bd`）。
+5. **数据与健壮性**：未知 kind 跳行不伪装成文本卡（`1bcc6de`）；payload
+   路径畸形值归一化为文档声明的拒绝异常（`2eed43c`）；非正保留设置回落
+   出厂默认（`ea8146c`，防腐败行清空历史）；SafeLog 任何失败不再外溢
+   （`a0d9d11`）；写回句柄交付系统后立即移出清理表（`fc2e23a`）；拖出临时
+   目录清理与 OCR worker 失败路径不再滞留状态（`b882e78`）。
+6. **UX 修正**：搜索列表选中态随程序化/键盘导航联动（VM 实现 INPC，
+   `358d59c`）；源路径探测按搜索会话缓存，死 UNC 不再拖慢每次按键
+   （`83c3ff4`）；五窗口元素级颜色字面量全部收编命名画刷（色值不变，
+   `630083d`；图钉装饰渐变按约定保留）。
+
+验证：Debug 与 Release 全量单测 502 通过零失败（含 DibWrapper 3 条与
+AppSettings 钳制 2 条新测试），Acceptance 51 按设计 opt-in 跳过；应用
+`--show-shelf` 实机启动、托盘与架子响应正常。桌面行为修复（托盘降级、
+拖入误报、搜索选中态联动、全文复制 marker）标注「待用户实机验收」。
 
 ## 发布产物 OCR 模型裁剪（2026-11-19）
 
