@@ -359,11 +359,19 @@ public sealed class ClipRepository : IClipRepository
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
+            var kind = ParseKind(reader.GetString(2));
+            if (kind is null)
+            {
+                // Unknown kind: a corrupted or foreign row must not render as
+                // an invented Text card — skip the row instead (fail closed).
+                continue;
+            }
+
             entries.Add(new ClipEntry
             {
                 Id = reader.GetGuid(0),
                 Fingerprint = reader.GetString(1),
-                Kind = ParseKind(reader.GetString(2)),
+                Kind = kind.Value,
                 PreviewText = reader.IsDBNull(3) ? null : reader.GetString(3),
                 DisplayTitle = reader.IsDBNull(4) ? null : reader.GetString(4),
                 SourceName = reader.GetString(5),
@@ -425,14 +433,14 @@ public sealed class ClipRepository : IClipRepository
         }
     }
 
-    private static ClipKind ParseKind(string value) => value switch
+    private static ClipKind? ParseKind(string value) => value switch
     {
         "text" => ClipKind.Text,
         "link" => ClipKind.Link,
         "image" => ClipKind.Image,
         "files" => ClipKind.Files,
         "color" => ClipKind.Color,
-        _ => ClipKind.Text,
+        _ => null,
     };
 
     private static void Execute(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
