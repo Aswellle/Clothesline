@@ -156,6 +156,14 @@ public sealed class PayloadStore : IPayloadStore
             return null;
         }
 
+        foreach (var c in normalized)
+        {
+            if (Path.GetInvalidFileNameChars().Contains(c))
+            {
+                return null;
+            }
+        }
+
         return normalized;
     }
 
@@ -192,7 +200,7 @@ public sealed class PayloadStore : IPayloadStore
             var hash = Convert.ToHexString(SHA256.HashData(stream));
             return hash.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -267,7 +275,7 @@ public sealed class PayloadStore : IPayloadStore
                 File.Delete(fullPath);
             }
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Best-effort; the startup sweep removes leftovers.
         }
@@ -286,7 +294,20 @@ public sealed class PayloadStore : IPayloadStore
             throw new ArgumentException($"Unsafe payload path rejected: {LogSafePath(relativePath)}", nameof(relativePath));
         }
 
-        var fullPath = Path.GetFullPath(Path.Combine(_root, relativePath));
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(Path.Combine(_root, relativePath));
+        }
+        catch (NotSupportedException ex)
+        {
+            // Path-format failures (e.g. embedded colons) are unsafe paths by
+            // the same contract — normalize to the documented exception type
+            // so callers only ever need to handle ArgumentException.
+            throw new ArgumentException(
+                $"Unsafe payload path rejected: {LogSafePath(relativePath)}",
+                nameof(relativePath), ex);
+        }
         var rootFull = Path.GetFullPath(_root);
         if (!fullPath.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
