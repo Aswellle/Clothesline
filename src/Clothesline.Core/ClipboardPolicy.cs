@@ -135,25 +135,30 @@ public static class ClipboardPolicy
 
     private static bool ContainsWord(string text, string word)
     {
-        var span = text.AsSpan();
-        var searchSpace = span;
-        while (true)
+        // Search on the ORIGINAL string with a moving start: slicing the
+        // search space loses the left context, so a keyword that immediately
+        // follows itself ("secretsecret") had its second occurrence judged a
+        // word start and misfired the private-marker rules.
+        var searchStart = 0;
+        while (searchStart <= text.Length - word.Length)
         {
-            var idx = searchSpace.IndexOf(word, StringComparison.OrdinalIgnoreCase);
+            var idx = text.IndexOf(word, searchStart, StringComparison.OrdinalIgnoreCase);
             if (idx < 0)
             {
                 return false;
             }
 
-            var start = idx == 0 || !IsWordChar(searchSpace[idx - 1]);
-            var end = idx + word.Length == searchSpace.Length || !IsWordChar(searchSpace[idx + word.Length]);
+            var start = idx == 0 || !IsWordChar(text[idx - 1]);
+            var end = idx + word.Length == text.Length || !IsWordChar(text[idx + word.Length]);
             if (start && end)
             {
                 return true;
             }
 
-            searchSpace = searchSpace[(idx + word.Length)..];
+            searchStart = idx + word.Length;
         }
+
+        return false;
     }
 
     private static bool IsWordChar(char c) => char.IsLetterOrDigit(c);

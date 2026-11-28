@@ -98,6 +98,19 @@ public class ClipboardPolicyTests
         Assert.False(ClipboardPolicy.IsPrivateMarker(name));
     }
 
+    [Theory]
+    [InlineData("secretsecret")]
+    [InlineData("concealedconcealed")]
+    [InlineData("transienttransient")]
+    public void Keyword_adjacent_to_itself_is_not_a_word_boundary(string name)
+    {
+        // Regression: the word-boundary walk used to slice the search space,
+        // losing the left context — the second occurrence of a keyword that
+        // immediately follows itself was judged a word start and misfired the
+        // private-marker rejection for an innocuous format name.
+        Assert.False(ClipboardPolicy.IsPrivateMarker(name));
+    }
+
     [Fact]
     public void Fingerprint_is_order_independent()
     {
