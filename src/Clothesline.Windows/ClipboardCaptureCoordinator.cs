@@ -203,7 +203,13 @@ public sealed class ClipboardCaptureCoordinator : IDisposable
             }
 
             var result = ReadLatest(sequence);
-            _lastHandledSequence = Math.Max(_lastHandledSequence, Math.Max(result.SequenceBefore, result.SequenceAfter));
+            // Advance only to the sequence this read actually attempted.
+            // Promoting to the observed newest on a failed settle would make
+            // the exact-equality dedupe (here and at enqueue) swallow the
+            // notification for that very sequence — the newest copy would be
+            // dropped without any toast when its sibling notifications were
+            // already consumed.
+            _lastHandledSequence = Math.Max(_lastHandledSequence, result.SequenceBefore);
 
             if (result.Decision != ClipboardAdmissionDecision.Accepted)
             {
