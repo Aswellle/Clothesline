@@ -79,8 +79,10 @@ public class ClipboardCaptureCoordinatorTests
         listener.Emit(2);
         await WaitForCondition(() => outcomes.Count == 2);
 
-        Assert.Single(sink.Captured.Where(c => c.Sequence == 1));
-        Assert.Equal("test-source", Assert.Single(sink.Captured).SourceName);
+        Assert.Equal(2, sink.Captured.Count);
+        Assert.Single(sink.Captured, c => c.Sequence == 1);
+        var sentinel = Assert.Single(sink.Captured, c => c.Sequence == 2);
+        Assert.Equal("test-source", sentinel.SourceName);
     }
 
     [Fact]
@@ -343,7 +345,7 @@ public class ClipboardCaptureCoordinatorTests
 
         // Start runs the catch-up synchronously: the assertion needs no wait.
         Assert.Empty(sink.Captured);
-        Assert.Empty(reader.Reads);
+        Assert.Equal(0, reader.Reads);
     }
 
     private static async Task WaitForCondition(Func<bool> condition, TimeSpan? timeout = null)
