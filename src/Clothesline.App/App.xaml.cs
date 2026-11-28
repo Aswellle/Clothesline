@@ -606,16 +606,8 @@ public partial class App : Application
             // The superseded copy is now unrecoverable: drop its payload files
             // AND its thumbnail, otherwise the thumbnail lingers for the whole
             // session (the startup sweep only runs on the next launch).
-            await Task.Run(() =>
-            {
-                _payloads.DeletePayloads(previous.Id);
-                // The thumbnail is shared by content hash: only drop the file
-                // when no surviving card still references it.
-                if (!_repository.IsThumbnailReferenced(previous.ThumbnailRelativePath))
-                {
-                    _payloads.DeleteThumbnail(previous.ThumbnailRelativePath);
-                }
-            });
+            await Task.Run(() => CardCleanup.DropCardFiles(
+                _repository, _payloads, previous.Id, previous.ThumbnailRelativePath));
         }
 
         _tray?.UpdateMenu(BuildTrayMenu());
@@ -651,13 +643,7 @@ public partial class App : Application
                         SourceName = entry.SourceName,
                         SourceExecutable = entry.SourceExecutable,
                     });
-                    payloads.DeletePayloads(entry.Id);
-                    // Same content hash means the surviving row may hold the
-                    // very same thumbnail file — keep it while referenced.
-                    if (!repo.IsThumbnailReferenced(entry.ThumbnailRelativePath))
-                    {
-                        payloads.DeleteThumbnail(entry.ThumbnailRelativePath);
-                    }
+                    CardCleanup.DropCardFiles(repo, payloads, entry.Id, entry.ThumbnailRelativePath);
                 }
                 else
                 {
@@ -693,30 +679,10 @@ public partial class App : Application
         var (_, paths, thumbnails) = await Task.Run(() => _repository.ClearUnpinned());
         await Task.Run(() =>
         {
-            foreach (var path in paths)
-            {
-                TryDeletePayloadFile(path);
-            }
-
-            foreach (var thumbnail in thumbnails)
-            {
-                // Pinned cards survive the clear and may share this file.
-                if (!_repository.IsThumbnailReferenced(thumbnail))
-                {
-                    _payloads.DeleteThumbnail(thumbnail);
-                }
-            }
+            CardCleanup.DropOrphanedFiles(_repository, _payloads, paths, thumbnails);
         });
 
         _ = GuardAsync(RefreshCardsAsync);
-    }
-
-    private void TryDeletePayloadFile(string relativePath)
-    {
-        // Deletion goes through the payload store: it applies the same
-        // traversal validation as the read path, so a corrupted database row
-        // can never turn into an arbitrary file delete.
-        _payloads?.DeletePayloadFile(relativePath);
     }
 
     private void OpenSearchWindow()

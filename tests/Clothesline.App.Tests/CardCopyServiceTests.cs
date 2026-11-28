@@ -238,6 +238,8 @@ public class CardCopyServiceTests
 
         public void DeleteThumbnail(string? relativePath) => throw new NotSupportedException();
 
+        public void DeletePayloadFile(string relativePath) => throw new NotSupportedException();
+
         public bool PayloadFileExists(string relativePath, long expectedLength) => throw new NotSupportedException();
 
         public string? ResolveThumbnailFullPath(string? relativePath) => throw new NotSupportedException();
@@ -261,6 +263,5 @@ public class CardCopyServiceTests
             return Task.FromResult(new ClipboardWriteResult(Success, Success ? null : "fake-failure", 0));
         }
 
-        public void DeletePayloadFile(string relativePath) => throw new NotSupportedException();
     }
 }
