@@ -95,12 +95,41 @@ public sealed class TrayIconService : IDisposable
             NativeMethods.PostThreadMessageW(threadId, NativeMethods.WM_APP_STOP, IntPtr.Zero, IntPtr.Zero);
         }
 
-        thread.Join(TimeSpan.FromSeconds(2));
+        // A thread message is swallowed by the modal loop TrackPopupMenuEx
+        // runs while the tray menu is open (dispatched to no window). A
+        // window message makes it into that loop and our WndProc turns it
+        // into a real shutdown, so the stop signal cannot be lost.
+        var hwnd = _hwnd;
+        if (hwnd != IntPtr.Zero)
+        {
+            NativeMethods.PostMessageW(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        var exited = thread.Join(TimeSpan.FromSeconds(2));
 
         lock (_stateLock)
         {
-            _thread = null;
-            _hwnd = IntPtr.Zero;
+            if (exited)
+            {
+                _thread = null;
+                _hwnd = IntPtr.Zero;
+            }
+        }
+
+        if (!exited)
+        {
+            // Leave the fields intact: clearing them here would let a later
+            // Start spawn a second icon while the first one leaks, and the
+            // still-running thread could never clean up (its finally guards
+            // on _hwnd). The process exit reclaims it; report the anomaly.
+            try
+            {
+                TrayExited?.Invoke(this, "stop timed out: tray thread still running");
+            }
+            catch (Exception)
+            {
+                // Diagnostics must never break the caller.
+            }
         }
     }
 
@@ -316,6 +345,15 @@ public sealed class TrayIconService : IDisposable
                 self.ShowMenu(hwnd);
                 return IntPtr.Zero;
             }
+        }
+
+        if (msg == NativeMethods.WM_CLOSE)
+        {
+            // Stop fallback that survives the TrackPopupMenuEx modal loop:
+            // destroy the window and quit the pump so the tray thread ends.
+            NativeMethods.DestroyWindow(hwnd);
+            NativeMethods.PostQuitMessage(0);
+            return IntPtr.Zero;
         }
 
         return NativeMethods.DefWindowProcW(hwnd, msg, wParam, lParam);
