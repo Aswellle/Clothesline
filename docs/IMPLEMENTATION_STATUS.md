@@ -11,8 +11,8 @@
 - Unit tests: Debug 与 Release 均 exit 0 —— Core 300 / App 137 / Storage 35 / Windows 30 = 502（非 opt-in），Acceptance 51（E2E，需 opt-in 跳过）
 - Portable publish: `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` exit 0
   - 输出：`artifacts/portable/win-x64/`（约 494.7 MB，self-contained，含裁剪后的 PaddleOCR 原生运行时与模型）
-  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 187.8 MB，2026-11-19 裁剪 OCR 模型后重发布，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
-  - ZIP SHA-256：`665A60B9DB8747AB80A326B4E1C894C6147B898F7613EF9F3E7A48E16C3E415F`
+  - ZIP：`artifacts/Clothesline-0.1.0-win-x64-portable.zip`（约 187 MB，2026-11-28 全仓审查修复后重发布，`--smoke-exit` = 0，含应用图标、版本元数据与设置面板窗口尺寸修复）
+  - ZIP SHA-256：`4D620127AC7B59A50B4F025ED2C3215373F20E5449EAFF3B484A4219AD170124`
   - 全类型实机演示见 ACCEPTANCE_CHECKLIST §17（空状态/18 组文件与内容/组合/粘贴/拖入拖出/动画/设置/持久化）
 - UI 视口截断标记：左右两缘绳色虚线裁切线（2.2 DIP @ 0.85）+ 镜像剪刀符，与
   卡面 28..206 DIP 精确同高同位，与两侧箭头同源 `ScrollHints` 判定（右缘
@@ -22,7 +22,7 @@
   读失败静默，暂停跳过；单测 4 项，全库 497 通过零失败
 - Windows 安装包：`artifacts/installer/Clothesline-0.1.0-setup.exe`（140.5 MB，
   Inno Setup 6.7.1，中文向导，安装目录可选，全用户/当前用户二选一），
-  SHA-256 `154133ABA3C6E1A7BB9FD568F01104AA2BB10DC26969FF52BF7188AB4952A17A`
+  SHA-256 `C523EE22DA9C90F63CF31BC54932446A92FAAFBCBDF21C3E53FE3E9E5CD845F1`
 - 应用图标：品牌图左图案生成的十尺寸 ICO（16/20/24/32/40/48/64/96/128/256，
   透明背景），exe、标题栏、任务栏与托盘统一；托盘按系统通知区尺寸取帧
 
