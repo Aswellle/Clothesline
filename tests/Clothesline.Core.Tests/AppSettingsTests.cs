@@ -56,4 +56,27 @@ public class AppSettingsTests
 
         Assert.False(settings.IsProcessExcluded("  ", null));
     }
+
+    [Fact]
+    public void Non_positive_retention_values_fall_back_to_defaults()
+    {
+        // A corrupted settings row (zero or negative limits — the settings UI
+        // never produces them) must not evict the whole history on the next
+        // capture: the consumption point falls back to the shipped defaults.
+        var wiped = new AppSettings { MaxEntries = 0, TotalBudgetBytes = -1, MaxPinned = 0 };
+
+        Assert.Equal(ClipboardFormats.DefaultMaxEntries, wiped.ToRetentionOptions().MaxEntries);
+        Assert.Equal(ClipboardFormats.DefaultTotalBudgetBytes, wiped.ToRetentionOptions().TotalPayloadBudgetBytes);
+        Assert.Equal(ClipboardFormats.DefaultMaxPinned, wiped.ToRetentionOptions().MaxPinned);
+    }
+
+    [Fact]
+    public void Positive_retention_values_pass_through()
+    {
+        var custom = new AppSettings { MaxEntries = 42, TotalBudgetBytes = 1024, MaxPinned = 3 };
+
+        Assert.Equal(42, custom.ToRetentionOptions().MaxEntries);
+        Assert.Equal(1024, custom.ToRetentionOptions().TotalPayloadBudgetBytes);
+        Assert.Equal(3, custom.ToRetentionOptions().MaxPinned);
+    }
 }

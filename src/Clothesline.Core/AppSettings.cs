@@ -140,10 +140,19 @@ public sealed record AppSettings
             ? RedactionStyle.Remove
             : RedactionStyle.Blur;
 
-    public RetentionOptions ToRetentionOptions() => new()
+    public RetentionOptions ToRetentionOptions()
     {
-        MaxEntries = MaxEntries,
-        TotalPayloadBudgetBytes = TotalBudgetBytes,
-        MaxPinned = MaxPinned,
-    };
+        // Values at or below zero can only come from a corrupted settings row
+        // (the settings UI never produces them); fall back to the shipped
+        // defaults instead of letting one bad row evict the whole history.
+        var maxEntries = MaxEntries > 0 ? MaxEntries : ClipboardFormats.DefaultMaxEntries;
+        var budget = TotalBudgetBytes > 0 ? TotalBudgetBytes : ClipboardFormats.DefaultTotalBudgetBytes;
+        var maxPinned = MaxPinned > 0 ? MaxPinned : ClipboardFormats.DefaultMaxPinned;
+        return new RetentionOptions
+        {
+            MaxEntries = maxEntries,
+            TotalPayloadBudgetBytes = budget,
+            MaxPinned = maxPinned,
+        };
+    }
 }
