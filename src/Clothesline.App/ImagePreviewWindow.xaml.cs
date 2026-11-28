@@ -35,12 +35,22 @@ public partial class ImagePreviewWindow : Window
     private double _dragStartVertical;
     private bool _dragging;
 
-    public ImagePreviewWindow(byte[] pngBytes, string title)
+    /// <summary>Creates the viewer with the native-resolution decode done on
+    /// a worker thread — large screenshots otherwise block the UI thread for
+    /// hundreds of milliseconds before the window even appears.</summary>
+    public static async Task<ImagePreviewWindow> CreateAsync(byte[] pngBytes, string title)
+    {
+        var displayName = string.IsNullOrWhiteSpace(title) ? "图片" : title;
+        var source = await Task.Run(() => Decode(pngBytes));
+        return new ImagePreviewWindow(source, displayName);
+    }
+
+    private ImagePreviewWindow(BitmapSource source, string displayName)
     {
         InitializeComponent();
 
-        _displayName = string.IsNullOrWhiteSpace(title) ? "图片" : title;
-        _source = Decode(pngBytes);
+        _displayName = displayName;
+        _source = source;
         _current = _source;
         Preview.Source = _current;
 
@@ -324,7 +334,7 @@ public partial class ImagePreviewWindow : Window
                 e.Handled = true;
                 break;
             case Key.S when ctrl:
-                Save();
+                _ = SaveAsync();
                 e.Handled = true;
                 break;
         }
@@ -336,7 +346,9 @@ public partial class ImagePreviewWindow : Window
     {
         try
         {
-            var png = EncodePng(_current);
+            // _current is always frozen, so the full-resolution PNG encode is
+            // safe on a worker thread; the write-back already runs there too.
+            var png = await Task.Run(() => EncodePng(_current));
             var owner = _ownerHandle;
             var writer = new NativeClipboardWriter(() => owner);
             var result = await writer.WriteAsync(
@@ -354,9 +366,9 @@ public partial class ImagePreviewWindow : Window
         }
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e) => Save();
+    private void Save_Click(object sender, RoutedEventArgs e) => _ = SaveAsync();
 
-    private void Save()
+    private async Task SaveAsync()
     {
         var dialog = new SaveFileDialog
         {
@@ -373,10 +385,14 @@ public partial class ImagePreviewWindow : Window
             return;
         }
 
+        var fileName = dialog.FileName;
         try
         {
-            File.WriteAllBytes(dialog.FileName, EncodePng(_current));
-            InfoText.Text = $"已保存：{Path.GetFileName(dialog.FileName)}";
+            // PNG encoding of the full-resolution bitmap plus the disk write
+            // run off the UI thread; the continuation returns to the
+            // dispatcher for the status line.
+            await Task.Run(() => File.WriteAllBytes(fileName, EncodePng(_current)));
+            InfoText.Text = $"已保存：{Path.GetFileName(fileName)}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

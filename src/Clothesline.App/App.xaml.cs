@@ -788,7 +788,8 @@ public partial class App : Application
             return;
         }
 
-        var viewer = new ImagePreviewWindow(png, card.DisplayTitle.Length > 0 ? card.DisplayTitle : "图片");
+        var viewer = await ImagePreviewWindow.CreateAsync(
+            png, card.DisplayTitle.Length > 0 ? card.DisplayTitle : "图片");
         viewer.Show();
     }
 
