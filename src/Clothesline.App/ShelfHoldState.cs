@@ -48,6 +48,13 @@ public sealed class ShelfHoldState
 
     public void ToastChanged(bool isSticky) => StickyToast = isSticky;
 
+    /// <summary>Raised on this state machine when a modal scope disposal
+    /// released the last hold and a hide was deferred meanwhile; the host
+    /// should hide now. Instance event: a subscriber tracks its own machine
+    /// instead of a static root that would pin host windows for the
+    /// process lifetime.</summary>
+    public event Action<ShelfHoldState>? ModalReleasedToEndDeferred;
+
     /// <summary>Opens the hold for a menu; only that menu instance may close it.</summary>
     public void MenuOpened(object menu)
     {
@@ -134,12 +141,8 @@ public sealed class ShelfHoldState
         {
             if (_state is not null && _state.EndModal())
             {
-                ModalReleasedToEndDeferred?.Invoke(_state);
+                _state.ModalReleasedToEndDeferred?.Invoke(_state);
             }
         }
-
-        /// <summary>Raised when disposing this scope released the last hold
-        /// and a hide was deferred meanwhile; the host should hide now.</summary>
-        public static event Action<ShelfHoldState>? ModalReleasedToEndDeferred;
     }
 }

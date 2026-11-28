@@ -95,7 +95,7 @@ public class ShelfHoldStateTests
     {
         var holds = Resting();
         var deferred = false;
-        ShelfHoldState.ModalScope.ModalReleasedToEndDeferred += OnReleased;
+        holds.ModalReleasedToEndDeferred += OnReleased;
         try
         {
             using (var outer = holds.BeginModal())
@@ -115,7 +115,7 @@ public class ShelfHoldStateTests
         }
         finally
         {
-            ShelfHoldState.ModalScope.ModalReleasedToEndDeferred -= OnReleased;
+            holds.ModalReleasedToEndDeferred -= OnReleased;
         }
 
         void OnReleased(ShelfHoldState s) => deferred = true;

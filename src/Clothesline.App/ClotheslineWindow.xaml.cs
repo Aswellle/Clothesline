@@ -53,7 +53,7 @@ public partial class ClotheslineWindow : Window
         _toast = new ShelfToastPresenter(StatusToast, StatusText, ToastHint);
         _toast.Dismissed += (_, _) => RestartAutoHide();
         _holds.ToastChanged(_toast.IsSticky);
-        ShelfHoldState.ModalScope.ModalReleasedToEndDeferred += OnModalReleasedDeferredHide;
+        _holds.ModalReleasedToEndDeferred += OnModalReleasedDeferredHide;
         _autoHideTimer.Tick += (_, _) => HideShelf();
     }
 
