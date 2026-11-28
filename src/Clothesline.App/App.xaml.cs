@@ -414,15 +414,15 @@ public partial class App : Application
                 },
                 card => dragService?.BuildDragDataAsync(card, CancellationToken.None) ?? Task.FromResult<DataObject?>(null));
             _shelfWindow.SearchRequested += (_, _) => OpenSearchWindow();
-            _shelfWindow.PinRequested += (_, card) => _ = TogglePinAsync(card);
-            _shelfWindow.DeleteRequested += (_, card) => _ = DeleteCardAsync(card);
-            _shelfWindow.ClearRequested += (_, _) => _ = ClearUnpinnedAsync();
-            _shelfWindow.ImagePreviewRequested += (_, card) => _ = OpenImagePreviewAsync(card);
-            _shelfWindow.FullTextRequested += (_, card) => _ = OpenFullTextAsync(card);
-            _shelfWindow.CopyPngRequested += (_, card) => _ = CopyAsPngAsync(card);
+            _shelfWindow.PinRequested += (_, card) => _ = GuardAsync(() => TogglePinAsync(card));
+            _shelfWindow.DeleteRequested += (_, card) => _ = GuardAsync(() => DeleteCardAsync(card));
+            _shelfWindow.ClearRequested += (_, _) => _ = GuardAsync(ClearUnpinnedAsync);
+            _shelfWindow.ImagePreviewRequested += (_, card) => _ = GuardAsync(() => OpenImagePreviewAsync(card));
+            _shelfWindow.FullTextRequested += (_, card) => _ = GuardAsync(() => OpenFullTextAsync(card));
+            _shelfWindow.CopyPngRequested += (_, card) => _ = GuardAsync(() => CopyAsPngAsync(card));
             _shelfWindow.OcrRequested += (_, card) => _ = GuardAsync(() => RecognizeCardAsync(card));
             _shelfWindow.CopyOcrTextRequested += (_, card) => _ = GuardAsync(() => CopyOcrTextAsync(card));
-            _shelfWindow.ShelfDropReceived += (_, data) => _ = dropIngestion.HandleAsync(data);
+            _shelfWindow.ShelfDropReceived += (_, data) => _ = GuardAsync(() => dropIngestion.HandleAsync(data));
             _shelfWindow.ApplyTheme(ThemeHelper.Resolve(_settings.Theme), _settings.RopeTheme);
             _shelfWindow.SetAutoHide(_settings.AutoHideSeconds);
             _ = RefreshCardsAsync();
@@ -862,6 +862,10 @@ public partial class App : Application
         try
         {
             await action();
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is not an operation failure — nothing to report.
         }
         catch (Exception)
         {
