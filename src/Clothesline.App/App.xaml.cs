@@ -353,6 +353,13 @@ public partial class App : Application
     private void OnListenerExited(object? sender, string reason)
     {
         _log?.Warn("listener", $"exited: {reason}");
+        if (_e2eHeadless)
+        {
+            // Headless capture host: no hotkey, tray or shelf — a listener
+            // exit must not materialise the UI (its restart path calls
+            // EnsureShelfWindow) inside the test host.
+            return;
+        }
         // The listener thread raises this synchronously from its own teardown
         // (Win32ClipboardListener.ThreadProc finally). It must NOT block on
         // this callback: a Dispatcher.Invoke here would deadlock — the UI
