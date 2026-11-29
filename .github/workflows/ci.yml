@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build -c Release --no-restore
+
+      # Unit tests only. The projects below never touch the real clipboard.
+      - name: Test Core
+        run: dotnet test tests/Clothesline.Core.Tests -c Release --no-build
+
+      - name: Test Storage
+        run: dotnet test tests/Clothesline.Storage.Tests -c Release --no-build
+
+      - name: Test Windows
+        run: dotnet test tests/Clothesline.Windows.Tests -c Release --no-build
+
+      - name: Test App
+        run: dotnet test tests/Clothesline.App.Tests -c Release --no-build
+
+      # tests/Clothesline.Windows.Acceptance drives the real desktop (tray,
+      # global hotkey, clipboard format listener) and overwrites the user's
+      # clipboard, so it is opt-in locally and intentionally not run in CI.
