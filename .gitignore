@@ -14,6 +14,13 @@ publish/
 # Local tool state
 tools/
 *.log
+*.dmp
+*.nupkg
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.claude/
 
 # Local test scratch data (never commit clipboard/test payloads)
 tmp/
