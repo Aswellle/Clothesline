@@ -92,8 +92,8 @@ public class DragExportNamesTests
 
         Assert.StartsWith("图片_", name);
         Assert.EndsWith(".png", name);
-        Assert.Contains("0123", name);
-        Assert.Matches(@"^图片_\d{8}_\d{6}_0123\.png$", name);
+        Assert.Contains("01234567", name);
+        Assert.Matches(@"^图片_\d{8}_\d{6}_01234567\.png$", name);
     }
 
     [Fact]
