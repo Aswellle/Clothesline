@@ -953,7 +953,7 @@ MEDIUM 已按序修复，架构 WATCH 项一并落实：
 
 | Date | Command | Result | Environment |
 |---|---|---|---|
-| 2026-11-11 | `dotnet build -c Debug` / `-c Release` | exit 0 | Win11 23H2 (22631), .NET SDK 10.0.403（D:\AI\Prod\PasteLine\tools\dotnet-sdk） |
+| 2026-11-11 | `dotnet build -c Debug` / `-c Release` | exit 0 | Win11 23H2 (22631), .NET SDK 10.0.403 |
 | 2026-11-11 | `dotnet test -c Debug` / `-c Release` | exit 0，139 通过 | 同上 |
 | 2026-11-11 | `dotnet publish -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true` | exit 0 | 同上 |
 | 2026-11-11 | 发布包 `--smoke-start` | exit 0 | 同上 |
