@@ -5,6 +5,17 @@ Format based on Keep a Changelog; versioning follows [SemVer](VERSIONING.md).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-30
+
+### Fixed
+
+- Drag-out image file names now carry eight hex digits of the per-drag
+  session instead of four. Two drags at the same displayed second had a
+  1/65536 chance of minting the same name and raising the Explorer
+  replace/skip dialog that blocks later drops into that folder; the release
+  gate caught the collision. The regression test now asserts the wider
+  suffix.
+
 ## [0.2.0] - 2026-11-30
 
 ### Fixed (2026-11-29 second review round: all 51 findings)
