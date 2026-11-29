@@ -17,12 +17,12 @@ Agent 作为实现工程师和测试负责人，不作为产品决策者随意�
 - 每次完成一个小而完整的用户可验证行为。
 - 一个提交尽量聚焦一个模块/修复/测试，不把独立内容塞在一起。
 - 每次提交后仓库保持可编译；至少不能破坏 solution build。
-- Commit message 只描述改动，例如：
+- Commit message 只描述改动，标题用英文（纯 ASCII、≤ 72 字符），正文用中文说明原因，例如：
   - `feat(clipboard): capture Unicode text`
   - `fix(storage): clean orphaned payload files`
   - `test(windows): cover clipboard sequence races`
   - `ui(shelf): refine card hover states`
-- Commit message 不出现 `P0`、优先级、`batch`、`phase`、阶段编号等标签。
+- Commit message 不出现 `P0`、优先级、`batch`、`phase`、阶段编号等标签，也不添加 AI 署名。
 
 ## 4. 不允许的做法
 
@@ -50,7 +50,7 @@ Agent 作为实现工程师和测试负责人，不作为产品决策者随意�
 
 ## 6. 状态管理文件
 
-Agent 必须维护：
+需要维护两个状态文件：
 
 ### `docs/IMPLEMENTATION_STATUS.md`
 
@@ -59,19 +59,6 @@ Agent 必须维护：
 ### `docs/DECISIONS.md`
 
 记录架构/产品决定的日期、背景、选项、决定和后果，不重复记录小实现细节。
-
-### `docs/NEXT_SESSION.md`
-
-上下文接近上限时更新：
-
-- 项目目标和冻结技术栈。
-- solution 当前结构。
-- 最新 commit SHA 和 git status。
-- 已实现模块与行为。
-- 最后一次 build/test 命令和真实结果。
-- 当前未完成任务、具体文件/类型/方法位置。
-- 已知 bug / 风险 / 禁止重复做的工作。
-- 下一步唯一最重要的任务。
 
 新会话先读状态文件，不能从头重新设计或重复实现已完成模块。
 

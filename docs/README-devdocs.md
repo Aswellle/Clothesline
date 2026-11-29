@@ -1,13 +1,15 @@
-# Windows Clipboard Clothesline — AI Agent 开发文档包
+# Clothesline — 开发文档
 
-> 工作名称：Windows Clipboard Clothesline（正式产品名待定）
+> 产品：Windows 原生剪贴板晾衣绳（Clothesline 0.1.0）
 > 产品目标：Windows 原生、轻量、隐私优先的剪贴板晾衣绳。
-> 技术基线：C# / WPF / .NET 10 LTS / Win32 / SQLite。
-> 文档版本：1.0 · 2026-11-06
+> 技术基线：C# / WPF / .NET 10 / Win32 / SQLite。
+> 文档版本：1.1 · 2026-11-30
 
-这是一套供 Claude Code、Codex 等能读取和修改本地仓库的 AI Agent 执行的工程规格，不是泛化创意说明。它固定产品范围、架构、Windows API、剪贴板隐私规则、数据模型、UI、测试、构建发布和 Agent 工作纪律。
+本目录固定了产品范围、架构、Windows API 契约、剪贴板隐私规则、数据模型、UI、
+测试、构建发布与工程纪律。它既是实现基线，也是本地 AI 编码助手的执行依据；
+与规格冲突的改动先写进 `docs/DECISIONS.md`（ADR）。
 
-项目应当**独立实现**，不复制 ClipLine、ClipBoardLine、Snapline 或 Clothesline 的源代码、图标、品牌名称及截图素材。竞品仓库只用于理解交互与系统边界。
+项目是**独立实现**，不复制 ClipLine、ClipBoardLine、Snapline 或 Clothesline 的源代码、图标、品牌名称及截图素材。竞品仓库只用于理解交互与系统边界。
 
 ## 文档阅读顺序
 
@@ -27,8 +29,6 @@
 | 12 | `docs/11-decisions-and-open-questions.md` | 架构决策和未决事项 |
 | 13 | `docs/12-reference-links.md` | 原项目、竞品与官方 API 参考 |
 | 14 | `docs/13-local-environment-setup.md` | Windows 版本检查及磁盘空间建议 |
-| 15 | `prompts/GOAL_PROMPT.md` | 可直接复制给 Goal 模式的简短总控提示词 |
-| 16 | `prompts/START_HERE.md` | 启动流程与首次 Agent 指令 |
 
 ## 产品定义
 
@@ -46,17 +46,16 @@
 
 **环境提示：** .NET 10 的 Windows 支持矩阵需以实际开发日期的 Microsoft Learn 为准。当前官方矩阵列出 Windows 11 26H1、25H2、24H2，以及 23H2 Enterprise/Education；不能假定 Windows 11 23H2 Home 也受支持。参考：<https://learn.microsoft.com/en-us/dotnet/core/install/windows>。
 
-## 第一次执行
+## 从零复刻的推进顺序
 
-1. 新建一个空 Git 仓库，把整套文档放到仓库根目录。
-2. 在 Agent 中打开仓库根目录，不要在下载包内直接编码。
-3. 先读本 README 和 `docs/01` 至 `docs/05`，再读其余文档。
-4. 执行 `dotnet --info`、`dotnet --list-sdks`、`git status --short`，检查 Windows / SDK / Git 状态。
-5. 创建 solution 和项目骨架，先实现「剪贴板通知 → 纯文本安全采集 → SQLite → 快捷键显示最小非激活窗口」的闭环。
-6. 按 `docs/07-implementation-roadmap.md` 推进；每个小功能通过测试后单独提交。
-7. 持续维护 `docs/IMPLEMENTATION_STATUS.md`、`docs/DECISIONS.md`；上下文将满时更新 `docs/NEXT_SESSION.md` 再开启新会话。
+1. 新建一个空 Git 仓库，把这套文档放到仓库根目录。
+2. 先读本 README 和 `docs/01` 至 `docs/05`，再读其余文档。
+3. 执行 `dotnet --info`、`dotnet --list-sdks`、`git status --short`，检查 Windows / SDK / Git 状态。
+4. 创建 solution 和项目骨架，先实现「剪贴板通知 → 纯文本安全采集 → SQLite → 快捷键显示最小非激活窗口」的闭环。
+5. 按 `docs/07-implementation-roadmap.md` 推进；每个小功能通过测试后单独提交。
+6. 持续维护 `docs/IMPLEMENTATION_STATUS.md` 与 `docs/DECISIONS.md`。
 
-## 基本命令（solution 创建后）
+## 基本命令
 
 ```powershell
 dotnet restore
