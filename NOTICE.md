@@ -36,5 +36,4 @@ degrades gracefully and all other features are unaffected.
 The product concept ("clipboard clothesline") was inspired by public
 descriptions of ClipLine and related projects. All code in this repository is
 an independent implementation written from scratch; no source code, images,
-icons or brand assets were copied from any reference project
-(see docs/12-reference-links.md).
+icons or brand assets were copied from any reference project.

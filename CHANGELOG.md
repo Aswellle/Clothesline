@@ -210,9 +210,9 @@ each:
 
 ### Added (2026-11-13 acceptance tooling)
 
-- `docs/ACCEPTANCE_CHECKLIST.md`: the full real-machine acceptance matrix
-  (scenarios, per-case expectations, edge cases) with the recorded results
-  and evidence of the 2026-11-13 live walkthrough.
+- The full real-machine acceptance matrix (scenarios, per-case expectations,
+  edge cases) with the recorded results and evidence of the 2026-11-13 live
+  walkthrough.
 
 ### Fixed (2026-11-13 live-run + review round)
 
@@ -261,7 +261,7 @@ each:
 
 ### Added (2026-11-13 ocr round)
 
-- Image text search (docs/01 §5 P2, ADR-012): an opt-in background worker
+- Image text search: an opt-in background worker
   recognises text in newly captured image cards with Baidu's open-source
   PaddleOCR models (bundled, fully on-device) and stores it in the local
   history; search now matches the words inside images. Schema v2 adds the
@@ -288,7 +288,7 @@ each:
 
 ### Added (2026-11-12 P2 first batch)
 
-- Colour cards (docs/01 §5 P2): a whole-text colour token (`#RGB/#RGBA/
+- Colour cards: a whole-text colour token (`#RGB/#RGBA/
   #RRGGBB/#RRGGBBAA`, `rgb()/rgba()/hsl()/hsla()`, 27 common CSS names,
   `transparent`) is captured as a new `ClipKind.Color` card with the canonical
   form as its title and a real colour swatch on the card. Hiding the preview
@@ -520,7 +520,7 @@ each:
 
 - End-to-end acceptance suite (34 tests) over the shipping app process: real
   clipboard, isolated data root, real SQLite; opt-in via
-  `CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`. See docs/E2E_TEST_PLAN.md.
+  `CLOTHESLINE_REAL_CLIPBOARD_TESTS=1`.
 - Test/automation entry points: `--data-root`, `--e2e-headless`, `--e2e-ready`,
   `--quit-after`, `--show-shelf`, `--open-search`, `--open-settings`.
 

@@ -61,8 +61,7 @@ Clothesline 用一条非激活的顶部晾衣绳展示最近的复制历史：�
 
 点击卡片会把**受支持的原始格式**写回系统剪贴板，随后在目标应用 `Ctrl+V` 粘贴。
 自动粘贴**默认关闭**：设置开启后，点击卡片会校验原前台目标（窗口存在、PID 未变、
-非密码框）并尝试恢复前台后注入 Ctrl+V；任何一步失败都只回写剪贴板并如实提示
-（见 [docs/adr/ADR-009-auto-paste.md](docs/adr/ADR-009-auto-paste.md)）。
+非密码框）并尝试恢复前台后注入 Ctrl+V；任何一步失败都只回写剪贴板并如实提示。
 
 ## 数据保存在哪里
 
@@ -133,15 +132,11 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 ```
 
 技术栈：C# / WPF / .NET 10 / Win32 P/Invoke / SQLite（`Microsoft.Data.Sqlite`）。
-架构、隐私策略、测试与验收标准等开发文档见 [docs/README-devdocs.md](docs/README-devdocs.md)
-与 [docs/00-audit-and-baseline.md](docs/00-audit-and-baseline.md)。
 
 ## 项目状态
 
-- 版本 0.1.0（MVP）。已完成功能、测试结果与未验证项见
-  [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)，变更历史见
-  [CHANGELOG.md](CHANGELOG.md)。
-- 桌面行为只有拿到实测证据才算通过；未实测项一律标注「待用户实机验收」。
+- 当前版本与变更历史见 [CHANGELOG.md](CHANGELOG.md) 和 Releases 页面。
+- 桌面行为只有拿到实测证据才算通过；未实测项不会写成已通过。
 - 当前由个人维护，不承诺固定发布节奏。
 
 ## 参与

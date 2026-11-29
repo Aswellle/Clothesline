@@ -15,6 +15,6 @@
 ## 检查
 
 - [ ] 每个提交可独立编译，提交信息只描述实际改动（标题英文、正文中文）
-- [ ] 行为/UI 变化已同步 `docs/CHANGELOG.md` 与 `docs/IMPLEMENTATION_STATUS.md`
+- [ ] 行为/UI 变化已同步 `CHANGELOG.md`
 - [ ] 日志未新增剪贴板正文、URL token、文件路径或窗口标题
-- [ ] 未新增 NuGet 依赖（或已补 ADR）
+- [ ] 未新增 NuGet 依赖（或已在 issue 中说明理由）

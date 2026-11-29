@@ -29,8 +29,8 @@ dotnet test -c Release tests\Clothesline.Windows.Acceptance
 
 ## 工作流
 
-1. 先读 [`docs/README-devdocs.md`](docs/README-devdocs.md) 与相关规格再改行为。
-   规格是基线；与规格冲突的设计先写进 [`docs/DECISIONS.md`](docs/DECISIONS.md)（ADR）。
+1. 先读 README 与相关模块代码，确认改动落在正确的层（Core / Windows / Storage / App）。
+   现有测试与 CHANGELOG 是行为基线；与现状冲突的设计先在 issue 中说明理由。
 2. 保持改动小而聚焦；每个提交都必须能独立编译。
 3. 提交信息标题用英文（纯 ASCII、≤ 72 字符），正文用中文说明改动内容与原因，例如：
 
@@ -46,12 +46,11 @@ dotnet test -c Release tests\Clothesline.Windows.Acceptance
    - Storage 集成测试（临时目录）
    - Windows API 测试（绝不触碰用户真实剪贴板）
 5. 真实桌面行为未实测就如实标注「待用户实机验收」，不要写成已通过。
-6. 行为/UI 变化同步更新 [`docs/CHANGELOG.md`](CHANGELOG.md) 与
-   [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)。
+6. 行为/UI 变化同步更新 [CHANGELOG.md](CHANGELOG.md)，格式见 [VERSIONING.md](VERSIONING.md)。
 
 ## 规则
 
-- 不新增 NuGet 依赖、不改技术栈，除非先写 ADR。
+- 不新增 NuGet 依赖、不改技术栈，除非在 issue 中说明理由并获得维护者同意。
 - 不用 `catch { }` 吞系统 API 错误；转成显式结果并保留诊断上下文。
 - 日志只写决策码与错误串，绝不记录剪贴板正文、URL token、文件路径或窗口标题。
 - 不写会静默覆盖用户系统剪贴板的测试。

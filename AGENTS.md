@@ -3,6 +3,9 @@
 Windows 原生剪贴板晾衣绳：把最近复制的文本/链接/图片/文件列表挂成桌面顶部卡片。
 技术栈冻结为 C# / WPF / .NET 10 / Win32 P/Invoke / SQLite，本地优先、无网络、无遥测。
 
+详细规格、ADR、验收矩阵与实现状态保存在本地 `docs/` 目录，不随公开仓库发布；
+下文出现的 `docs/*` 均指这些仅维护者可见的文件。
+
 ## 开工前先读
 
 1. `docs/IMPLEMENTATION_STATUS.md` —— 当前真实状态、已实现行为、最新构建/测试结果。
@@ -87,7 +90,7 @@ dotnet test -c Release tests/Clothesline.Windows.Acceptance
 - 小而聚焦的提交，每个提交都能编译；标题用英文（纯 ASCII、≤ 72 字符），正文用中文
   说明改动与原因，例如 `fix(storage): clean orphaned payload files`。
 - 提交信息不得包含优先级、`P0`、批次、阶段编号等标签，也不添加 AI 署名。
-- 行为/UI 变化同步更新 `docs/CHANGELOG.md` 与 `docs/IMPLEMENTATION_STATUS.md`；
+- 行为/UI 变化同步更新 `CHANGELOG.md` 与本地 `docs/IMPLEMENTATION_STATUS.md`；
   桌面验收只有拿到证据才写通过，否则明确标注「待用户实机验收」。
 
 ## 已知坑

@@ -30,5 +30,8 @@ TestResults/
 # Agent workflow drafts (machine-owned)
 .zcode/
 
+# Maintainer-only engineering notes (specs, ADRs, acceptance matrix, status)
+/docs/
+
 # Local sample binaries used by manual checks
 tests/TestingFiles/
