@@ -1,9 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented here.
-Format based on Keep a Changelog; versioning follows SemVer.
+Format based on Keep a Changelog; versioning follows [SemVer](VERSIONING.md).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-11-30
 
 ### Fixed (2026-11-29 second review round: all 51 findings)
 

@@ -11,9 +11,9 @@
 
     <!-- Single source of the product version: the app assembly, every library
          assembly and the installer build script all read it from here. -->
-    <Version>0.1.0</Version>
-    <FileVersion>0.1.0.0</FileVersion>
-    <InformationalVersion>0.1.0</InformationalVersion>
+    <Version>0.2.0</Version>
+    <FileVersion>0.2.0.0</FileVersion>
+    <InformationalVersion>0.2.0</InformationalVersion>
     <Company>Clothesline contributors</Company>
     <Product>Clothesline</Product>
   </PropertyGroup>
