@@ -29,3 +29,6 @@ TestResults/
 
 # Agent workflow drafts (machine-owned)
 .zcode/
+
+# Local sample binaries used by manual checks
+tests/TestingFiles/
