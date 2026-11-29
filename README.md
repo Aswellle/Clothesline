@@ -142,6 +142,7 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 ## 参与
 
 - 构建、测试与提交约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 版本提升规则见 [VERSIONING.md](VERSIONING.md)，发布步骤见 [RELEASING.md](RELEASING.md)。
 - 安全问题请走私密报告，见 [SECURITY.md](SECURITY.md)。
 - 参与即表示遵守 [行为准则](CODE_OF_CONDUCT.md)。
 
