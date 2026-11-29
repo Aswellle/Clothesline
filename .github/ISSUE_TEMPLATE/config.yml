@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全与隐私问题（请勿公开细节）
+    url: https://github.com/Aswellle/Clothesline/security/advisories/new
+    about: 剪贴板内容泄漏、数据残留等敏感问题请走 GitHub 私密报告
+  - name: 安装、签名与构建
+    url: https://github.com/Aswellle/Clothesline/blob/main/installer/README.md
+    about: 安装包、自签名证书与 SmartScreen 提示的说明

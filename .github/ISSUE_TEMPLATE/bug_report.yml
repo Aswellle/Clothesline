@@ -1,0 +1,65 @@
+name: Bug 报告
+description: 报告可复现的功能异常
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。提交前请先阅读 README 的「隐私模型」与已知边界。
+
+        **请勿粘贴剪贴板正文、密码或任何敏感内容。** 日志只应包含决策码与错误串；
+        如果日志里出现了 URL token、文件路径或窗口标题，请先删掉再贴。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 现象
+      description: 实际发生了什么，期望是什么
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 在 ... 复制 ...
+        2. 按 Ctrl+Alt+V
+        3. 点击 ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 安装包/便携 ZIP 的版本号，或 `git rev-parse --short HEAD`
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 运行方式
+      options:
+        - 安装包（Inno Setup）
+        - 便携 ZIP
+        - 从源码运行
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows 版本
+      placeholder: Windows 11 23H2 (22631) x64
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志（可选）
+      description: 只贴决策码与错误串，确认不含剪贴板正文、URL token、文件路径、窗口标题
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已确认上述内容不含敏感的剪贴板正文或个人信息
+          required: true
