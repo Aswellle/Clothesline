@@ -1,10 +1,35 @@
-# Clothesline — Windows 剪贴板晾衣绳
+<div align="center">
+  <img src="assets/brand/clothesline-icon-512.png" width="120" alt="Clothesline 图标">
+
+  # Clothesline
+
+  Windows 剪贴板晾衣绳 —— 复制过的，都挂在手边。
+</div>
+
+<div align="center">
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Aswellle/Clothesline/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Aswellle/Clothesline/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Aswellle/Clothesline?style=flat-square&color=brightgreen)](https://github.com/Aswellle/Clothesline/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-0078D4?style=flat-square)](https://github.com/Aswellle/Clothesline/releases)
+[![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![License](https://img.shields.io/badge/License-MIT-brightgreen?style=flat-square)](LICENSE)
+
+</div>
+
+![Clothesline 界面](assets/hero.png)
 
 > A native clipboard clothesline for Windows — keep useful copies within reach,
 > without turning your desktop into a clipboard database.
 
 Clothesline 把你最近复制的文本、链接、图片和文件列表变成挂在桌面顶部晾衣绳上的卡片。
 按 `Ctrl+Alt+V` 呼出，点击卡片即可把原始内容复制回剪贴板；所有数据只保存在本机。
+
+## 下载
+
+- [最新 Release](https://github.com/Aswellle/Clothesline/releases/latest)：便携 ZIP 与安装包两种形式。
+- 便携 ZIP 解压即用；安装包提供中文向导、可选安装目录、开始菜单快捷方式与标准卸载。
+- 首次运行 SmartScreen 可能提示「未知发布者」（当前使用项目自签名证书），
+  选择「仍要运行」即可；原因与后续计划见下方「平台与安装」。
 
 ## 解决什么问题
 
@@ -111,6 +136,20 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 架构、隐私策略、测试与验收标准等开发文档见 [docs/README-devdocs.md](docs/README-devdocs.md)
 与 [docs/00-audit-and-baseline.md](docs/00-audit-and-baseline.md)。
 
+## 项目状态
+
+- 版本 0.1.0（MVP）。已完成功能、测试结果与未验证项见
+  [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)，变更历史见
+  [CHANGELOG.md](CHANGELOG.md)。
+- 桌面行为只有拿到实测证据才算通过；未实测项一律标注「待用户实机验收」。
+- 当前由个人维护，不承诺固定发布节奏。
+
+## 参与
+
+- 构建、测试与提交约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 安全问题请走私密报告，见 [SECURITY.md](SECURITY.md)。
+- 参与即表示遵守 [行为准则](CODE_OF_CONDUCT.md)。
+
 ## License
 
-MIT，见 [LICENSE](LICENSE)。第三方组件见 [NOTICE.md](NOTICE.md)。
+MIT，见 [LICENSE](LICENSE)。第三方组件与 PaddleOCR 模型来源见 [NOTICE.md](NOTICE.md)。
