@@ -57,6 +57,8 @@ powershell -ExecutionPolicy Bypass -File build\bump-version.ps1 -Version 0.3.0
 
 - tag 格式固定为 `vMAJOR.MINOR.PATCH`，例如 `v0.2.0`。
 - tag 必须指向准备发布的提交，且与 `Directory.Build.props` 的 `<Version>` 完全一致。
+- 仓库规则集已对 `v*` tag 启用删除与移动保护，已推送的 tag 无法被覆盖或删除。
+- `main` 分支规则集禁止强推与删除，并要求 `build-and-test` 检查通过后才能合并。
 - 推送 tag 后，CI 会校验：tag 与版本号一致、`CHANGELOG.md` 存在对应版本小节。
   校验失败视为发布失败，修复后以新版本重新发布，不要移动已推送的 tag。
 - 发布说明从 `CHANGELOG.md` 的对应小节整理，不另行编造内容。
