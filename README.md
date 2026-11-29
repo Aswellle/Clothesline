@@ -37,6 +37,16 @@ Clothesline 把你最近复制的文本、链接、图片和文件列表变成�
 Clothesline 用一条非激活的顶部晾衣绳展示最近的复制历史：可搜索、可置顶、可删除、
 可一键取回，不需要账号、不联网、不上传。
 
+## 宣传短片
+
+<p align="center">
+  <a href="https://github.com/Aswellle/Clothesline/releases/download/v0.2.1/clothesline-promo-1080p.mp4">
+    <img src="assets/promo/clothesline-promo-preview.gif" alt="Clothesline 宣传短片预览：Ctrl+Alt+V 呼出晾衣绳，点击卡片取回内容" width="720">
+  </a>
+</p>
+
+[观看完整宣传短片（1080p，64 秒，MP4）](https://github.com/Aswellle/Clothesline/releases/download/v0.2.1/clothesline-promo-1080p.mp4)
+
 ## 平台与安装
 
 - Windows 11 x64（在 Windows 11 23H2 实测开发；按 [Microsoft .NET 支持矩阵](https://learn.microsoft.com/en-us/dotnet/core/install/windows) 选择受支持的 Windows 版本）。
