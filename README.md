@@ -10,6 +10,12 @@
 
 <div align="center">
 
+简体中文 | [English](README.en.md)
+
+</div>
+
+<div align="center">
+
 [![CI](https://img.shields.io/github/actions/workflow/status/Aswellle/Clothesline/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Aswellle/Clothesline/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Aswellle/Clothesline?style=flat-square&color=brightgreen)](https://github.com/Aswellle/Clothesline/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-0078D4?style=flat-square)](https://github.com/Aswellle/Clothesline/releases)
