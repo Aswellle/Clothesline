@@ -10,17 +10,12 @@
 
 <div align="center">
 
-[简体中文](README.md) | English
-
-</div>
-
-<div align="center">
-
 [![CI](https://img.shields.io/github/actions/workflow/status/Aswellle/Clothesline/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Aswellle/Clothesline/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Aswellle/Clothesline?style=flat-square&color=brightgreen)](https://github.com/Aswellle/Clothesline/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-0078D4?style=flat-square)](https://github.com/Aswellle/Clothesline/releases)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![License](https://img.shields.io/badge/License-MIT-brightgreen?style=flat-square)](LICENSE)
+[![简体中文](https://img.shields.io/badge/Language-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e5484d?style=flat-square)](README.md)
 
 </div>
 
@@ -28,17 +23,17 @@
 
 Clothesline turns whatever you copied recently — text, links, images, and file lists — into cards hanging on a clothesline at the top of your desktop. Press `Ctrl+Alt+V` to bring it up; click a card to put the original content back on the clipboard. Everything stays on your machine.
 
-## Why you need it
+## 🤔 Why you need it
 
 When you copy between a browser, chat, office apps, and your IDE all day, Windows keeps only the last item. Clothesline shows your recent copies on a non-activating shelf: searchable, pinnable, removable, and one click away from being copied back. No account, no network, no uploads.
 
-## Demo
+## 🎬 Demo
 
 https://github.com/user-attachments/assets/f1a95488-c344-414e-87dd-4f7535e9ec72
 
 If the player above does not load, download the full 1080p clip (MP4, 64 seconds) from the [Release](https://github.com/Aswellle/Clothesline/releases/tag/v0.2.1).
 
-## Supported clipboard content
+## 📋 Supported clipboard content
 
 | Type | Format | Notes |
 |---|---|---|
@@ -50,7 +45,7 @@ If the player above does not load, download the full 1080p clip (MP4, 64 seconds
 
 Clicking a card writes the **supported original formats** back to the system clipboard; press `Ctrl+V` in the target app. Auto-paste is **off by default**. When enabled, clicking a card checks the original foreground target (the window still exists, the PID is unchanged, it is not a password field), tries to restore it, and sends `Ctrl+V`. If any step fails, it only writes the clipboard and tells you so.
 
-## Usage
+## 🖱️ Usage
 
 - `Ctrl+Alt+V`: show or hide the shelf (rebindable in settings; a conflict is reported and the old shortcut is kept).
 - Click a card to copy it back. Right-click for pin / delete / clear unpinned history / view original (image cards).
@@ -65,20 +60,20 @@ Clicking a card writes the **supported original formats** back to the system cli
 - When a full-screen app is in front (a game or a presentation), "pop up on new copy" yields; the hotkey still works.
 - The first run never starts with Windows and never turns on auto-paste; both are explicit switches.
 
-## Download
+## ⬇️ Download
 
 - [Latest release](https://github.com/Aswellle/Clothesline/releases/latest): a portable ZIP and an installer.
 - The portable ZIP runs right after extraction. The installer offers a Chinese wizard, a custom install directory, a Start menu shortcut, an optional desktop shortcut, and a standard uninstall.
 - On first launch, SmartScreen may warn about an "unknown publisher" (the project currently uses a self-signed certificate); choose "Run anyway". See Platform and installation below for why.
 
-## Platform and installation
+## 🪟 Platform and installation
 
 - Windows 11 x64 (developed and tested on Windows 11 23H2; check [Microsoft's .NET support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows) for supported Windows versions).
 - **Self-contained portable ZIP**: unzip and run; no .NET runtime or developer tools required.
 - **Windows installer** (Inno Setup): Chinese wizard, custom install directory, Start menu shortcut, optional desktop shortcut, standard uninstall; installs for all users by default, with a current-user option. Build and signing details: [installer/README.md](installer/README.md).
 - The exe and installer are signed with a project self-signed certificate: the signature and timestamp are valid, but the certificate is not publicly trusted, so Windows SmartScreen may still warn about an "unknown publisher" on first run; choose "Run anyway". Public distribution should use an OV/EV code-signing certificate (the build script already supports it, no code changes needed). Please do not disable Defender or SmartScreen for this.
 
-## Where your data lives
+## 🗄️ Where your data lives
 
 ```
 %LOCALAPPDATA%\ClotheslineDev\
@@ -91,7 +86,7 @@ Clicking a card writes the **supported original formats** back to the system cli
 - Defaults: the 300 most recent entries, 256 MiB total payload, 32 MiB per item, and up to 100 pinned entries; all adjustable in settings.
 - Uninstalling (deleting the portable folder) does not remove this data directory; delete it manually to remove your history entirely.
 
-## Privacy model (please read)
+## 🔒 Privacy model (please read)
 
 Clothesline is a **local** app: no account, no server, no telemetry, and it never initiates a network connection.
 
@@ -112,7 +107,7 @@ Also available: a global pause, per-type switches (text / images / files), and a
 - Clipboard source detection is best-effort: when it fails it shows "Unknown" rather than inventing a name.
 - Not every app's private formats can be reproduced 100%; Clothesline stores and writes back only the formats listed above.
 
-## Build from source
+## 🛠️ Build from source
 
 ```powershell
 dotnet restore
@@ -126,23 +121,23 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 
 Stack: C# / WPF / .NET 10 / Win32 P/Invoke / SQLite (`Microsoft.Data.Sqlite`).
 
-## Project status
+## 🚦 Project status
 
 - The current version and change history are in [CHANGELOG.md](CHANGELOG.md) and on the Releases page.
 - A desktop behavior is only reported as passing when there is real evidence; unverified items are not presented as passing.
 - Maintained by an individual; no fixed release cadence is promised.
 
-## Contributing
+## 🤝 Contributing
 
 - Build, test, and commit conventions: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Versioning rules: [VERSIONING.md](VERSIONING.md); release steps: [RELEASING.md](RELEASING.md).
 - Please report security issues privately; see [SECURITY.md](SECURITY.md).
 - Participation means you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Support the project
+## ⭐ Support the project
 
 If Clothesline is useful to you, a ⭐ Star on GitHub is the simplest way to help more people find it.
 
-## License
+## ⚖️ License
 
 MIT, see [LICENSE](LICENSE). Third-party components and PaddleOCR model sources: [NOTICE.md](NOTICE.md).
