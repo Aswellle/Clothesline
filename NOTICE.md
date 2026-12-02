@@ -4,11 +4,13 @@
 
 | Component | Version | License | Use |
 |---|---|---|---|
-| Microsoft.Data.Sqlite (+ SQLitePCLRaw.bundle_e_sqlite3, SQLite) | 10.0.14 | MIT | SQLite storage |
+| Microsoft.Data.Sqlite (+ SQLitePCLRaw.bundle_e_sqlite3, SQLite) | 11.0.0 (SQLitePCLRaw 3.0.5) | MIT | SQLite storage |
 | .NET 10 runtime (self-contained publish) | 10.0.x | .NET License | Application runtime |
 | PaddleOCRSharp | 6.2.0 | Apache-2.0 | Local OCR engine wrapper (optional feature) |
-| Paddle.Runtime.win_x64 | 3.3.0.1 | Apache-2.0 | PaddleOCR native CPU inference runtime |
+| Paddle.Runtime.win_x64 | 3.4.0 | Apache-2.0 | PaddleOCR native CPU inference runtime |
+| Microsoft.NET.Test.Sdk (test only) | 18.12.0 | MIT | Test host |
 | xUnit.net (test only) | 2.9.3 | Apache-2.0 | Test framework |
+| xunit.runner.visualstudio (test only) | 4.0.1 | Apache-2.0 | Test adapter |
 
 SQLite is public domain. The bundled e_sqlite3 native binary is distributed
 under the SQLite blessing / public-domain terms via SQLitePCLRaw.

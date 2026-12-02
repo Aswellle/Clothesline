@@ -5,6 +5,15 @@ Format based on Keep a Changelog; versioning follows [SemVer](VERSIONING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- Dependency upkeep: Microsoft.Data.Sqlite 11.0.0 (SQLitePCLRaw 3.0.5),
+  Paddle.Runtime.win_x64 3.4.0, Microsoft.NET.Test.Sdk 18.12.0 (includes the
+  CVE-2026-105544 fix), xunit.runner.visualstudio 4.0.1, plus
+  actions/checkout v7 and actions/setup-dotnet v6. No behavior change: all
+  unit tests, the persistence/retention end-to-end suite and the OCR
+  end-to-end suite pass on the new versions.
+
 ## [0.2.1] - 2026-11-30
 
 ### Fixed
