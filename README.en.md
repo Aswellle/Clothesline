@@ -35,15 +35,28 @@ If the player above does not load, download the full 1080p clip (MP4, 64 seconds
 
 ## 📋 Supported clipboard content
 
-| Type | Format | Notes |
+The table describes what you copy in everyday use, not Windows clipboard internals. The format names quoted below are only for reference; you never need to care about them.
+
+| Type | How you normally copy it | What you can do with the card |
 |---|---|---|
-| Text | `CF_UNICODETEXT` | Strict UTF-16 validation; blank content is not captured |
-| Link | `CF_UNICODETEXT` | Shown as a link card only when the whole text is an http/https URL |
-| Image | `PNG`, `CF_DIB`, `CF_DIBV5` | Original bytes preserved; thumbnails up to 420 px on the long edge; 80 MP cap |
-| File list | `CF_HDROP` | Up to 100 paths, 4096 characters each; paths only, the files themselves are never copied |
-| Rich text | `HTML Format`, `Rich Text Format` | Stored as supported auxiliary formats and written back with the card |
+| Text | Select and copy plain text in Notepad, a browser, chat, a terminal, or an IDE | Shows a text card; click to write the exact text back and paste it into any input; blank text is skipped |
+| Link | Copy a complete `http://` or `https://` URL | Shows a link card (the domain is the title); click to write the original URL back for your browser |
+| Image | Take a screenshot, or copy a PNG, JPEG, BMP or another common still image from a browser or image viewer | Shows an image card and thumbnail; click to write the image back for apps that accept images; view the original, copy as PNG, save as PNG, or drag it out as a PNG file; 80 MP cap, thumbnails up to 420 px |
+| File list | Copy one or more files or folders in File Explorer | Shows an "N files" card; click to write the path list back for Explorer; drag it out to copy along the original paths; only paths are stored, file contents are never copied, and moved or deleted sources are reported on the card as partially missing |
+| Rich text | Copy formatted text from Word, Outlook, or a web page | Stores plain text together with HTML / RTF: pasting into Word or mail keeps bold, colors, hyperlinks, and lists; pasting into a plain-text editor falls back to plain text |
+
+> The names `CF_UNICODETEXT`, `PNG / CF_DIB / CF_DIBV5`, `CF_HDROP`, and `HTML Format / Rich Text Format` are Windows clipboard internals, listed only to describe what is captured. A file list holds at most 100 paths of up to 4096 characters each.
 
 Clicking a card writes the **supported original formats** back to the system clipboard; press `Ctrl+V` in the target app. Auto-paste is **off by default**. When enabled, clicking a card checks the original foreground target (the window still exists, the PID is unchanged, it is not a password field), tries to restore it, and sends `Ctrl+V`. If any step fails, it only writes the clipboard and tells you so.
+
+### 🔎 Image text recognition (optional, PaddleOCR)
+
+Image cards can recognise text on-device. The app bundles Baidu's open-source PaddleOCR PP-OCR models and the CPU inference runtime (`PaddleOCRSharp` + `Paddle.Runtime.win_x64`) inside the installer and portable ZIP; nothing is downloaded, and pixels never leave the machine.
+
+- Off by default. Tick “图片文字识别（本地 OCR，供搜索使用）” in settings and newly captured images are recognised in the background; turning it on also backfills up to 200 existing images.
+- Recognised text is stored in the local history database and joins search; matching image rows show a “文字识别” (recognised text) badge.
+- Right-click any image card and choose “识别图中文字” (recognise text) at any time, without enabling the setting; once recognised, “复制识别文字” (copy recognised text) appears.
+- The first recognition loads the model (a few seconds). If the native runtime cannot initialise, OCR switches itself off; capture, copy, and search keep working.
 
 ## 🖱️ Usage
 
@@ -54,9 +67,10 @@ Clicking a card writes the **supported original formats** back to the system cli
 - Cards are held to the rope with skeuomorphic pins; the rope slides and fades in and retracts in 150 ms, with optional 3/5/8/15-second auto-hide.
 - "Privacy display" in settings can hide the source app, content preview, and image thumbnails, and redact URL query strings and file paths. Display only — copying and dragging always use the original data.
 - Right-click an image card to copy it as PNG.
+- Right-click an image card for “识别图中文字” (recognise text); cards with recognised text also offer “复制识别文字” (copy recognised text).
 - After deleting a card, "Undo last removal" in the tray menu restores it once.
 - Click an empty spot on the rope to retract it. Tray menu: show, pause capture, search history, settings, undo removal, quit.
-- Search: click "Search" on the rope or use the tray menu; type in a separate window to filter live (text, URLs, file names, source names; type and time-range filters; Unicode NFC, case-insensitive).
+- Search: click "Search" on the rope or use the tray menu; type in a separate window to filter live (text, URLs, file names, source names, text recognised inside images; type and time-range filters; Unicode NFC, case-insensitive).
 - When a full-screen app is in front (a game or a presentation), "pop up on new copy" yields; the hotkey still works.
 - The first run never starts with Windows and never turns on auto-paste; both are explicit switches.
 
@@ -89,6 +103,8 @@ Clicking a card writes the **supported original formats** back to the system cli
 ## 🔒 Privacy model (please read)
 
 Clothesline is a **local** app: no account, no server, no telemetry, and it never initiates a network connection.
+
+The optional image text recognition is also local-only: the models ship with the app, pixels never leave the machine, and recognised text is written only to the local history database.
 
 Before capturing, it checks the system's public privacy markers. If any of them matches, **the whole generation is not read, not stored, and never written to logs in plain text**:
 
