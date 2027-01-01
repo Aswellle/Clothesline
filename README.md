@@ -37,7 +37,6 @@ Clothesline 用一条非激活的顶部晾衣绳展示最近的复制历史：�
 
 https://github.com/user-attachments/assets/f1a95488-c344-414e-87dd-4f7535e9ec72
 
-如果上方播放器未显示，可前往 [Release](https://github.com/Aswellle/Clothesline/releases/tag/v0.2.1) 下载 1080p 完整短片（MP4，64 秒）。
 
 ## 📋 支持的剪贴板内容
 
